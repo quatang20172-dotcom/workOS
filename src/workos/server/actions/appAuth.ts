@@ -1,0 +1,89 @@
+
+
+import { appAuth } from '@/workos/lib/app-auth'
+import { getPayloadClient } from '@/workos/lib/payload'
+import type { StaffRole } from '@/workos/lib/staffPermissions'
+
+export type AppAuthResult =
+  | { ok: true; email: string; name: string; role: 'customer' | 'partner' | 'shop' | 'shop_owner' | 'agent' | StaffRole }
+  | { ok: false; error: string }
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Called after the browser has signed in with Lovable Cloud auth; validates the profile for this portal. */
+export async function loginAppUser(input: { staff?: boolean; portal?: 'agent' | 'shop' }): Promise<AppAuthResult> {
+  const user = await appAuth.currentUser() as unknown as { id: string; email?: string; name?: string; role?: 'customer' | 'agent' | StaffRole; active?: boolean } | null
+  if (!user) return { ok: false, error: 'Email hoặc mật khẩu không đúng.' }
+  if (user.active === false) return { ok: false, error: 'Tài khoản đã bị khóa. Vui lòng liên hệ admin.' }
+  const payload = await getPayloadClient()
+  if (user.role === 'agent') return { ok: true, email: user.email ?? '', name: user.name ?? '', role: 'agent' }
+  if (input.portal === 'agent') return { ok: false, error: 'Tài khoản chưa được gắn với agent.' }
+  if (input.portal === 'shop') {
+    const own = await payload.find({ collection: 'sales-workspaces', where: { customer: { equals: user.id } }, overrideAccess: true, depth: 0, limit: 1 })
+    if (user.role !== 'customer' || !own.docs.length) return { ok: false, error: 'Tài khoản chưa có cửa hàng riêng.' }
+    return { ok: true, email: user.email ?? '', name: user.name ?? '', role: 'shop_owner' }
+  }
+  const memberships = await payload.find({ collection: 'partner-memberships', where: { and: [{ userId: { equals: (user as unknown as { id: string }).id } }, { active: { equals: true } }] }, overrideAccess: true, depth: 0, limit: 1 })
+  if (memberships.docs.length) return { ok: true, email: user.email ?? '', name: user.name ?? '', role: 'partner' }
+  const shop = await payload.find({ collection: 'shop-memberships', where: { and: [{ userId: { equals: (user as unknown as { id: string }).id } }, { active: { equals: true } }] }, overrideAccess: true, depth: 0, limit: 1 })
+  if (shop.docs.length && !input.staff) return { ok: true, email: user.email ?? '', name: user.name ?? '', role: 'shop' }
+  const role = user.role ?? 'customer'
+  if (input.staff && role === 'customer') return { ok: false, error: 'Tài khoản này không có quyền vào cổng studio.' }
+  return { ok: true, email: user.email ?? '', name: user.name ?? '', role }
+}
+
+export { emailPattern }
+
+export async function logoutAppUser() {
+  await appAuth.logout()
+  return { ok: true }
+}
+
+export async function updateAppProfile(input: {
+  businessName: string
+  contact: string
+  phone?: string
+  industry?: string
+  taxId?: string
+  channel?: 'email' | 'zalo' | 'phone'
+  notifications?: { draft: boolean; payment: boolean; marketing: boolean }
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await appAuth.currentUser()
+  if (!user || user.collection !== 'users') return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
+  if (user.active === false) return { ok: false, error: 'Tài khoản đã bị khóa. Vui lòng liên hệ admin.' }
+  if (user.role !== 'customer') return { ok: false, error: 'Vui lòng sử dụng cổng Studio cho tài khoản nhân sự.' }
+  const businessName = input.businessName.trim().slice(0, 160)
+  const contact = input.contact.trim().slice(0, 160)
+  const phone = input.phone?.trim().slice(0, 30) ?? ''
+  const industry = input.industry?.trim().slice(0, 160) ?? ''
+  const taxId = input.taxId?.trim().slice(0, 20) ?? ''
+  const channel = input.channel ?? 'email'
+  if (contact.length < 2) return { ok: false, error: 'Vui lòng nhập tên của bạn.' }
+  if (businessName && businessName.length < 2) return { ok: false, error: 'Tên doanh nghiệp cần ít nhất 2 ký tự hoặc để trống.' }
+  if (taxId && !/^\d{10}(-\d{3})?$/.test(taxId)) return { ok: false, error: 'Mã số thuế chưa đúng định dạng.' }
+  if (channel !== 'email' && !/^0\d{9}$/.test(phone)) return { ok: false, error: 'Số điện thoại gồm 10 số, bắt đầu bằng 0.' }
+  const payload = await getPayloadClient()
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    data: {
+      name: contact,
+      businessName,
+      phone,
+      industry,
+      taxId,
+      preferredChannel: channel,
+      ...(input.notifications ? {
+        notificationPreferences: {
+          draft: Boolean(input.notifications.draft),
+          payment: Boolean(input.notifications.payment),
+          marketing: Boolean(input.notifications.marketing),
+        },
+      } : {}),
+    },
+    depth: 0,
+    user,
+    overrideAccess: false,
+  })
+  return { ok: true }
+}

@@ -1,0 +1,35 @@
+import type { GlobalConfig } from '@/workos/server/payload-lite'
+import { authenticated, permitted } from '@/workos/server/appAccess'
+
+export const StudioSettings: GlobalConfig = {
+  slug: 'studio-settings',
+  admin: {
+    group: 'AI Studio',
+  },
+  access: {
+    read: authenticated,
+    update: permitted('settings.manage'),
+  },
+  fields: [
+    { name: 'depositPct', type: 'number', required: true, min: 20, max: 100, defaultValue: 50 },
+    { name: 'smallOrder', type: 'number', required: true, min: 0, max: 10_000_000, defaultValue: 500_000 },
+    { name: 'extraRevision', type: 'number', required: true, min: 0, max: 5_000_000, defaultValue: 200_000 },
+    { name: 'qrTtlMin', type: 'number', required: true, min: 5, max: 60, defaultValue: 15 },
+    { name: 'quoteTtlH', type: 'number', required: true, min: 1, max: 168, defaultValue: 24 },
+    { name: 'modelBudgetPct', type: 'number', required: true, min: 5, max: 30, defaultValue: 12 },
+    {
+      name: 'gateway',
+      type: 'select',
+      required: true,
+      defaultValue: 'payOS',
+      options: ['payOS', 'SePay'],
+    },
+    { name: 'bankName', type: 'text', required: true, defaultValue: 'MB Bank · Ngân hàng Quân Đội' },
+    { name: 'bankAccount', type: 'text', required: true, defaultValue: '0901 2345 6789' },
+    { name: 'accountName', type: 'text', required: true, defaultValue: 'HKD AI STUDIO' },
+    { name: 'businessName', type: 'text', required: true, defaultValue: 'HKD AI Studio' },
+    { name: 'hours', type: 'text', required: true, defaultValue: '8:00–21:00' },
+    { name: 'aiEnabled', type: 'checkbox', required: true, defaultValue: true },
+  ],
+  versions: false,
+}

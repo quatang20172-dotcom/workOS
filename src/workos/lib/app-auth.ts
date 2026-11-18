@@ -1,0 +1,42 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { supabaseAdmin } from '@/integrations/supabase/client.server'
+import { getPayloadClient } from '@/workos/lib/payload'
+import type { User } from '@/workos/server/types'
+
+/** Per-request identity: the RPC handler verifies the bearer token and runs actions inside this store. */
+export const authStore = new AsyncLocalStorage<{ authUserId: string | null; email: string | null; metadata: Record<string, unknown> }>()
+
+async function loadOrCreateProfile(authUserId: string, email: string, metadata: Record<string, unknown>): Promise<User | null> {
+  const { data } = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'users').eq('id', authUserId).maybeSingle()
+  if (data) {
+    const agents = await supabaseAdmin.from('app_docs').select('data').eq('collection', 'agent-memberships').eq('id', authUserId).maybeSingle()
+    const agentMember = agents.data?.data as { active?: boolean } | undefined
+    const memberships = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'partner-memberships').eq('id', authUserId).maybeSingle()
+    const member = memberships.data?.data as { active?: boolean } | undefined
+    return { ...(data.data as object), ...(member?.active ? { role: 'partner' } : agentMember ? { role: 'agent', ...(agentMember.active ? {} : { active: false }) } : {}), id: data.id, collection: 'users' } as unknown as User
+  }
+  // First sign-in: create the customer profile. The very first account becomes the studio admin.
+  const { count } = await supabaseAdmin.from('app_docs').select('id', { count: 'exact', head: true }).eq('collection', 'users')
+  const now = new Date().toISOString()
+  const name = String(metadata.name ?? email.split('@')[0]).slice(0, 160)
+  const businessName = typeof metadata.businessName === 'string' ? metadata.businessName.slice(0, 160) : undefined
+  const doc = {
+    email, name, ...(businessName ? { businessName } : {}),
+    role: count ? 'customer' : 'admin',
+    preferredChannel: 'email',
+    notificationPreferences: { draft: true, payment: true, marketing: false },
+    maxQueue: 8, active: true, createdAt: now, updatedAt: now,
+  }
+  await supabaseAdmin.from('app_docs').insert({ collection: 'users', id: authUserId, data: doc })
+  return { ...doc, id: authUserId, collection: 'users' } as User
+}
+
+export const appAuth = {
+  async currentUser(): Promise<User | null> {
+    const ctx = authStore.getStore()
+    if (!ctx?.authUserId || !ctx.email) return null
+    await getPayloadClient()
+    return loadOrCreateProfile(ctx.authUserId, ctx.email, ctx.metadata)
+  },
+  async logout() {},
+}

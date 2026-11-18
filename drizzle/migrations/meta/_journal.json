@@ -1,0 +1,62 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794400788577,
+      "tag": "0000_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794549536095,
+      "tag": "0001_workos_phase_one_atomic_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794563390489,
+      "tag": "0002_expire_final_qr_after_credit",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794564346573,
+      "tag": "0003_protect_sales_workspace_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794652253345,
+      "tag": "0004_supervised_workforce_dispatch",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794668020694,
+      "tag": "0005_atomic_resource_credit",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794668353527,
+      "tag": "0006_deposit_credit_and_closings",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794669000000,
+      "tag": "0007_allow_sales_invoices_compare",
+      "breakpoints": true
+    }
+  ]
+}

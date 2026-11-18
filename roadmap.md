@@ -1,0 +1,36 @@
+# Roadmap
+- [x] Evidence-backed monthly deliveries and handoff list; missing timestamps/payment-only/unverified states excluded. 14 tests pass; actual chat handoff increments month once, reload/month filter/mobile verified, temporary data removed.
+- [x] Studio live report: monthly/today deliveries, per-customer available credit, 14-day background starts/completions/errors in Vietnam time, refresh 15s; authenticated dashboard verified. Old runs without background markers are unclassified.
+- [x] Operator sign-in and server-only agent memberships, own-agent runs/work, admin invite/lock; shop-owner portal with own invoices. Real operator creation/login/reload and shop invoice/reload/mobile verified; temporary accounts/data removed. Existing user profiles retained.
+- [x] Instrument quote deposit success (credit/manual bank confirmation), monthly invoice issuance/payment, and agent credit closing; 10 handler tests + 3 billing tests pass, no personal details. Live event ingestion awaits published usage.
+- [x] Research Hark.com / HyperAgent documented in docs/external-tools-and-costs.md; Hark has no verified public connection recipe, HyperAgent requires OAuth (not simulated).
+- [x] Firecrawl linked and granted; real service-attributed research searches persisted. AI/API cost report verified in Finance and before approval on desktop/mobile; money and remaining credits honestly marked unsynchronized. Page reads remain DNS-blocked, not falsely claimed successful.
+- [x] Connected official Microsoft Learn MCP to Điều phối Studio; real search + page fetch completed with persisted results and customer handoff. Mobile chat viewport, compact filters, work monitoring in Bảng việc and 360/390px checks passed; temporary work removed, connection/grants retained.
+- [x] Supervised chat requests: customer → assign agent → guidance → real Lovable AI draft → approval → atomic chat delivery; desktop/mobile, reload and unapproved-output isolation verified
+- [x] Executable skill loading, scoped tool grants, exact-argument approval/audit and relevance-ranked reviewed memory; real skill + recall tool continuation verified
+- [ ] Verify external gbrain isolation and additional business/web-automation MCP: Microsoft Learn search/page-fetch now verified; other hosts need endpoint and authorization. OAuth MCP sign-in not implemented (bearer/no-auth supported).
+- [x] Supervised agent workforce phase 1: research gbrain, persistent reviewed lessons, AI lesson draft from corrections, run/order provenance, customer-isolated recall and withdrawal; real AI recall + reload verified, 29 focused tests passed
+- [x] Background job runs (server keeps executing, UI polls; 15-min stale recovery), AI lesson review/merge proposals with approval retiring sources, atomic resource credit spend — tests/typecheck pass; live browser run not yet done
+- [ ] Workforce remaining: background streaming/queue recovery, semantic memory evaluation/consolidation and tenant-tested external gbrain adapter; atomic admission and supervised chat/skills now implemented
+- [x] Audit remaining modules and deliver completion pass: real order files/approval/download/receipt, purchase-scoped resource links, truthful manual payment, finance breakdown, team identity safeguards, sales update conflict protection and AI-off enforcement; 39 tests and authenticated delivery flow verified
+- [x] Deposit paid with credit (atomic), monthly sales-agent invoices (closed months, idempotent, manual receipt), agent credit month-close snapshots, widget chat resume (7 days, per-device id) — tests/typecheck pass; live browser run not yet done
+- [x] Research and harden runtime/agent connectivity: validated OpenClaw responses, honest inventory/stop states, actionable API errors; main executed in Studio and result survived reload
+- [x] Fix Dịch vụ & bảng giá: service and option creation persisted; custom quote readback verified; generic QC and retired-service fallback
+- [x] Upgrade phase 1: atomic final-credit payment verified through customer UI and ledger; superseded QR expires; partner bid/assignment/v1/revision/v2/QC/payout verified and test records removed
+- [x] Upgrade phase 1: provider-reported usage and source, monthly aggregates, runtime/stop states and prompt history; OpenClaw provider usage persisted
+- [x] Upgrade phase 1: module attention queue, settings links, stale-data warnings and public shop-wide AI rate protection
+- [x] Verify upgraded flows and automated rules; authenticated admin/customer/partner checks and desktop/mobile runtime checks passed
+- [x] Add per-runtime Gateway URL, port, endpoint, encrypted token entry and unsaved connection test; 30 tests pass and authenticated desktop/mobile save/readback verified
+- [x] Complete Agent center, sales agents (website), partners, and Runtime & agent (Lovable AI) with persisted actions and server-side permissions
+- [x] Create role-scoped test accounts and verify each portal and denied actions; credentials delivered separately
+- [x] Add OpenClaw/Hermes and Clawboo runtime configuration, connection checks and real dispatch; 26 tests pass and manager portal persists configuration on desktop/mobile
+- [x] Verify remote runtime job execution — OpenClaw main returned STUDIO_RUNTIME_OK through Studio; persisted output and provider tokens verified after reload
+- [ ] Verify a real Hermes/Clawboo execution — needs an owner's configured live host and authorization
+- [x] Partner portal: sidebar with Việc mới / Việc của tôi / Thu nhập / Hồ sơ, stats, ratings; studio status filters
+- [x] Shop staff portal (#/nv) with owner-invited accounts and automatic lead sharing; read-only agent console (#/agent)
+- [ ] Zalo/Meta/Telegram channels — need owner's service authorization; not simulated
+- [x] Fix onboarding completion and route the verified admin account to Studio with its server-granted permissions
+- [x] Port Figma Make app (all screens) to this project
+- [x] Data, sign-in, quotes, orders, payments, chat, reviews on Lovable Cloud
+- [x] Studio screen to add resource products (files, coupons, deals) + download counting
+- [ ] Real payment gateway (payOS/SePay) — original also settled payments manually; needs owner's account keys

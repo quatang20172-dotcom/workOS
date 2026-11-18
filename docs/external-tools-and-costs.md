@@ -1,0 +1,17 @@
+# External tools and service-level costs — 2026-11-14
+
+## Implemented and checked
+- App-linked Firecrawl gateway connection exposes search, scrape and map through the existing agent grant and immutable tool-call evidence system. No browser credentials, arbitrary fetch tool or anonymous server route.
+- Điều phối Studio received explicit read-only grants. A customer request attributed to Landing page executed two real searches (four provider-reported Firecrawl credits), returned a useful five-section draft with source links, and remained in human review. Three page reads failed public DNS screening; these failures were retained and the draft explicitly disclosed snippet-only research. No final customer delivery was approved.
+- Service-level AI estimates use recorded per-step token usage and authenticated current catalog pricing, including cache-read discounts. Historical runs without prices remain unknown. API usage aggregates matching immutable call evidence, reporting both standard and Business credit estimates when the workspace plan is not established.
+- Reports appear in Finance and before work approval/handoff. Internal telemetry is staff-only; scoped reports require conversation and agent access; organization totals require finance access. Desktop and 390px report checks passed, with no horizontal overflow.
+- Monetary amounts and the workspace's remaining Lovable credits are not automatically available from the app runtime. No invented VND conversion, stale hardcoded balance or provider-account balance is presented. Check workspace Plans & credits for the actual balance. The builder's one-time balance lookup does not provide runtime synchronization.
+
+## Hark and HyperAgent research
+- Hark.com is the Hark Pro/Handoff product: persistent memory, isolated browser execution and human confirmations are useful patterns. Its public pages reviewed did not establish a supported external MCP endpoint or public developer authorization recipe. Do not substitute the unrelated harkstudio.io service or assume its bearer endpoint belongs to Hark.com.
+  Sources: https://hark.com/articles/introducing-hark-pro and https://hark.com/articles/introducing-hark-handoff
+- HyperAgent supports account-level inbound MCP at https://hyperagent.com/api/mcp via browser OAuth 2.1. Tools create a thread, poll status including pending approvals, and retrieve output; this is delegated asynchronous agent execution, not a generic API-key tool server. It does not issue a copyable API key. The current Studio bearer/no-auth MCP client cannot safely claim this connection works.
+  Source: https://www.hyperagent.com/docs/concepts/agents/invocations/mcp-server/
+- HyperAgent's outbound custom MCP model separates a connected account from agent-specific attachment; streamable HTTP and OAuth support automatic registration, metadata documents or a pre-registered app. Adopt its explicit authorization and connection/agent separation patterns, not its unrelated credentials or hosted execution assumptions.
+  Sources: https://www.hyperagent.com/docs/integrations/custom-mcp and https://www.hyperagent.com/docs/integrations
+- Additional business connections need owner consent for the actual service and account. OAuth MCP integration and delegated asynchronous HyperAgent execution remain blocked on an implemented supported OAuth client and account authorization; neither is simulated with bearer fields.

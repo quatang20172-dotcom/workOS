@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.agent_credit_closed": {
+      "event_schema_version": 1,
+      "description": "Finance successfully closes a completed month's agent credit usage, keeping estimates separate from confirmed credits.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "runs",
+          "estimated_credits",
+          "confirmed_credits",
+          "unknown_runs"
+        ],
+        "properties": {
+          "period": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimated_credits": {
+            "type": "number",
+            "minimum": 0
+          },
+          "confirmed_credits": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unknown_runs": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "project.customer_work_delivered": {
+      "event_schema_version": 1,
+      "description": "Studio successfully delivers an approved customer work request into its authorized customer chat.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delivery_channel"
+        ],
+        "properties": {
+          "delivery_channel": {
+            "type": "string",
+            "enum": [
+              "chat"
+            ]
+          }
+        }
+      }
+    },
+    "project.monthly_invoice_issued": {
+      "event_schema_version": 1,
+      "description": "Finance successfully issues a monthly sales-agent invoice for a completed month.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "amount_vnd"
+        ],
+        "properties": {
+          "period": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "amount_vnd": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "project.monthly_invoice_paid": {
+      "event_schema_version": 1,
+      "description": "Finance successfully records a bank-transfer payment for an issued monthly sales-agent invoice.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "amount_vnd",
+          "payment_method"
+        ],
+        "properties": {
+          "period": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "amount_vnd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "bank_transfer"
+            ]
+          }
+        }
+      }
+    },
+    "project.quote_deposit_paid": {
+      "event_schema_version": 1,
+      "description": "A quote deposit is successfully paid with credit or confirmed by finance after a bank transfer.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "payment_method",
+          "amount_vnd"
+        ],
+        "properties": {
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "credit",
+              "bank_transfer"
+            ]
+          },
+          "amount_vnd": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

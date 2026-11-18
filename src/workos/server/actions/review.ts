@@ -1,0 +1,212 @@
+
+
+import type { File } from '@/workos/server/payload-lite'
+import type { User } from '@/workos/server/types'
+import { appAuth } from '@/workos/lib/app-auth'
+import { getPayloadClient } from '@/workos/lib/payload'
+import { hasStaffPermission } from '@/workos/lib/staffPermissions'
+
+type ReviewAnnotationInput = {
+  id: number
+  x: number
+  y: number
+  text: string
+  kind?: 'pin' | 'region'
+  region?: { width: number; height: number }
+  asset?: number
+  assetLabel?: string
+  viewport?: 'desktop' | 'tablet' | 'mobile'
+}
+
+type ReviewBatchInput = {
+  order: {
+    code: string
+    serviceCode: string
+    brand: string
+    brief: string
+    total: number
+    includedRevisions: number
+    dueAt: string
+    version: number
+  }
+  annotations: ReviewAnnotationInput[]
+  note?: string
+  capture?: string
+  captureAsset?: number
+  captureViewport?: 'desktop' | 'tablet' | 'mobile'
+}
+
+const finitePercent = (value: number) => Number.isFinite(value) && value >= 0 && value <= 100
+const numericID = (value: unknown) => [...String(value)].reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7)
+
+export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok: true } | { ok: false; error: string }> {
+  const current = await appAuth.currentUser() as User | null
+  if (!current || current.collection !== 'users' || current.role !== 'customer' || current.active === false) return { ok: false, error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }
+  if (!input.order.code || input.annotations.length > 30) return { ok: false, error: 'Dữ liệu review không hợp lệ.' }
+  const annotations = input.annotations.filter((a) => a.text.trim() && a.text.length <= 1200 && finitePercent(a.x) && finitePercent(a.y))
+  const note = input.note?.trim().slice(0, 3000) ?? ''
+  if (note) annotations.push({ id: Date.now(), x: 0, y: 0, text: note, assetLabel: 'Ghi chú chung' })
+  if (!annotations.length) return { ok: false, error: 'Cần ít nhất một comment hợp lệ.' }
+
+  const payload = await getPayloadClient()
+  const orders = await payload.find({
+    collection: 'orders',
+    where: { code: { equals: input.order.code } },
+    limit: 1,
+    depth: 0,
+    user: current,
+    overrideAccess: false,
+  })
+  const order = orders.docs[0]
+  if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  const remaining = order.includedRevisions + order.extraRevisions - order.usedRevisions
+  if (order.jobState !== 'client_review' || remaining <= 0) return { ok: false, error: remaining <= 0 ? 'Đơn đã hết lượt sửa.' : 'Đơn không ở trạng thái nhận góp ý.' }
+
+  let captureID: string | undefined
+  const match = input.capture?.match(/^data:image\/(jpeg|png);base64,(.+)$/)
+  if (match) {
+    const data = Uint8Array.from(atob(match[2]), (c) => c.charCodeAt(0))
+    if (data.byteLength <= 1_500_000) {
+      const extension = match[1] === 'png' ? 'png' : 'jpg'
+      const file: File = { data, mimetype: `image/${match[1]}`, name: `${order.code}-v${order.version}.${extension}`, size: data.byteLength }
+      const media = await payload.create({
+        collection: 'review-media',
+        data: { alt: `Capture ${order.code} v${order.version}`, customer: current.id, order: order.id },
+        file,
+        user: current,
+        overrideAccess: false,
+      })
+      captureID = media.id
+    }
+  }
+
+  for (const annotation of annotations) {
+    const duplicate = await payload.find({
+      collection: 'review-comments',
+      where: {
+        and: [
+          { order: { equals: order.id } },
+          { version: { equals: Math.max(1, order.version) } },
+          { text: { equals: annotation.text.trim() } },
+          { x: { equals: annotation.x } },
+          { y: { equals: annotation.y } },
+        ],
+      },
+      limit: 1,
+      depth: 0,
+      user: current,
+      overrideAccess: false,
+    })
+    if (duplicate.docs[0]) continue
+    await payload.create({
+      collection: 'review-comments',
+      data: {
+        order: order.id,
+        customer: current.id,
+        version: Math.max(1, order.version),
+        assetKey: String(annotation.asset ?? 0),
+        assetLabel: annotation.assetLabel ?? 'Bản nháp',
+        viewport: annotation.viewport ?? 'desktop',
+        kind: annotation.kind ?? 'pin',
+        x: annotation.x,
+        y: annotation.y,
+        region: annotation.region,
+        text: annotation.text.trim(),
+        status: 'open',
+        authorRole: 'client',
+        capture: captureID,
+      },
+      user: current,
+      overrideAccess: false,
+    })
+  }
+  await payload.update({
+    collection: 'orders',
+    id: order.id,
+    data: { jobState: 'revision_requested', usedRevisions: order.usedRevisions + 1 },
+    context: { trustedCustomerRevision: true },
+    depth: 0,
+    user: current,
+    overrideAccess: false,
+  })
+  return { ok: true }
+}
+
+const managedComment = async (code: string, commentKey: number, current: User) => {
+  const payload = await getPayloadClient()
+  const orders = await payload.find({
+    collection: 'orders',
+    where: { code: { equals: code } },
+    limit: 1,
+    depth: 0,
+    user: current,
+    overrideAccess: false,
+  })
+  const order = orders.docs[0]
+  if (!order) return { payload, comment: undefined }
+  const comments = await payload.find({
+    collection: 'review-comments',
+    where: { order: { equals: order.id } },
+    limit: 500,
+    depth: 0,
+    user: current,
+    overrideAccess: false,
+  })
+  return { payload, comment: comments.docs.find((item) => numericID(item.id) === commentKey) }
+}
+
+export async function replyManagedReview(
+  code: string,
+  commentKey: number,
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const current = await appAuth.currentUser() as User | null
+  if (!current || current.collection !== 'users' || current.active === false) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
+  const normalized = text.trim()
+  if (normalized.length < 1 || normalized.length > 1200) return { ok: false, error: 'Nội dung trả lời không hợp lệ.' }
+  const customer = current.role === 'customer'
+  if (!customer && !hasStaffPermission(current, 'work.manage')) return { ok: false, error: 'Bạn không có quyền trả lời review.' }
+  const { payload, comment } = await managedComment(code, commentKey, current)
+  if (!comment) return { ok: false, error: 'Không tìm thấy comment.' }
+  await payload.update({
+    collection: 'review-comments',
+    id: comment.id,
+    data: {
+      replies: [
+        ...(comment.replies ?? []),
+        { from: customer ? 'client' : 'owner', text: normalized, sentAt: new Date().toISOString() },
+      ],
+    },
+    context: customer ? { trustedReviewReply: true } : undefined,
+    depth: 0,
+    user: current,
+    overrideAccess: false,
+  })
+  return { ok: true }
+}
+
+export async function setManagedReviewStatus(
+  code: string,
+  commentKey: number,
+  status: 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved',
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const current = await appAuth.currentUser() as User | null
+  if (!current || current.collection !== 'users' || current.active === false) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
+  const customer = current.role === 'customer'
+  if (!customer && !hasStaffPermission(current, 'work.manage')) return { ok: false, error: 'Bạn không có quyền cập nhật review.' }
+  const { payload, comment } = await managedComment(code, commentKey, current)
+  if (!comment) return { ok: false, error: 'Không tìm thấy comment.' }
+  if (customer && (comment.status !== 'confirming' || (status !== 'resolved' && status !== 'open'))) {
+    return { ok: false, error: 'Trạng thái review không hợp lệ.' }
+  }
+  await payload.update({
+    collection: 'review-comments',
+    id: comment.id,
+    data: { status },
+    context: customer ? { trustedCustomerReviewStatus: true } : undefined,
+    depth: 0,
+    user: current,
+    overrideAccess: false,
+  })
+  return { ok: true }
+}
