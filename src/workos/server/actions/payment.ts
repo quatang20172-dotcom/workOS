@@ -134,6 +134,105 @@ export async function payManagedDepositWithCredit(code: string): Promise<Payment
   if (order.status !== 'awaiting_deposit') return { ok: false, error: 'Đơn không còn chờ đặt cọc.' }
   return (await import('../document-safety.server')).atomicDepositCredit(String(user.id), String(order.id))
 }
+
+export async function payManagedPartialDepositWithCredit(code: string): Promise<PaymentResult> {
+  const user = await currentCustomer()
+  if (!user) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
+  const { payload, order } = await ownedOrder(code, user)
+  if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  if (order.status !== 'awaiting_deposit') return { ok: false, error: 'Đơn không còn chờ đặt cọc.' }
+
+  const pendingRes = await payload.find({
+    collection: 'payments',
+    where: { and: [{ order: { equals: order.id } }, { kind: { equals: 'deposit' } }, { status: { equals: 'pending' } }] },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const pending = pendingRes.docs[0]
+  if (!pending) return { ok: false, error: 'Chưa có yêu cầu đặt cọc cho đơn này.' }
+
+  const txId = `credit-partial-deposit-${order.id}`
+  const existingTx = await payload.find({
+    collection: 'credit-transactions',
+    where: { id: { equals: txId } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  if (existingTx.docs[0]) {
+    return { ok: true, paymentId: String(pending.id) }
+  }
+
+  const ledger = await payload.find({
+    collection: 'credit-transactions',
+    where: { customer: { equals: user.id } },
+    limit: 0,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const balance = ledger.docs.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0)
+  if (balance <= 0) return { ok: false, error: 'Tài khoản chưa có credit để kết hợp.' }
+  if (balance >= pending.amount) {
+    return (await import('../document-safety.server')).atomicDepositCredit(String(user.id), String(order.id))
+  }
+
+  const creditUsed = Math.floor(balance)
+  const remainingQr = pending.amount - creditUsed
+  const nowIso = new Date().toISOString()
+
+  const creditPayment = await payload.create({
+    collection: 'payments',
+    data: {
+      reference: `CREDIT-PART-${order.code}`,
+      customer: user.id,
+      order: order.id,
+      quote: typeof pending.quote === 'object' ? pending.quote?.id : pending.quote,
+      kind: 'deposit',
+      method: 'credit',
+      amount: creditUsed,
+      status: 'paid',
+      paidAt: nowIso,
+      expiresAt: nowIso,
+      gatewayReference: `CREDIT-PART-${order.id}`,
+    } as never,
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  await payload.create({
+    collection: 'credit-transactions',
+    data: {
+      id: txId,
+      customer: user.id,
+      order: order.id,
+      payment: creditPayment.id,
+      amount: -creditUsed,
+      text: `Trừ một phần cọc ${order.code}`,
+    } as never,
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  await payload.update({
+    collection: 'payments',
+    id: pending.id,
+    data: { amount: remainingQr },
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  await payload.update({
+    collection: 'orders',
+    id: order.id,
+    data: { paid: Math.min(order.total, (order.paid ?? 0) + creditUsed) },
+    context: { trustedPaymentSettlement: true },
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  return { ok: true, paymentId: String(pending.id) }
+}
 export async function cancelManagedSubscription(): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentCustomer()
   if (!user) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }

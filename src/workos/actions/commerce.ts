@@ -8,3 +8,5 @@ export const requoteManagedQuote: typeof S.requoteManagedQuote = (...args: unkno
 export const cancelManagedOrder: typeof S.cancelManagedOrder = (...args: unknown[]) => rpc('commerce', 'cancelManagedOrder', args) as never
 export const acceptManagedQuote: typeof S.acceptManagedQuote = (...args: unknown[]) => rpc('commerce', 'acceptManagedQuote', args) as never
 export const persistStaffQuote: typeof S.persistStaffQuote = (...args: unknown[]) => rpc('commerce', 'persistStaffQuote', args) as never
+export const askManagedOrderInput: typeof S.askManagedOrderInput = (...args: unknown[]) => rpc('commerce', 'askManagedOrderInput', args) as never
+export const answerManagedOrderInput: typeof S.answerManagedOrderInput = (...args: unknown[]) => rpc('commerce', 'answerManagedOrderInput', args) as never

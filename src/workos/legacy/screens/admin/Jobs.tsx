@@ -1,16 +1,15 @@
 import { WorkRequests } from '../../components/WorkRequests'
 import { useEffect, useState, useTransition } from 'react'
 import OrderDelivery from '../../components/OrderDelivery'
-import { cancelManagedOrder } from '@/workos/actions/commerce'
+import { cancelManagedOrder, askManagedOrderInput, answerManagedOrderInput } from '@/workos/actions/commerce'
+import { getModules, runAgent, postPartnerOffer, type AgentConfig } from '@/workos/actions/modules'
 import { updateManagedOrder } from '@/workos/actions/staff'
 import { findService, personas } from '../../lib/catalog'
 import { canTransition } from '../../lib/job-machine'
 import { navigate } from '../../router'
-import { adminLabel, canStaff, customerName, jobCap, providerName, useStore, type Order } from '../../store'
-import { TIERS } from '../../lib/agents'
+import { adminLabel, canStaff, customerName, useStore, type Order } from '../../store'
 import { ReviewThreads } from '../../components/ReviewThreads'
 import { Avatar, Btn, Icon, Modal, Page, PageHead, day, left, vnd, when } from '../../ui'
-import { permissionsFor } from '@/workos/lib/staffPermissions'
 
 const COLS: { name: string; note: string; states: string[]; tone: string }[] = [
   { name: 'Tiếp nhận', note: 'Cọc & xếp hàng', states: ['_deposit', 'queued', 'offered', 'assigned'], tone: 'bg-idle' },
@@ -160,6 +159,7 @@ function Detail({ o }: { o: Order }) {
           {[['Khách', customerName(db, o.customer)], ['Hạn giao', day(o.dueAt)], ['Giá trị', vnd(o.price.total)], ['Đã thu', vnd(o.paid)], ['Agent', personas[svc.agent].name], ['Tiến độ chạy', `${o.progress}%`], ['Phiên bản', `v${o.version}`], ['Lượt sửa', `${o.revisionsUsed} / ${o.includedRevisions + o.extraRevisions}`]].map(([k, v]) => <div key={k} className="bg-white p-2.5"><dt className="text-xs text-ink-3">{k}</dt><dd className="tabular-nums">{v}</dd></div>)}
         </dl>
         {o.rejectNote && <p className="text-[13px] bg-warn/10 rounded-r2 px-3 py-2">Lần trả gần nhất: {o.rejectNote}</p>}
+        {canStaff(db, 'work.manage') && <OrderExecutionPanel o={o} />}
         {canStaff(db, 'work.manage') && <OrderDelivery o={o} />}
         <ReviewThreads o={o} role="owner" compact />
         <section>
@@ -195,40 +195,161 @@ function Detail({ o }: { o: Order }) {
   )
 }
 
-function AgentPanel({ o }: { o: Order }) {
-  const { db, raiseCap, answerInput, reassign, outsource } = useStore()
-  const [ans, setAns] = useState('')
-  const [out, setOut] = useState(false)
-  const [budget, setBudget] = useState(Math.round(o.price.total * 0.5))
-  const [days, setDays] = useState(2)
+function OrderExecutionPanel({ o }: { o: Order }) {
+  const { db, syncApp } = useStore()
   const svc = findService(o.service)!
-  const cfg = db.agents.find((a) => a.id === svc.agent)
-  const cap = jobCap(db, o), cost = o.agentCost ?? 0, pct = cap ? Math.min(100, (cost / cap) * 100) : 0
-  const tier = o.tier ?? cfg?.tier ?? 'standard'
-  const canManage = canStaff(db, 'work.manage')
-  const canEmergency = canStaff(db, 'agents.emergency')
-  const reviewers = db.staff.filter((m) => m.active && permissionsFor(m.role, m.permissions).includes('approvals.manage') && (m.role === 'admin' || m.skills.includes(o.service)))
-  const offer = db.offers.find((x) => x.id === o.offerId)
-  const planTotal = o.plan?.steps.reduce((s, x) => s + x.credit, 0) ?? 0
+  const [agents, setAgents] = useState<AgentConfig[]>([])
+  const [selectedAgent, setSelectedAgent] = useState('')
+  const [prompt, setPrompt] = useState(`${svc.name} · ${o.brand}\nBrief: ${o.style}`)
+  const [agentOutput, setAgentOutput] = useState('')
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [askOpen, setAskOpen] = useState(false)
+  const [outOpen, setOutOpen] = useState(false)
+  const [budget, setBudget] = useState(Math.max(100_000, Math.round(o.price.total * 0.5)))
+  const [days, setDays] = useState(Math.max(1, svc.slaDays || 2))
+  const [busy, startBusy] = useTransition()
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    getModules().then((res) => {
+      if (!alive || !res?.agents) return
+      const active = res.agents.filter((a) => a.enabled)
+      setAgents(active)
+      if (active[0]) setSelectedAgent(active[0].id)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [])
+
+  const canPartner = canStaff(db, 'partners.manage') && ['logo', 'post', 'video', 'landing'].includes(o.service)
+
   return (
     <section className="grid gap-3 border border-line rounded-r2 p-3.5 text-[13px]">
-      <h3 className="text-sm">Agent & chi phí</h3>
-      <div className="grid gap-1"><div className="flex text-xs text-ink-3"><span>Chi phí agent · tầng {TIERS[tier].label}{o.tier && ' (đã tự nâng)'}</span><span className="ml-auto font-mono">{vnd(cost)} / {vnd(cap)}</span></div><div className="h-1.5 bg-hover rounded-sm overflow-hidden"><i className={`block h-full ${pct >= 100 ? 'bg-red-500' : pct >= 80 ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${pct}%` }} /></div></div>
-      {o.capHit && <div className="flex items-center gap-2 bg-red-50 rounded-r px-3 py-2"><span className="flex-1 text-red-700">Đã chạm trần chi phí job — agent đang dừng.</span>{canEmergency ? <Btn size="s" kind="primary" onClick={() => raiseCap(o.code)}>Nới trần +50%</Btn> : <span className="text-xs text-ink-3">Cần người có quyền nới trần</span>}</div>}
-      {o.plan && <div className="grid gap-1"><p className="text-xs text-ink-3">Kế hoạch: ước tính {vnd(planTotal)} · thực tế {vnd(cost)}{planTotal ? ` (${Math.round((cost / planTotal) * 100)}%)` : ''}</p><ol className="grid gap-0.5">{o.plan.steps.map((st, i) => { const share = planTotal ? (st.credit / planTotal) * cost : 0; return <li key={st.id} className="flex gap-2 text-xs"><span className="font-mono text-ink-3 w-4">{i + 1}</span><span className="flex-1 truncate">{st.title}</span><span className="font-mono text-ink-3">{vnd(st.credit)} → {vnd(Math.round(share))}</span></li> })}</ol></div>}
-      {o.job === 'input_required' && o.input && (
-        <div className="grid gap-2 bg-soft rounded-r p-3"><p><b className="text-xs">Agent hỏi khách:</b> {o.input.q}</p><p className="text-xs text-ink-3">Gửi {when(o.input.t)} · chờ khách trả lời</p>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (ans.trim()) { answerInput(o.code, ans.trim(), 'owner'); setAns('') } }}><input value={ans} onChange={(e) => setAns(e.target.value)} placeholder="Trả lời thay khách (đã hỏi qua điện thoại…)" className="flex-1 h-8 px-2 border border-line rounded-r bg-white outline-none focus:border-accent" /><Btn size="s" type="submit">Gửi</Btn></form></div>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">Thực thi Agent & Điều phối</h3>
+        <a href="#/admin/trung-tam-agent" className="text-xs text-accent hover:underline">Trung tâm Agent</a>
+      </div>
+
+      {err && <p role="alert" className="text-xs text-warn bg-warn/10 rounded px-2.5 py-1.5">{err}</p>}
+      {msg && <p role="status" className="text-xs text-ok bg-ok/10 rounded px-2.5 py-1.5">{msg}</p>}
+
+      {o.job === 'input_required' && o.input ? (
+        <div className="grid gap-2 bg-accent/5 border border-accent/20 rounded-r p-3">
+          <p><b className="text-xs">Đang chờ khách trả lời:</b> {o.input.q}</p>
+          <p className="text-xs text-ink-3">Đã gửi {when(o.input.t)}</p>
+          <form className="flex gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            if (!answer.trim() || busy) return
+            startBusy(async () => {
+              setErr(''); setMsg('')
+              const res = await answerManagedOrderInput(o.code, answer.trim())
+              if (!res.ok) { setErr(res.error); return }
+              setAnswer('')
+              await syncApp()
+              setMsg('Đã ghi nhận câu trả lời và tiếp tục đơn.')
+            })
+          }}>
+            <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Trả lời thay khách (qua SĐT/Zalo)…" className="flex-1 h-8 px-2 border border-line rounded-r bg-white outline-none focus:border-accent" />
+            <Btn size="s" kind="primary" type="submit" disabled={!answer.trim() || busy}>Lưu</Btn>
+          </form>
+        </div>
+      ) : o.status === 'active' && (
+        <div className="grid gap-2">
+          {askOpen ? (
+            <form className="grid gap-2 bg-soft rounded-r p-2.5" onSubmit={(e) => {
+              e.preventDefault()
+              if (!question.trim() || busy) return
+              startBusy(async () => {
+                setErr(''); setMsg('')
+                const res = await askManagedOrderInput(o.code, question.trim())
+                if (!res.ok) { setErr(res.error); return }
+                setQuestion(''); setAskOpen(false)
+                await syncApp()
+                setMsg('Đã gửi câu hỏi tới trang đơn hàng của khách.')
+              })
+            }}>
+              <label className="text-xs text-ink-3 font-medium">Câu hỏi cần khách bổ sung thông tin:</label>
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="VD: Chị muốn dùng tông màu ấm hay tối giản hiện đại ạ?" className="h-8 px-2 border border-line rounded-r bg-white outline-none focus:border-accent" />
+              <div className="flex gap-2 justify-end">
+                <Btn size="s" kind="plain" type="button" onClick={() => setAskOpen(false)}>Hủy</Btn>
+                <Btn size="s" kind="primary" type="submit" disabled={!question.trim() || busy}>Gửi câu hỏi</Btn>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Btn size="s" onClick={() => setAskOpen(true)}><Icon name="chat" size={13} /> Hỏi thêm thông tin khách</Btn>
+              {canPartner && !outOpen && <Btn size="s" onClick={() => setOutOpen(true)}>Đăng lên sàn Đối tác</Btn>}
+            </div>
+          )}
+        </div>
       )}
-      <label className="flex items-center gap-2"><span className="text-ink-3 w-24">Người duyệt</span>
-        {canManage ? <select value={o.reviewer ?? ''} onChange={(e) => reassign(o.code, e.target.value)} className="h-8 px-1.5 border border-line rounded-r flex-1"><option value="">Chưa giao</option>{reviewers.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role === 'admin' ? ' (admin)' : ''}</option>)}</select> : <span>{db.staff.find((m) => m.id === o.reviewer)?.name ?? 'Chưa giao'}</span>}
-      </label>
-      {offer ? <p>Đang ở marketplace: <a href={`#/admin/doi-tac/${offer.id}`} className="text-accent">{offer.id}</a> · {offer.status === 'open' ? `${offer.bids.length} ứng tuyển` : providerName(db, offer.provider)}</p>
-        : canManage && o.status === 'active' && ['queued', 'running', 'revision_requested'].includes(o.job) && (out ? (
-          <div className="grid gap-2 border-t border-line pt-2.5"><div className="flex gap-2 items-center"><span className="text-ink-3">Ngân sách</span><input inputMode="numeric" value={budget.toLocaleString('vi-VN')} onChange={(e) => setBudget(Number(e.target.value.replace(/\D/g, '')) || 0)} className="h-8 w-32 px-2 border border-line rounded-r font-mono text-right" /><span className="text-ink-3">trong</span><input type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value)))} className="h-8 w-14 px-2 border border-line rounded-r font-mono" /><span className="text-ink-3">ngày</span></div>
-            <p className="text-xs text-ink-3">Đơn được tạm giữ; brief gửi đi đã ẩn thông tin liên hệ khách. Biên lợi nhuận còn {vnd(o.price.total - budget)}.</p>
-            <div className="flex gap-2"><Btn size="s" kind="primary" disabled={budget < 100_000 || budget >= o.price.total} onClick={() => { outsource(o.code, budget, days); setOut(false) }}>Đăng lên marketplace</Btn><Btn size="s" kind="plain" onClick={() => setOut(false)}>Hủy</Btn></div></div>
-        ) : <div><Btn size="s" onClick={() => setOut(true)}>Chuyển cho đối tác</Btn></div>)}
+
+      {outOpen && canPartner && (
+        <div className="grid gap-2 border-t border-line pt-2.5">
+          <div className="flex gap-2 items-center flex-wrap">
+            <span className="text-ink-3 text-xs">Thù lao</span>
+            <input inputMode="numeric" value={budget.toLocaleString('vi-VN')} onChange={(e) => setBudget(Number(e.target.value.replace(/\D/g, '')) || 0)} className="h-8 w-28 px-2 border border-line rounded-r font-mono text-right" />
+            <span className="text-ink-3 text-xs">Hạn</span>
+            <input type="number" min={1} max={30} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value)))} className="h-8 w-14 px-2 border border-line rounded-r font-mono" />
+            <span className="text-ink-3 text-xs">ngày</span>
+          </div>
+          <p className="text-xs text-ink-3">Brief gửi đối tác tự động ẩn SĐT/email khách. Biên gộp còn {vnd(Math.max(0, o.price.total - budget))}.</p>
+          <div className="flex gap-2 justify-end">
+            <Btn size="s" kind="plain" onClick={() => setOutOpen(false)}>Hủy</Btn>
+            <Btn size="s" kind="primary" disabled={busy || budget < 100_000} onClick={() => startBusy(async () => {
+              setErr(''); setMsg('')
+              try {
+                const cleanBrief = o.style.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[ẩn email]').replace(/\b0\d{8,10}\b/g, '[ẩn SĐT]')
+                await postPartnerOffer({
+                  title: `${svc.name} · ${o.brand}`.slice(0, 150),
+                  brief: cleanBrief.length >= 10 ? cleanBrief : `${svc.name} cho thương hiệu ${o.brand}: ${cleanBrief}`,
+                  service: o.service,
+                  budget,
+                  dueAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+                })
+                setOutOpen(false)
+                setMsg('Đã đăng công việc lên sàn Đối tác.')
+              } catch (e) {
+                setErr(e instanceof Error ? e.message : 'Không đăng được lên sàn đối tác.')
+              }
+            })}>Đăng việc</Btn>
+          </div>
+        </div>
+      )}
+
+      {o.status === 'active' && agents.length > 0 && (
+        <div className="grid gap-2 border-t border-line pt-2.5">
+          <label className="grid gap-1 text-xs text-ink-3">
+            Giao AI Agent xử lý bản nháp
+            <select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="h-8 border border-line rounded-r bg-white px-2 text-[13px] text-ink">
+              {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.role ? ` · ${a.role}` : ''}</option>)}
+            </select>
+          </label>
+          <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} className="border border-line rounded-r p-2 text-xs bg-white outline-none focus:border-accent resize-none" />
+          <Btn size="s" kind="primary" disabled={busy || !selectedAgent || !prompt.trim()} onClick={() => startBusy(async () => {
+            setErr(''); setMsg(''); setAgentOutput('')
+            try {
+              const res = await runAgent({ agent: selectedAgent, input: prompt.trim(), orderCode: o.code })
+              if (res.output) {
+                setAgentOutput(res.output)
+                setMsg('Agent đã hoàn thành bản nháp.')
+              } else if (res.error) {
+                setErr(res.error)
+              }
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : 'Không chạy được agent.')
+            }
+          })}><Icon name="spark" size={13} /> {busy ? 'Agent đang xử lý…' : 'Chạy Agent cho đơn này'}</Btn>
+          {agentOutput && (
+            <details open className="bg-side border border-line rounded-r p-2.5 text-xs">
+              <summary className="cursor-pointer font-medium text-accent">Kết quả Agent sinh ra</summary>
+              <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[13px] text-ink max-h-56 overflow-auto">{agentOutput}</pre>
+            </details>
+          )}
+        </div>
+      )}
     </section>
   )
 }

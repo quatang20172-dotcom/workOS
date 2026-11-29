@@ -114,6 +114,8 @@ export const Orders: CollectionConfig = {
     { name: 'usedRevisions', type: 'number', required: true, min: 0, defaultValue: 0, access: { create: permittedField('work.manage'), update: workflowField } },
     { name: 'dueAt', type: 'date', required: true, access: { update: permittedField('work.manage') } },
     { name: 'internalNote', type: 'textarea', access: { read: permittedField('work.read'), create: permittedField('work.manage'), update: workflowField } },
+    { name: 'inputRequest', type: 'json', access: { create: permittedField('work.manage'), update: workflowField } },
+    { name: 'events', type: 'json', access: { create: workflowField, update: workflowField } },
   ],
   versions: false,
 }

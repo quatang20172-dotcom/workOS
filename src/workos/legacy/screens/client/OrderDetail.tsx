@@ -2,7 +2,7 @@ import { useState, useTransition } from 'react'
 import { OrderFileList } from '../../components/OrderDelivery'
 import { printOrderReceipt } from '../../lib/receipt'
 import { approveManagedDraft } from '@/workos/actions/payment'
-import { cancelManagedOrder } from '@/workos/actions/commerce'
+import { cancelManagedOrder, answerManagedOrderInput } from '@/workos/actions/commerce'
 import { findService, personas, qcChecksFor } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { orderLabel, revisionsLeft, stepIndex, STEPS, useStore, useMine, type Order } from '../../store'
@@ -80,15 +80,26 @@ function Banner({ o, onPay, onCancel }: { o: Order; onPay: () => void; onCancel:
 }
 
 function AskBox({ o }: { o: Order }) {
-  const { answerInput } = useStore()
+  const { answerInput, syncApp } = useStore()
   const [ans, setAns] = useState('')
   const [sent, setSent] = useState(false)
+  const [saving, startSaving] = useTransition()
+  const [err, setErr] = useState('')
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!ans.trim()) return
-    answerInput(o.code, ans.trim())
-    setSent(true)
+    if (!ans.trim() || saving) return
+    startSaving(async () => {
+      setErr('')
+      const res = await answerManagedOrderInput(o.code, ans.trim())
+      if (!res.ok) {
+        setErr(res.error)
+        return
+      }
+      answerInput(o.code, ans.trim())
+      setSent(true)
+      await syncApp()
+    })
   }
 
   return (
@@ -119,9 +130,10 @@ function AskBox({ o }: { o: Order }) {
             placeholder="Ví dụ: Chị muốn dùng ảnh thật của quán đã gửi qua Zalo / dùng phong cách tối giản..."
             className="w-full border border-line rounded-r p-2 text-[13px] bg-white outline-none focus:border-accent resize-none"
           />
+          {err && <p role="alert" className="text-xs text-warn">{err}</p>}
           <div className="flex justify-end gap-2">
-            <Btn type="submit" kind="primary" size="s" disabled={!ans.trim()}>
-              <Icon name="paperplane" size={13} /> Gửi câu trả lời
+            <Btn type="submit" kind="primary" size="s" disabled={!ans.trim() || saving}>
+              <Icon name="paperplane" size={13} /> {saving ? 'Đang gửi…' : 'Gửi câu trả lời'}
             </Btn>
           </div>
         </form>

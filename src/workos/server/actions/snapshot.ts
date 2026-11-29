@@ -55,7 +55,10 @@ export type CustomerSnapshot = {
       }[]
       note: string; t: number; capture?: string; captureAsset?: number; viewport?: 'desktop' | 'tablet' | 'mobile'
     }[]
-    createdAt: number; dueAt: number; lastStep: number; events: []
+    input?: { q: string; a?: string; t: number }
+    rejectNote?: string
+    createdAt: number; dueAt: number; lastStep: number
+    events: { id: string; t: number; actor: string; text: string; version?: number; internal?: boolean }[]
   }[]
   payments: {
     id: string; customer: string; orderCode?: string; kind: 'deposit' | 'final' | 'revision' | 'plan' | 'resource'
@@ -97,6 +100,56 @@ const time = (value: string | null | undefined) => value ? new Date(value).getTi
 const serviceCode = (code?: string): CustomerSnapshot['quotes'][number]['service'] => code || 'post'
 const numericID = (value: unknown) => [...String(value)].reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7)
 
+function buildRevisionsByOrder(docs: any[]) {
+  const revisionsByOrder = new Map<string, CustomerSnapshot['orders'][number]['revisions']>()
+  for (const comment of docs) {
+    const orderID = relationID(comment.order)
+    const revisions = revisionsByOrder.get(orderID) ?? []
+    let revision = revisions.find((item) => item.version === comment.version)
+    if (!revision) {
+      revision = { version: comment.version, annots: [], note: '', t: time(comment.createdAt) }
+      revisions.push(revision)
+      revisionsByOrder.set(orderID, revisions)
+    }
+    if (comment.assetLabel === 'Ghi chú chung' && comment.x === 0 && comment.y === 0) {
+      revision.note = comment.text
+      continue
+    }
+    revision.annots.push({
+      id: numericID(comment.id),
+      x: comment.x,
+      y: comment.y,
+      text: comment.text,
+      kind: comment.kind,
+      region: comment.region?.width != null && comment.region?.height != null
+        ? { x: comment.x, y: comment.y, width: comment.region.width, height: comment.region.height }
+        : undefined,
+      asset: Number(comment.assetKey) || 0,
+      assetLabel: comment.assetLabel,
+      viewport: comment.viewport,
+      status: comment.status,
+      replies: (comment.replies ?? []).map((reply: any) => ({
+        id: String(reply.id ?? numericID(`${comment.id}-${reply.sentAt}`)),
+        t: time(reply.sentAt),
+        from: reply.from,
+        text: reply.text,
+      })),
+    })
+    const capture = comment.capture
+    if (capture && typeof capture === 'object' && capture.url) revision.capture = capture.url
+  }
+  return revisionsByOrder
+}
+
+function normalizeOrderEvents(order: any, includeInternal: boolean): CustomerSnapshot['orders'][number]['events'] {
+  const createdTime = time(order.createdAt)
+  const stored = Array.isArray(order.events) ? order.events : []
+  const base: CustomerSnapshot['orders'][number]['events'] = stored.length
+    ? stored
+    : [{ id: `init-${order.id}`, t: createdTime, actor: 'system', text: `Khởi tạo đơn hàng ${order.code}` }]
+  return includeInternal ? base : base.filter((e) => !e.internal)
+}
+
 export async function getAppSnapshot(): Promise<AppSnapshot> {
   const user = await appAuth.currentUser() as User | null
   if (!user || user.collection !== 'users' || user.active === false) return { authenticated: false }
@@ -111,7 +164,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     const canQuotes = hasStaffPermission(user, 'work.read') || hasStaffPermission(user, 'approvals.manage')
     const canFinance = hasStaffPermission(user, 'finance.read') || hasStaffPermission(user, 'finance.manage')
     const canCredits = canFinance || hasStaffPermission(user, 'customers.credit')
-    const [servicesResult, plansResult, settingsResult, customersResult, quotesResult, ordersResult, paymentsResult, creditsResult] = await Promise.all([
+    const [servicesResult, plansResult, settingsResult, customersResult, quotesResult, ordersResult, paymentsResult, creditsResult, reviewsResult] = await Promise.all([
       payload.find({ collection: 'services', limit: 100, depth: 0, overrideAccess: false }),
       payload.find({ collection: 'plans', limit: 20, depth: 0, overrideAccess: false }),
       payload.findGlobal({ slug: 'studio-settings', depth: 0, user, overrideAccess: false }),
@@ -130,7 +183,11 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       canCredits
         ? payload.find({ collection: 'credit-transactions', limit: 0, sort: '-createdAt', depth: 0, user, overrideAccess: false })
         : Promise.resolve({ docs: [] }),
+      canWork
+        ? payload.find({ collection: 'review-comments', limit: 0, sort: 'createdAt', depth: 1, overrideAccess: true })
+        : Promise.resolve({ docs: [] }),
     ])
+    const staffRevisionsByOrder = buildRevisionsByOrder(reviewsResult.docs)
     const serviceByID = new Map(servicesResult.docs.map((service) => [String(service.id), service]))
     const planByID = new Map(plansResult.docs.map((plan) => [String(plan.id), plan]))
     const quoteByID = new Map(quotesResult.docs.map((quote) => [String(quote.id), quote]))
@@ -209,11 +266,13 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         includedRevisions: order.includedRevisions,
         revisionsUsed: order.usedRevisions,
         extraRevisions: order.extraRevisions,
-        revisions: [] as [],
+        revisions: staffRevisionsByOrder.get(String(order.id)) ?? [],
+        input: order.inputRequest ?? undefined,
+        rejectNote: order.internalNote ?? undefined,
         createdAt: time(order.createdAt),
         dueAt: time(order.dueAt),
         lastStep: time(order.updatedAt),
-        events: [] as [],
+        events: normalizeOrderEvents(order, true),
       }
     })
     const payments = paymentsResult.docs.map((payment) => ({
@@ -304,43 +363,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     subtotal: total, discount: 0, total, depositPct: total < 500_000 ? 100 : 50,
     depositAmount: total < 500_000 ? total : Math.round(total * 0.5),
   })
-  const revisionsByOrder = new Map<string, CustomerSnapshot['orders'][number]['revisions']>()
-  for (const comment of reviewsResult.docs) {
-    const orderID = relationID(comment.order)
-    const revisions = revisionsByOrder.get(orderID) ?? []
-    let revision = revisions.find((item) => item.version === comment.version)
-    if (!revision) {
-      revision = { version: comment.version, annots: [], note: '', t: time(comment.createdAt) }
-      revisions.push(revision)
-      revisionsByOrder.set(orderID, revisions)
-    }
-    if (comment.assetLabel === 'Ghi chú chung' && comment.x === 0 && comment.y === 0) {
-      revision.note = comment.text
-      continue
-    }
-    revision.annots.push({
-      id: numericID(comment.id),
-      x: comment.x,
-      y: comment.y,
-      text: comment.text,
-      kind: comment.kind,
-      region: comment.region?.width != null && comment.region?.height != null
-        ? { x: comment.x, y: comment.y, width: comment.region.width, height: comment.region.height }
-        : undefined,
-      asset: Number(comment.assetKey) || 0,
-      assetLabel: comment.assetLabel,
-      viewport: comment.viewport,
-      status: comment.status,
-      replies: (comment.replies ?? []).map((reply) => ({
-        id: String(reply.id ?? numericID(`${comment.id}-${reply.sentAt}`)),
-        t: time(reply.sentAt),
-        from: reply.from,
-        text: reply.text,
-      })),
-    })
-    const capture = comment.capture
-    if (capture && typeof capture === 'object' && capture.url) revision.capture = capture.url
-  }
+  const revisionsByOrder = buildRevisionsByOrder(reviewsResult.docs)
 
   const orders = ordersResult.docs.map((order) => {
     const quote = quoteByID.get(relationID(order.quote))
@@ -364,10 +387,11 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       revisionsUsed: order.usedRevisions,
       extraRevisions: order.extraRevisions,
       revisions: revisionsByOrder.get(String(order.id)) ?? [],
+      input: order.inputRequest ?? undefined,
       createdAt: time(order.createdAt),
       dueAt: time(order.dueAt),
       lastStep: time(order.updatedAt),
-      events: [] as [],
+      events: normalizeOrderEvents(order, false),
     }
   })
   const orderCodeByID = new Map(ordersResult.docs.map((order) => [String(order.id), order.code]))

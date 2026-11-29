@@ -153,7 +153,7 @@ export default function Payment({ id }: { id: string }) {
             ))}
           </ol>
           <div className="flex items-center gap-2 text-xs text-ink-3 border-t border-line pt-4 flex-wrap">
-            <Icon name="shield" size={13} /> Bản thật xác nhận qua webhook {cfg.gateway} đã ký · không lưu thông tin thẻ
+            <Icon name="shield" size={13} /> Tự động xác nhận qua webhook {cfg.gateway} đã ký hoặc đối soát ngân hàng · không lưu thông tin thẻ
           </div>
         </section>
       </div>

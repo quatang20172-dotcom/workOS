@@ -464,3 +464,73 @@ export async function shopUpdateLead(input: unknown) {
   const lead = sales.leads.find(l => l.id === data.id && l.assignee === me.id); if (!lead) throw new APIError('Lead không thuộc về bạn.', 404)
   lead.status = data.status; lead.note = data.note; await put('sales-workspaces', sales); return { ok: true }
 }
+
+export async function bootstrapStudioWorkforce() {
+  const user = await actor()
+  requirePermission(user, 'agents.manage')
+  const stamp = now()
+  const existingRuntimes = await records<RuntimeConfig>('runtime-configs')
+  let rt = existingRuntimes.find((r) => r.kind === 'lovable') ?? existingRuntimes[0]
+  if (!rt) {
+    rt = {
+      id: 'rt-studio-gateway',
+      name: 'AI Studio Gateway',
+      kind: 'lovable',
+      status: 'connected',
+      connectionMessage: 'Sẵn sàng xử lý qua AI Gateway đã cấu hình.',
+      checkedAt: stamp,
+      createdAt: stamp,
+    }
+    await put('runtime-configs', rt)
+  }
+
+  const existingAgents = await records<AgentConfig>('agent-configs')
+  const presets: Array<Omit<AgentConfig, 'runtime' | 'createdAt'>> = [
+    {
+      id: 'agent-mai',
+      name: 'Mai',
+      role: 'Thiết kế Thương hiệu & Social',
+      purpose: 'writing',
+      enabled: true,
+      skills: ['Viết content', 'Kiểm tra thương hiệu', 'Tóm tắt brief'],
+      instructions: 'Bạn là Mai — chuyên gia thiết kế nhận diện thương hiệu và nội dung mạng xã hội tại AI Studio. Đọc kỹ brief của khách hàng, đề xuất bố cục hình ảnh, bảng màu mã HEX, typography, thông điệp chính và bộ caption chuẩn giọng điệu thương hiệu bằng tiếng Việt mạch lạc.',
+    },
+    {
+      id: 'agent-khoa',
+      name: 'Khoa',
+      role: 'Đạo diễn Video AI 9:16',
+      purpose: 'writing',
+      enabled: true,
+      skills: ['Kịch bản video', 'Viết content'],
+      instructions: 'Bạn là Khoa — đạo diễn video ngắn TikTok/Reels tại AI Studio. Xây dựng kịch bản phân cảnh chi tiết từng giây (0-3s hook, 3-10s nội dung chính, 10-15s CTA), lời thoại voiceover tự nhiên và mô tả khung hình trực quan.',
+    },
+    {
+      id: 'agent-minh',
+      name: 'Minh',
+      role: 'Kiến trúc sư Landing Page',
+      purpose: 'planning',
+      enabled: true,
+      skills: ['Lập kế hoạch', 'SEO', 'Viết content'],
+      instructions: 'Bạn là Minh — chuyên gia thiết kế cấu trúc và nội dung chuyển đổi cho Landing Page tại AI Studio. Lên wireframe từng section (Hero, Lợi ích, Bằng chứng xã hội, Bảng giá, FAQ, Form CTA) tối ưu trải nghiệm di động và chuẩn SEO.',
+    },
+    {
+      id: 'agent-lan',
+      name: 'Lan',
+      role: 'Kiểm định Chất lượng (QC)',
+      purpose: 'quality',
+      enabled: true,
+      skills: ['Kiểm tra thương hiệu', 'Kiểm tra chính tả'],
+      instructions: 'Bạn là Lan — phụ trách kiểm soát chất lượng (QC) tại AI Studio. Đối chiếu sản phẩm nháp với từng tiêu chí trong brief của khách hàng, rà soát lỗi chính tả tiếng Việt, tính nhất quán thương hiệu và liệt kê rõ các mục đạt / cần chỉnh sửa trước khi gửi chuyên viên duyệt.',
+    },
+  ]
+
+  let createdCount = 0
+  for (const preset of presets) {
+    if (!existingAgents.some((a) => a.id === preset.id || a.name.toLowerCase() === preset.name.toLowerCase())) {
+      await put('agent-configs', { ...preset, runtime: rt.id, createdAt: stamp })
+      createdCount += 1
+    }
+  }
+  await audit(user, `Khởi tạo đội ngũ ${createdCount} agent chuẩn Studio`)
+  return { ok: true, createdCount }
+}

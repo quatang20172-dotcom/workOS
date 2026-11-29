@@ -322,3 +322,100 @@ export async function persistStaffQuote(input: QuoteInput & { customerID: string
   })
   return { ok: true, code: quote.code }
 }
+
+export async function askManagedOrderInput(
+  code: string,
+  question: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || user.collection !== 'users' || !hasStaffPermission(user, 'work.manage')) {
+    return { ok: false, error: 'Bạn không có quyền gửi câu hỏi cho đơn hàng.' }
+  }
+  const q = question.trim().slice(0, 1500)
+  if (q.length < 3) return { ok: false, error: 'Nội dung câu hỏi quá ngắn.' }
+  const payload = await getPayloadClient()
+  const result = await payload.find({
+    collection: 'orders',
+    where: { code: { equals: code } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const order = result.docs[0]
+  if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  if (order.status === 'completed' || order.status === 'canceled') {
+    return { ok: false, error: 'Đơn đã kết thúc.' }
+  }
+  const nowMs = Date.now()
+  const prevEvents = Array.isArray((order as any).events) ? (order as any).events : []
+  await payload.update({
+    collection: 'orders',
+    id: order.id,
+    data: {
+      jobState: 'input_required',
+      inputRequest: { q, t: nowMs },
+      events: [
+        ...prevEvents,
+        { id: crypto.randomUUID(), t: nowMs, actor: 'owner', text: `Cần thêm thông tin từ khách: ${q}` },
+      ],
+    } as never,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return { ok: true }
+}
+
+export async function answerManagedOrderInput(
+  code: string,
+  answer: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || user.collection !== 'users' || user.active === false) {
+    return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
+  }
+  const ans = answer.trim().slice(0, 2000)
+  if (ans.length < 2) return { ok: false, error: 'Vui lòng nhập câu trả lời.' }
+  const payload = await getPayloadClient()
+  const result = await payload.find({
+    collection: 'orders',
+    where: { code: { equals: code } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const order = result.docs[0]
+  if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  const isOwnerCustomer = user.role === 'customer' && String(typeof order.customer === 'object' ? order.customer.id : order.customer) === String(user.id)
+  const isPermittedStaff = user.role !== 'customer' && hasStaffPermission(user, 'work.manage')
+  if (!isOwnerCustomer && !isPermittedStaff) {
+    return { ok: false, error: 'Bạn không có quyền cập nhật đơn hàng này.' }
+  }
+  if (order.jobState !== 'input_required') {
+    return { ok: false, error: 'Đơn hàng hiện không chờ bổ sung thông tin.' }
+  }
+  const nowMs = Date.now()
+  const prevInput = ((order as any).inputRequest ?? { q: '', t: nowMs }) as { q: string; t: number }
+  const prevEvents = Array.isArray((order as any).events) ? (order as any).events : []
+  const nextBrief = `${order.brief}\n[Bổ sung thông tin]: ${ans}`.trim().slice(0, 8000)
+  await payload.update({
+    collection: 'orders',
+    id: order.id,
+    data: {
+      brief: nextBrief,
+      jobState: 'running',
+      inputRequest: { ...prevInput, a: ans },
+      events: [
+        ...prevEvents,
+        {
+          id: crypto.randomUUID(),
+          t: nowMs,
+          actor: isOwnerCustomer ? 'client' : 'owner',
+          text: `Đã trả lời bổ sung: ${ans.slice(0, 120)}`,
+        },
+      ],
+    } as never,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return { ok: true }
+}

@@ -1,6 +1,6 @@
 import { useState, useTransition } from 'react'
 import { acceptManagedQuote, rejectManagedQuote, requoteManagedQuote } from '@/workos/actions/commerce'
-import { payManagedDepositWithCredit } from '@/workos/actions/payment'
+import { payManagedDepositWithCredit, payManagedPartialDepositWithCredit } from '@/workos/actions/payment'
 import { findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
@@ -25,10 +25,11 @@ export default function QuoteDetail({ code }: { code: string }) {
   const open = q.status === 'sent' && q.expiresAt > Date.now()
   const dep = q.price.depositAmount, credit = Math.max(0, db.credit)
   const canCredit = credit >= dep
+  const canMix = credit > 0 && credit < dep
   const methods = [
     { id: 'qr' as const, label: 'VietQR', sub: 'Quét mã bằng app ngân hàng', ok: true },
     { id: 'credit' as const, label: 'Credit', sub: canCredit ? `Có ${vnd(credit)} · đủ trừ cọc` : credit > 0 ? `Có ${vnd(credit)} (thiếu ${vnd(dep - credit)})` : 'Chưa có credit', ok: canCredit },
-    { id: 'mix' as const, label: 'Kết hợp', sub: 'Sẽ mở khi sổ credit được đồng bộ', ok: false },
+    { id: 'mix' as const, label: 'Kết hợp Credit + VietQR', sub: canMix ? `Trừ ${vnd(credit)} credit + chuyển khoản ${vnd(dep - credit)}` : canCredit ? 'Số dư credit đã đủ thanh toán toàn bộ cọc' : 'Cần có số dư credit nhỏ hơn tiền cọc', ok: canMix },
   ]
   const accept = () => startSaving(async () => {
     setError('')
@@ -43,6 +44,17 @@ export default function QuoteDetail({ code }: { code: string }) {
       }
       await syncApp()
       navigate(`/app/don-hang/${result.orderCode}`)
+      return
+    }
+    if (method === 'mix') {
+      const mixResult = await payManagedPartialDepositWithCredit(result.orderCode)
+      if (!mixResult.ok) {
+        setError(mixResult.error)
+        await syncApp()
+        return
+      }
+      await syncApp()
+      navigate(mixResult.paymentId ? `/app/thanh-toan/${mixResult.paymentId}` : `/app/don-hang/${result.orderCode}`)
       return
     }
     await syncApp()

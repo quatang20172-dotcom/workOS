@@ -10,3 +10,4 @@ export const cancelManagedSubscription: typeof S.cancelManagedSubscription = (..
 export const renewManagedPayment: typeof S.renewManagedPayment = (...args: unknown[]) => rpc('payment', 'renewManagedPayment', args) as never
 export const settleManagedPayment: typeof S.settleManagedPayment = (...args: unknown[]) => rpc('payment', 'settleManagedPayment', args) as never
 export const payManagedDepositWithCredit: typeof S.payManagedDepositWithCredit = (...args: unknown[]) => rpc('payment', 'payManagedDepositWithCredit', args) as never
+export const payManagedPartialDepositWithCredit: typeof S.payManagedPartialDepositWithCredit = (...args: unknown[]) => rpc('payment', 'payManagedPartialDepositWithCredit', args) as never

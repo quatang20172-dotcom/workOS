@@ -200,34 +200,42 @@ export async function updateManagedOrder(
   })
   const order = result.docs[0]
   if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  const prevEvents = Array.isArray(order.events) ? order.events : []
+  const addEvent = (text: string, extra?: Record<string, unknown>) => [
+    ...prevEvents,
+    { id: crypto.randomUUID(), t: Date.now(), actor: 'owner', text, ...extra },
+  ]
   let data: Partial<typeof order>
   switch (action.type) {
     case 'approve':
       if (order.jobState !== 'pending_approval') return { ok: false, error: 'Đơn không còn chờ duyệt.' }
-      data = { jobState: 'client_review' }
+      data = { jobState: 'client_review', events: addEvent(`Chuyên viên đã duyệt bản v${order.version} và gửi khách`, { version: order.version }) }
       break
     case 'reject': {
       const note = action.note.trim().slice(0, 1000)
       if (order.jobState !== 'pending_approval' || note.length < 3) return { ok: false, error: 'Lý do trả lại không hợp lệ.' }
-      data = { jobState: 'running', internalNote: note }
+      data = { jobState: 'running', internalNote: note, events: addEvent(`Chuyên viên trả lại v${order.version}: ${note}`, { internal: true }) }
       break
     }
     case 'hold':
       if (['completed', 'canceled', 'on_hold'].includes(order.jobState)) return { ok: false, error: 'Không thể tạm dừng đơn ở trạng thái này.' }
-      data = { jobState: 'on_hold' }
+      data = { jobState: 'on_hold', events: addEvent('Tạm dừng việc', { internal: true }) }
       break
     case 'resume':
       if (order.jobState !== 'on_hold') return { ok: false, error: 'Đơn không ở trạng thái tạm dừng.' }
-      data = { jobState: 'queued' }
+      data = { jobState: 'queued', events: addEvent('Tiếp tục thực hiện đơn hàng', { internal: true }) }
       break
     case 'grant-revision':
       if (order.status === 'completed' || order.status === 'canceled') return { ok: false, error: 'Đơn đã kết thúc.' }
-      data = { extraRevisions: order.extraRevisions + 1 }
+      data = { extraRevisions: order.extraRevisions + 1, events: addEvent('Chuyên viên tặng thêm 1 lượt sửa') }
       break
     case 'extend': {
       const days = Math.round(action.days)
       if (days < 1 || days > 30 || order.status === 'completed' || order.status === 'canceled') return { ok: false, error: 'Số ngày gia hạn không hợp lệ.' }
-      data = { dueAt: new Date(new Date(order.dueAt).getTime() + days * 86_400_000).toISOString() }
+      data = {
+        dueAt: new Date(new Date(order.dueAt).getTime() + days * 86_400_000).toISOString(),
+        events: addEvent(`Gia hạn giao thêm ${days} ngày`),
+      }
       break
     }
   }

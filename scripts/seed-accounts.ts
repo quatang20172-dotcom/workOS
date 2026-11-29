@@ -1,3 +1,5 @@
+import { authStore } from '../src/workos/lib/app-auth'
+import { bootstrapStudioWorkforce } from '../src/workos/server/actions/modules'
 import { getBackendAdmin, localSignUpWithPassword } from '../src/workos/server/local-backend.server'
 
 async function ensureLocalAccount(input: {
@@ -66,13 +68,23 @@ async function main() {
   const now = new Date().toISOString()
 
   // 1. Admin Studio (phải tạo đầu tiên)
-  await ensureLocalAccount({
+  const adminId = await ensureLocalAccount({
     email: 'admin@aistudio.vn',
     password: 'Admin@123456',
     name: 'Longca Admin',
     role: 'admin',
     skills: ['logo', 'post', 'video', 'landing'],
   })
+
+  await authStore.run(
+    { authUserId: adminId, email: 'admin@aistudio.vn', metadata: { name: 'Longca Admin' } },
+    async () => {
+      const wf = await bootstrapStudioWorkforce()
+      if (wf.createdCount > 0) {
+        console.log(`[seeded] Bootstrapped Studio runtime & ${wf.createdCount} AI agents`)
+      }
+    },
+  )
 
   // 2. Điều phối Studio (Manager)
   await ensureLocalAccount({

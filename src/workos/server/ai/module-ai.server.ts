@@ -1,8 +1,34 @@
 import { getRequest } from '@tanstack/react-start/server'
+import { createOpenAI } from '@ai-sdk/openai'
+import { generateText, stepCountIs, type ToolSet } from 'ai'
 import { createResponsesCall } from './responses.ts'
 import { getPayloadClient } from '@/workos/lib/payload'
-import type { ToolSet } from 'ai'
 import { estimatedCreditCost, type AgentCost } from '@/workos/lib/agent-costs'
+
+export function resolveStudioAiConfig() {
+  const lovableKey = process.env['LOVABLE_API_KEY']?.trim()
+  const openaiKey = process.env['OPENAI_API_KEY']?.trim()
+  const geminiKey = process.env['GEMINI_API_KEY']?.trim()
+  const genericKey = process.env['AI_API_KEY']?.trim()
+  const apiKey = lovableKey || openaiKey || geminiKey || genericKey || ''
+  if (!apiKey) return null
+
+  const isLovable = Boolean(lovableKey)
+  const isGemini = !isLovable && !openaiKey && Boolean(geminiKey)
+  const baseURL =
+    process.env['AI_GATEWAY_URL']?.trim() ||
+    process.env['OPENAI_BASE_URL']?.trim() ||
+    (isLovable
+      ? 'https://ai.gateway.lovable.dev/v1'
+      : isGemini
+        ? 'https://generativelanguage.googleapis.com/v1beta/openai'
+        : 'https://api.openai.com/v1')
+  const model =
+    process.env['AI_MODEL']?.trim() ||
+    (isLovable ? 'openai/gpt-6-astra' : isGemini ? 'gemini-2.5-flash' : 'gpt-4o-mini')
+  const useChatCompletions = isGemini || Boolean(process.env['AI_GATEWAY_URL'] && !isLovable)
+  return { apiKey, isLovable, isGemini, baseURL, model, useChatCompletions }
+}
 
 // AI access blocks are persisted; a new process or public chat cannot bypass them.
 export async function moduleAI(input: { instructions: string; prompt: string; tools?: ToolSet }) {
@@ -12,12 +38,28 @@ export async function moduleAI(input: { instructions: string; prompt: string; to
   const states = await payload.find({ collection: 'ai-access-state', where: { id: { equals: 'gateway-access' } }, overrideAccess: true, depth: 0, limit: 1 })
   const state = states.docs[0] as { paused?: boolean; message?: string } | undefined
   if (state?.paused) throw new Error(state.message || 'AI đang tạm dừng. Admin cần kiểm tra quyền sử dụng AI.')
-  const apiKey = process.env['LOVABLE_API_KEY'] || process.env['OPENAI_API_KEY'] || process.env['AI_API_KEY']
-  if (!apiKey) throw new Error('Studio chưa cấu hình AI.')
-  const isLovable = Boolean(process.env['LOVABLE_API_KEY'])
-  const baseURL = process.env['AI_GATEWAY_URL'] || process.env['OPENAI_BASE_URL'] || (isLovable ? 'https://ai.gateway.lovable.dev/v1' : 'https://api.openai.com/v1')
-  const model = process.env['AI_MODEL'] || (isLovable ? 'openai/gpt-6-astra' : 'gpt-4o-mini')
+  const cfg = resolveStudioAiConfig()
+  if (!cfg) throw new Error('Studio chưa cấu hình khóa AI (OPENAI_API_KEY / GEMINI_API_KEY).')
+  const { apiKey, isLovable, baseURL, model, useChatCompletions } = cfg
   try {
+    if (useChatCompletions) {
+      const provider = createOpenAI({ baseURL, apiKey })
+      const res = await generateText({
+        model: provider.chat(model),
+        system: input.instructions,
+        prompt: input.prompt,
+        ...(input.tools ? { tools: input.tools, stopWhen: stepCountIs(20) } : {}),
+        maxRetries: 0,
+      })
+      if (!res.text.trim()) throw new Error('AI không trả lời nội dung này.')
+      const u = res.totalUsage
+      return {
+        text: res.text,
+        cost: undefined,
+        runId: '',
+        usage: typeof u?.totalTokens === 'number' ? { source: 'provider' as const, inputTokens: u.inputTokens, outputTokens: u.outputTokens, totalTokens: u.totalTokens } : undefined,
+      }
+    }
     const call = createResponsesCall(getRequest(), { baseURL, apiKey, model }, [{ role: 'user', content: input.prompt }], input.instructions, input.tools)
     let text: string
     try { text = (await call.result.output).text }

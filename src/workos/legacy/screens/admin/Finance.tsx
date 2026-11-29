@@ -52,7 +52,7 @@ export default function Finance() {
 
   return (
     <Page max={1280}>
-      <PageHead title="Tài chính" sub="Khoản thu được Studio xác nhận thủ công; không tính credit đã tiêu. Chi phí và chênh lệch là dự kiến, chưa phải lợi nhuận kế toán."
+      <PageHead title="Tài chính" sub="Doanh thu VietQR ghi nhận qua webhook tự động và đối soát kế toán; không tính trùng phần thanh toán bằng credit."
         end={<div role="group" className="flex p-0.5 gap-0.5 border border-line rounded-r">{RANGES.map((r) => <button key={r.d} type="button" aria-pressed={range === r.d} onClick={() => setRange(r.d)} className={`h-7 max-md:h-10 px-3 rounded text-xs ${range === r.d ? 'bg-hover font-medium' : 'text-ink-2'}`}>{r.l}</button>)}</div>} />
 
       <AgentCostReport />

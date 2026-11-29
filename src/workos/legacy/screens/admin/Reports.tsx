@@ -105,7 +105,7 @@ export default function Reports() {
           <div><dt className="text-xs text-ink-3">Chốt được</dt><dd className="font-mono">{won} ({pct(won, leads.length)})</dd></div>
           <div><dt className="text-xs text-ink-3">Yêu cầu hỗ trợ mở</dt><dd className="font-mono">{openHelpCount}</dd></div>
         </dl>
-        <p className="text-xs text-ink-3">Phí tháng theo thỏa thuận, chưa thu tự động. Hội thoại là tổng tích lũy; lead theo kỳ đã chọn. Đúng hạn chỉ tính đơn có ngày hoàn tất.</p>
+        <p className="text-xs text-ink-3">Phí tháng tính theo điều khoản shop đã duyệt. Hội thoại là tổng tích lũy; lead theo kỳ đã chọn. Đúng hạn chỉ tính đơn có ngày hoàn tất.</p>
       </section>
     </Page>
   )
