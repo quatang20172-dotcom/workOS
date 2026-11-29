@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client'
 import type * as S from '../server/actions/appAuth'
-import { rpc } from '../rpc.functions'
-import type { AppAuthResult } from '../server/actions/appAuth'
+import { rpc, setClientLocalToken } from '../rpc.functions'
+import type { AppAuthResult, LocalAuthAttemptResult } from '../server/actions/appAuth'
 export type * from '../server/actions/appAuth'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -9,12 +9,14 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export async function loginAppUser(input: { email: string; password: string; staff?: boolean; portal?: 'agent' | 'shop' }): Promise<AppAuthResult> {
   const email = input.email.trim().toLowerCase()
   if (!emailPattern.test(email) || input.password.length < 8) return { ok: false, error: 'Email hoặc mật khẩu chưa hợp lệ.' }
-  if (await rpc<boolean>('appAuth', 'isLocalAuthEnabled', []).catch(() => false)) {
-    const res = await rpc<AppAuthResult>('appAuth', 'localSignIn', [{ email, password: input.password, staff: input.staff, portal: input.portal }])
-    if (res.ok && res.localToken && typeof window !== 'undefined') {
-      window.sessionStorage?.setItem('workos_local_token', res.localToken)
+  try {
+    const localRes = await rpc<LocalAuthAttemptResult>('appAuth', 'localSignIn', [{ email, password: input.password, staff: input.staff, portal: input.portal }])
+    if (localRes.localMode) {
+      if (localRes.ok && localRes.localToken) setClientLocalToken(localRes.localToken)
+      return localRes
     }
-    return res
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Không kết nối được máy chủ xác thực.' }
   }
   const { error } = await supabase.auth.signInWithPassword({ email, password: input.password })
   if (error) {
@@ -34,12 +36,14 @@ export async function registerAppUser(input: { email: string; password: string; 
   if (input.password.length < 8) return { ok: false, error: 'Mật khẩu cần ít nhất 8 ký tự.' }
   if (name.length < 2) return { ok: false, error: 'Vui lòng nhập tên của bạn.' }
   if (businessName && businessName.length < 2) return { ok: false, error: 'Tên doanh nghiệp cần ít nhất 2 ký tự hoặc để trống.' }
-  if (await rpc<boolean>('appAuth', 'isLocalAuthEnabled', []).catch(() => false)) {
-    const res = await rpc<AppAuthResult>('appAuth', 'localSignUp', [{ email, password: input.password, name, businessName }])
-    if (res.ok && res.localToken && typeof window !== 'undefined') {
-      window.sessionStorage?.setItem('workos_local_token', res.localToken)
+  try {
+    const localRes = await rpc<LocalAuthAttemptResult>('appAuth', 'localSignUp', [{ email, password: input.password, name, businessName }])
+    if (localRes.localMode) {
+      if (localRes.ok && localRes.localToken) setClientLocalToken(localRes.localToken)
+      return localRes
     }
-    return res
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Không kết nối được máy chủ xác thực.' }
   }
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -52,9 +56,7 @@ export async function registerAppUser(input: { email: string; password: string; 
 }
 
 export async function logoutAppUser() {
-  if (typeof window !== 'undefined') {
-    window.sessionStorage?.removeItem('workos_local_token')
-  }
+  setClientLocalToken(null)
   await supabase.auth.signOut().catch(() => undefined)
   return { ok: true }
 }

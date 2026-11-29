@@ -15,20 +15,24 @@ export async function isLocalAuthEnabled(): Promise<boolean> {
   return isLocalBackendMode()
 }
 
+export type LocalAuthAttemptResult =
+  | { localMode: false }
+  | ({ localMode: true } & AppAuthResult)
+
 export async function localSignIn(input: {
   email: string
   password: string
   staff?: boolean
   portal?: 'agent' | 'shop'
-}): Promise<AppAuthResult> {
-  if (!isLocalBackendMode()) return { ok: false, error: 'Chế độ xác thực nội bộ đang tắt.' }
+}): Promise<LocalAuthAttemptResult> {
+  if (!isLocalBackendMode()) return { localMode: false }
   const auth = localSignInWithPassword({ email: input.email, password: input.password })
-  if (!auth.ok) return auth
+  if (!auth.ok) return { localMode: true, ...auth }
   const res = await authStore.run(
     { authUserId: auth.user.id, email: auth.user.email, metadata: auth.user.user_metadata },
     () => loginAppUser({ staff: input.staff, portal: input.portal }),
   )
-  return res.ok ? { ...res, localToken: auth.token } : res
+  return res.ok ? { localMode: true, ...res, localToken: auth.token } : { localMode: true, ...res }
 }
 
 export async function localSignUp(input: {
@@ -36,8 +40,8 @@ export async function localSignUp(input: {
   password: string
   name: string
   businessName?: string
-}): Promise<AppAuthResult> {
-  if (!isLocalBackendMode()) return { ok: false, error: 'Chế độ xác thực nội bộ đang tắt.' }
+}): Promise<LocalAuthAttemptResult> {
+  if (!isLocalBackendMode()) return { localMode: false }
   const name = input.name.trim()
   const businessName = input.businessName?.trim().slice(0, 160) ?? ''
   const auth = localSignUpWithPassword({
@@ -45,12 +49,12 @@ export async function localSignUp(input: {
     password: input.password,
     metadata: { name, ...(businessName ? { businessName } : {}) },
   })
-  if (!auth.ok) return auth
+  if (!auth.ok) return { localMode: true, ...auth }
   const res = await authStore.run(
     { authUserId: auth.user.id, email: auth.user.email, metadata: auth.user.user_metadata },
     () => loginAppUser({}),
   )
-  return res.ok ? { ...res, localToken: auth.token } : res
+  return res.ok ? { localMode: true, ...res, localToken: auth.token } : { localMode: true, ...res }
 }
 
 /** Called after the browser has signed in with Lovable Cloud auth; validates the profile for this portal. */
