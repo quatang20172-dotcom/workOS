@@ -183,6 +183,6 @@ export function Tabs<T extends string>({ value, items, onChange }: { value: T; i
   )
 }
 
-export const Page = ({ children, max = 1080 }: { children: ReactNode; max?: number }) => (
-  <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-5 flex flex-col gap-7 w-full" style={{ maxWidth: max }}>{children}</div>
+export const Page = ({ children, max = 1280 }: { children: ReactNode; max?: number }) => (
+  <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-5 flex flex-col gap-7 w-full mx-auto" style={{ maxWidth: Math.max(max, 1280) }}>{children}</div>
 )

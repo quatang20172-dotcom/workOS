@@ -35,11 +35,9 @@ export default function AdminDashboard() {
   const ANNUAL_CAP = 1_000_000_000
 
   return (
-    <Page max={1180}>
+    <Page max={1440}>
       <PageHead title="Tổng quan studio" sub="Số liệu cập nhật trực tiếp từ đơn và thanh toán" />
-      <ModuleAttention />
-      <OperationsReport />
-      <dl className="grid grid-cols-4 max-lg:grid-cols-2 border border-line rounded-r2 divide-x divide-line max-lg:divide-x-0 max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
+      <dl className="grid grid-cols-4 max-lg:grid-cols-2 border border-line rounded-r2 bg-white divide-x divide-line max-lg:divide-x-0 max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
         {[
           ['Doanh thu hôm nay', vnd(today), `Tổng đã thu ${vnd(revenue)}`],
           ['Chờ duyệt', String(pending.length), pending.length ? 'Cần xử lý trong SLA 2 giờ' : 'Không có gì tồn'],
@@ -55,10 +53,13 @@ export default function AdminDashboard() {
         <ul className="grid grid-cols-6 max-md:grid-cols-3 gap-2">
           {cols.map(([k, states]) => {
             const n = active.filter((o) => states.includes(o.job)).length
-            return <li key={k} className="border border-line rounded-r2 p-3"><p className="text-xs text-ink-3">{k}</p><p className={`text-xl font-medium tabular-nums ${k === 'Chờ duyệt' && n ? 'text-accent' : ''}`}>{n}</p></li>
+            return <li key={k} className="border border-line rounded-r2 p-3 bg-white"><p className="text-xs text-ink-3">{k}</p><p className={`text-xl font-medium tabular-nums ${k === 'Chờ duyệt' && n ? 'text-accent' : ''}`}>{n}</p></li>
           })}
         </ul>
       </section>
+
+      <ModuleAttention />
+      <OperationsReport />
 
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 max-lg:grid-cols-1">
         <Box title="Cảnh báo" count={alerts.length}>
