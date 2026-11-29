@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 export function isLocalBackendMode(): boolean {
@@ -175,21 +175,26 @@ const INITIAL_SEED_DOCS: Array<{ collection: string; id: string; data: Record<st
 ]
 
 let cachedStore: LocalStoreData | null = null
+let cachedMtime = 0
 
 function loadStore(): LocalStoreData {
-  if (cachedStore) return cachedStore
   mkdirSync(DATA_DIR, { recursive: true })
   if (existsSync(DB_FILE)) {
     try {
+      const mtime = statSync(DB_FILE).mtimeMs
+      if (cachedStore && mtime === cachedMtime) return cachedStore
       cachedStore = JSON.parse(readFileSync(DB_FILE, 'utf8')) as LocalStoreData
       cachedStore.docs ??= []
       cachedStore.globals ??= []
       cachedStore.authUsers ??= []
       cachedStore.secret ||= randomBytes(32).toString('hex')
+      cachedMtime = mtime
       return cachedStore
     } catch {
       // Corrupted file fallback below
     }
+  } else if (cachedStore) {
+    return cachedStore
   }
   const now = new Date().toISOString()
   cachedStore = {
@@ -212,6 +217,11 @@ function persistStore() {
   if (!cachedStore) return
   mkdirSync(DATA_DIR, { recursive: true })
   writeFileSync(DB_FILE, JSON.stringify(cachedStore, null, 2), 'utf8')
+  try {
+    cachedMtime = statSync(DB_FILE).mtimeMs
+  } catch {
+    // ignore
+  }
 }
 
 function hashPassword(password: string, salt: string): string {
