@@ -1,7 +1,7 @@
 // Minimal document engine that keeps the original collection configs (access rules,
 // field access, beforeChange hooks, defaults, relationships) working on Lovable Cloud.
 // Server-only: uses the service-role client; every call still enforces collection access.
-import { supabaseAdmin } from '@/integrations/supabase/client.server'
+import { getBackendAdmin } from './local-backend.server'
 
 export class APIError extends Error {
   status: number
@@ -126,23 +126,26 @@ export class Payload {
   }
 
   private async loadAll(slug: string): Promise<any[]> {
+    const db = await getBackendAdmin()
     const out: any[] = []
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', slug).range(from, from + 999)
+      const { data, error } = await db.from('app_docs').select('id,data').eq('collection', slug).range(from, from + 999)
       if (error) throw new APIError(error.message, 500)
-      out.push(...(data ?? []).map((r) => ({ ...(r.data as object), id: r.id })))
+      out.push(...(data ?? []).map((r: any) => ({ ...(r.data as object), id: r.id })))
       if (!data || data.length < 1000) break
     }
     return out
   }
   private async loadOne(slug: string, id: string): Promise<any | null> {
-    const { data, error } = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', slug).eq('id', String(id)).maybeSingle()
+    const db = await getBackendAdmin()
+    const { data, error } = await db.from('app_docs').select('id,data').eq('collection', slug).eq('id', String(id)).maybeSingle()
     if (error) throw new APIError(error.message, 500)
     return data ? { ...(data.data as object), id: data.id } : null
   }
   private async save(slug: string, doc: any) {
+    const db = await getBackendAdmin()
     const { id, ...data } = doc
-    const { error } = await supabaseAdmin.from('app_docs').upsert({ collection: slug, id: String(id), data, updated_at: new Date().toISOString() })
+    const { error } = await db.from('app_docs').upsert({ collection: slug, id: String(id), data, updated_at: new Date().toISOString() })
     if (error) throw new APIError(error.message, 500)
   }
 
@@ -252,8 +255,9 @@ export class Payload {
   }
 
   private async storeUpload(c: CollectionConfig, id: string, file: File) {
+    const db = await getBackendAdmin()
     const path = `${c.slug}/${id}/${file.name}`
-    const { error } = await supabaseAdmin.storage.from('app-media').upload(path, file.data, { contentType: file.mimetype, upsert: true })
+    const { error } = await db.storage.from('app-media').upload(path, file.data, { contentType: file.mimetype, upsert: true })
     if (error) throw new APIError(error.message, 500)
     return { filename: file.name, mimeType: file.mimetype, filesize: file.size, storagePath: path }
   }
@@ -281,7 +285,8 @@ export class Payload {
       await this.checkUnique(c, { ...data, id })
       if (!data.id) {
         if (!password) throw new APIError('Password is required', 400)
-        const { data: created, error } = await supabaseAdmin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name: data.name } })
+        const db = await getBackendAdmin()
+        const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name: data.name } })
         if (error || !created.user) throw new APIError(error?.message ?? 'Không tạo được tài khoản (email unique).', 400)
         id = created.user.id
       }
@@ -310,7 +315,8 @@ export class Payload {
     const doc = { ...original, ...data, id: original.id, createdAt: original.createdAt, updatedAt: new Date().toISOString() }
     await this.checkUnique(c, doc)
     if (c.auth && doc.email !== original.email) {
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(original.id, { email: doc.email, email_confirm: true })
+      const db = await getBackendAdmin()
+      const { error } = await db.auth.admin.updateUserById(original.id, { email: doc.email, email_confirm: true })
       if (error) throw new APIError(error.message, 400)
     }
     await this.save(c.slug, doc)
@@ -324,7 +330,8 @@ export class Payload {
     if (!original) throw new APIError('Not Found', 404)
     const access = await this.accessWhere(c, 'delete', req, o)
     if (access === false || (access !== true && !matches(original, access))) throw new APIError('Bạn không có quyền thực hiện thao tác này.', 403)
-    await supabaseAdmin.from('app_docs').delete().eq('collection', c.slug).eq('id', String(o.id))
+    const db = await getBackendAdmin()
+    await db.from('app_docs').delete().eq('collection', c.slug).eq('id', String(o.id))
     return original
   }
 
@@ -332,7 +339,8 @@ export class Payload {
     const g = this.globals[o.slug]
     const req = this.req(o)
     if (!o.overrideAccess && g.access?.read && !(await g.access.read({ req }))) throw new APIError('Bạn không có quyền thực hiện thao tác này.', 403)
-    const { data } = await supabaseAdmin.from('app_globals').select('data').eq('slug', o.slug).maybeSingle()
+    const db = await getBackendAdmin()
+    const { data } = await db.from('app_globals').select('data').eq('slug', o.slug).maybeSingle()
     const doc: any = { ...((data?.data as object) ?? {}) }
     this.applyDefaults(g.fields, doc)
     return doc
@@ -344,14 +352,16 @@ export class Payload {
     if (!o.overrideAccess && g.access?.update && !(await g.access.update({ req }))) throw new APIError('Bạn không có quyền thực hiện thao tác này.', 403)
     const current = await this.findGlobal({ ...o, overrideAccess: true })
     const doc = { ...current, ...o.data }
-    const { error } = await supabaseAdmin.from('app_globals').upsert({ slug: o.slug, data: doc, updated_at: new Date().toISOString() })
+    const db = await getBackendAdmin()
+    const { error } = await db.from('app_globals').upsert({ slug: o.slug, data: doc, updated_at: new Date().toISOString() })
     if (error) throw new APIError(error.message, 500)
     return doc
   }
 
   /** Signed URL for a stored upload (private bucket). */
   async signedUrl(storagePath: string, seconds = 3600, download?: string) {
-    const { data, error } = await supabaseAdmin.storage.from('app-media').createSignedUrl(storagePath, seconds, download ? { download } : undefined)
+    const db = await getBackendAdmin()
+    const { data, error } = await db.storage.from('app-media').createSignedUrl(storagePath, seconds, download ? { download } : undefined)
     if (error) throw new APIError(error.message, 500)
     return data.signedUrl
   }

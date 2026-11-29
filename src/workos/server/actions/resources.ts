@@ -248,7 +248,7 @@ export async function createResourcePurchase(slug: string, useCredit = false): P
 
   if (useCredit) {
     // Balance check and deduction run in one locked database step so two tabs cannot spend the same credit.
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const supabaseAdmin = await (await import('../local-backend.server')).getBackendAdmin()
     const spent = await supabaseAdmin.rpc('workos_spend_resource_credit', { p_customer: String(user.id), p_purchase: String(purchase.id), p_payment: String(payment.id), p_amount: purchase.amount, p_text: `Mua tài nguyên ${product.name}` })
     if (spent.error) {
       await payload.update({ collection: 'payments', id: payment.id, data: { status: 'failed' } as never, context: { trustedResourceIntent: true }, depth: 0, overrideAccess: true }).catch(() => undefined)

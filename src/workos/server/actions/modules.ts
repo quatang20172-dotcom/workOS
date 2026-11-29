@@ -181,7 +181,7 @@ export async function runAgent(input: unknown) {
   const blocked = budgetBlock(agent, agentUsage(await records<AgentRun>('agent-runs'), agent.id))
   if (blocked) throw new APIError(blocked, 429)
   if (runtime.kind !== 'lovable' && !remoteIdOf(agent, runtime)) throw new APIError('Agent chưa có ID trên runtime; mở Cấu hình agent để nhập.', 409)
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+  const supabaseAdmin = await (await import('../local-backend.server')).getBackendAdmin()
   const admission = await supabaseAdmin.rpc('workos_admit_agent_run', { p_run: JSON.parse(JSON.stringify(run)), p_task: work?.id, p_expected: work ? JSON.parse(JSON.stringify(work)) : undefined })
   if (admission.error || !admission.data) throw new APIError(admission.error?.message ?? 'Không thể nhận lượt chạy.', 409)
   const execute = async () => {

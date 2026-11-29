@@ -79,7 +79,7 @@ export async function reviewWorkRequest(input: unknown) {
 }
 export async function deliverWorkRequest(id: string) {
   const u = await user('approvals.manage'); await user('conversations.manage'); const t = await task(id)
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+  const supabaseAdmin = await (await import('../local-backend.server')).getBackendAdmin()
   const { data, error } = await supabaseAdmin.rpc('workos_deliver_work', { p_id: id, p_expected: JSON.parse(JSON.stringify(t)), p_actor: u.id })
   if (error || !data) throw new APIError('Chưa được duyệt hoặc đã bàn giao; tải lại để kiểm tra.', 409)
   return { ok: true }

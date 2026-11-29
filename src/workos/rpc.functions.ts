@@ -9,19 +9,22 @@ export const workosRpc = createServerFn({ method: 'POST' })
     return input
   })
   .handler(async ({ data }) => {
-    const [{ registry }, { authStore }, { supabaseAdmin }] = await Promise.all([
+    const [{ registry }, { authStore }, { getBackendAdmin }] = await Promise.all([
       import('./server/registry'),
       import('./lib/app-auth'),
-      import('@/integrations/supabase/client.server'),
+      import('./server/local-backend.server'),
     ])
     const mod = registry[data.module]
     const fn = mod && Object.prototype.hasOwnProperty.call(mod, data.fn) ? mod[data.fn] : undefined
     if (typeof fn !== 'function') throw new Error('Unknown action')
 
-    const header = getRequest().headers.get('authorization') ?? ''
-    const token = header.startsWith('Bearer ') ? header.slice(7) : ''
+    const reqHeaders = getRequest().headers
+    const localToken = reqHeaders.get('x-workos-local-token') ?? ''
+    const header = reqHeaders.get('authorization') ?? ''
+    const token = localToken || (header.startsWith('Bearer ') ? header.slice(7) : '')
     let ctx = { authUserId: null as string | null, email: null as string | null, metadata: {} as Record<string, unknown> }
     if (token) {
+      const supabaseAdmin = await getBackendAdmin()
       const { data: auth } = await supabaseAdmin.auth.getUser(token)
       if (auth.user?.email) ctx = { authUserId: auth.user.id, email: auth.user.email.toLowerCase(), metadata: auth.user.user_metadata ?? {} }
     }
@@ -35,7 +38,11 @@ export const workosRpc = createServerFn({ method: 'POST' })
   })
 
 export async function rpc<T>(module: string, fn: string, args: unknown[]): Promise<T> {
-  const res = await workosRpc({ data: { module, fn, args } })
+  const localToken = typeof window !== 'undefined' ? window.sessionStorage?.getItem('workos_local_token') : null
+  const res = await workosRpc({
+    data: { module, fn, args },
+    ...(localToken ? { headers: { 'x-workos-local-token': localToken } } : {}),
+  })
   if (!res.ok) throw new Error(res.error)
   return JSON.parse(res.json) as T
 }

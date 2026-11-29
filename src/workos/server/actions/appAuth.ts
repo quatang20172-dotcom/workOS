@@ -1,14 +1,57 @@
 
 
-import { appAuth } from '@/workos/lib/app-auth'
+import { appAuth, authStore } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import type { StaffRole } from '@/workos/lib/staffPermissions'
+import { isLocalBackendMode, localSignInWithPassword, localSignUpWithPassword } from '../local-backend.server'
 
 export type AppAuthResult =
-  | { ok: true; email: string; name: string; role: 'customer' | 'partner' | 'shop' | 'shop_owner' | 'agent' | StaffRole }
+  | { ok: true; email: string; name: string; role: 'customer' | 'partner' | 'shop' | 'shop_owner' | 'agent' | StaffRole; localToken?: string }
   | { ok: false; error: string }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export async function isLocalAuthEnabled(): Promise<boolean> {
+  return isLocalBackendMode()
+}
+
+export async function localSignIn(input: {
+  email: string
+  password: string
+  staff?: boolean
+  portal?: 'agent' | 'shop'
+}): Promise<AppAuthResult> {
+  if (!isLocalBackendMode()) return { ok: false, error: 'Chế độ xác thực nội bộ đang tắt.' }
+  const auth = localSignInWithPassword({ email: input.email, password: input.password })
+  if (!auth.ok) return auth
+  const res = await authStore.run(
+    { authUserId: auth.user.id, email: auth.user.email, metadata: auth.user.user_metadata },
+    () => loginAppUser({ staff: input.staff, portal: input.portal }),
+  )
+  return res.ok ? { ...res, localToken: auth.token } : res
+}
+
+export async function localSignUp(input: {
+  email: string
+  password: string
+  name: string
+  businessName?: string
+}): Promise<AppAuthResult> {
+  if (!isLocalBackendMode()) return { ok: false, error: 'Chế độ xác thực nội bộ đang tắt.' }
+  const name = input.name.trim()
+  const businessName = input.businessName?.trim().slice(0, 160) ?? ''
+  const auth = localSignUpWithPassword({
+    email: input.email,
+    password: input.password,
+    metadata: { name, ...(businessName ? { businessName } : {}) },
+  })
+  if (!auth.ok) return auth
+  const res = await authStore.run(
+    { authUserId: auth.user.id, email: auth.user.email, metadata: auth.user.user_metadata },
+    () => loginAppUser({}),
+  )
+  return res.ok ? { ...res, localToken: auth.token } : res
+}
 
 /** Called after the browser has signed in with Lovable Cloud auth; validates the profile for this portal. */
 export async function loginAppUser(input: { staff?: boolean; portal?: 'agent' | 'shop' }): Promise<AppAuthResult> {

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { supabaseAdmin } from '@/integrations/supabase/client.server'
+import { getBackendAdmin } from '@/workos/server/local-backend.server'
 import { getPayloadClient } from '@/workos/lib/payload'
 import type { User } from '@/workos/server/types'
 
@@ -7,6 +7,7 @@ import type { User } from '@/workos/server/types'
 export const authStore = new AsyncLocalStorage<{ authUserId: string | null; email: string | null; metadata: Record<string, unknown> }>()
 
 async function loadOrCreateProfile(authUserId: string, email: string, metadata: Record<string, unknown>): Promise<User | null> {
+  const supabaseAdmin = await getBackendAdmin()
   const { data } = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'users').eq('id', authUserId).maybeSingle()
   if (data) {
     const agents = await supabaseAdmin.from('app_docs').select('data').eq('collection', 'agent-memberships').eq('id', authUserId).maybeSingle()

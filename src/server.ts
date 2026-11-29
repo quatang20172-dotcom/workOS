@@ -64,6 +64,11 @@ export default {
       const { handlePaymentWebhookRequest } = await import("./workos/server/payment-webhook.server");
       return await handlePaymentWebhookRequest(request);
     }
+    if (request.method === "GET" && url.pathname.startsWith("/api/local-media")) {
+      const { serveLocalMediaRequest } = await import("./workos/server/local-backend.server");
+      const mediaResponse = serveLocalMediaRequest(request);
+      if (mediaResponse) return mediaResponse;
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
