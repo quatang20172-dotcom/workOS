@@ -8,16 +8,17 @@ const relationID = (value: unknown) => String(typeof value === 'object' && value
 
 export async function fulfillDigitalPurchase(
   payload: PayloadClient,
-  user: User,
+  user: User | undefined,
   purchaseID: string | number,
   paymentID: string | number,
+  overrideAccess = !user,
 ) {
   const purchase = await payload.findByID({
     collection: 'digital-purchases' as never,
     id: purchaseID,
     depth: 0,
     user,
-    overrideAccess: false,
+    overrideAccess,
   }) as unknown as { id: string | number; status: string; product: unknown }
   if (purchase.status === 'fulfilled') return
   if (purchase.status !== 'pending') throw new APIError('Đơn tài nguyên không thể hoàn tất.', 400)
@@ -27,7 +28,7 @@ export async function fulfillDigitalPurchase(
     id: relationID(purchase.product),
     depth: 0,
     user,
-    overrideAccess: false,
+    overrideAccess,
   }) as unknown as { id: string | number; type: 'file' | 'coupon' | 'deal'; name: string }
 
   let deliveredCode: string | undefined
@@ -46,7 +47,7 @@ export async function fulfillDigitalPurchase(
       depth: 0,
       context: { trustedResourceFulfillment: true },
       user,
-      overrideAccess: false,
+      overrideAccess,
     })
     const coupon = available.docs[0] as unknown as { id: string | number; code: string } | undefined
     if (!coupon) throw new APIError(`Kho mã cho “${product.name}” đã hết.`, 409)
@@ -58,7 +59,7 @@ export async function fulfillDigitalPurchase(
       context: { trustedResourceFulfillment: true },
       depth: 0,
       user,
-      overrideAccess: false,
+      overrideAccess,
     })
   }
 
@@ -74,6 +75,6 @@ export async function fulfillDigitalPurchase(
     context: { trustedResourceFulfillment: true },
     depth: 0,
     user,
-    overrideAccess: false,
+    overrideAccess,
   })
 }

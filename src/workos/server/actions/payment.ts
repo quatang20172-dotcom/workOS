@@ -231,11 +231,14 @@ export async function renewManagedPayment(id: string): Promise<PaymentResult> {
   return { ok: true, paymentId: await createIntent(payload, user, order, previous.kind, amount) }
 }
 
-export async function settleManagedPayment(id: string, gatewayReference?: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const user = await appAuth.currentUser() as User | null
-  if (!user || !hasStaffPermission(user, 'finance.manage')) return { ok: false, error: 'Bạn không có quyền đối soát thanh toán.' }
+export async function settlePaymentDocument(
+  id: string,
+  gatewayReference?: string,
+  actorUser?: User,
+): Promise<{ ok: true; alreadyPaid?: boolean } | { ok: false; error: string }> {
+  const overrideAccess = !actorUser
   const payload = await getPayloadClient()
-  const payment = await payload.findByID({ collection: 'payments', id, depth: 0, user, overrideAccess: false })
+  const payment = await payload.findByID({ collection: 'payments', id, depth: 0, user: actorUser, overrideAccess })
   const resourcePurchaseID = payment.kind === 'resource'
     ? (payment.resourcePurchase && typeof payment.resourcePurchase === 'object' ? payment.resourcePurchase.id : payment.resourcePurchase)
     : undefined
@@ -243,10 +246,11 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
   const planID = payment.kind === 'plan' ? (payment.plan && typeof payment.plan === 'object' ? payment.plan.id : payment.plan) : undefined
   if (payment.kind === 'plan' && !planID) return { ok: false, error: 'Giao dịch không còn liên kết gói.' }
   const plan = planID
-    ? await payload.findByID({ collection: 'plans', id: planID, depth: 0, overrideAccess: false })
+    ? await payload.findByID({ collection: 'plans', id: planID, depth: 0, overrideAccess })
     : undefined
   if (payment.status === 'expired' || payment.status === 'failed') return { ok: false, error: 'Giao dịch đã đóng; kiểm tra chứng từ trước khi đối soát riêng.' }
-  if (payment.status !== 'paid') {
+  const wasPaid = payment.status === 'paid'
+  if (!wasPaid) {
     await payload.update({
       collection: 'payments',
       id: payment.id,
@@ -256,8 +260,8 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
         gatewayReference: gatewayReference?.trim().slice(0, 160) || `MANUAL-${Date.now()}`,
       },
       depth: 0,
-      user,
-      overrideAccess: false,
+      user: actorUser,
+      overrideAccess,
     })
   }
   if (payment.kind === 'plan') {
@@ -268,17 +272,17 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
       where: { payment: { equals: payment.id } },
       limit: 1,
       depth: 0,
-      user,
-      overrideAccess: false,
+      user: actorUser,
+      overrideAccess,
     })
-    if (credits.docs[0]) return { ok: true }
+    if (credits.docs[0]) return { ok: true, alreadyPaid: wasPaid }
     const subscriptions = await payload.find({
       collection: 'subscriptions',
       where: { customer: { equals: customerID } },
       limit: 1,
       depth: 0,
-      user,
-      overrideAccess: false,
+      user: actorUser,
+      overrideAccess,
     })
     const settledAt = payment.paidAt ? new Date(payment.paidAt).getTime() : Date.now()
     const renewAt = new Date(settledAt + 30 * 24 * 3600_000).toISOString()
@@ -288,16 +292,16 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
         id: subscriptions.docs[0].id,
         data: { plan: plan.id, status: 'active', renewAt },
         depth: 0,
-        user,
-        overrideAccess: false,
+        user: actorUser,
+        overrideAccess,
       })
     } else {
       await payload.create({
         collection: 'subscriptions',
         data: { customer: customerID, plan: plan.id, status: 'active', renewAt },
         depth: 0,
-        user,
-        overrideAccess: false,
+        user: actorUser,
+        overrideAccess,
       })
     }
     await payload.create({
@@ -309,25 +313,25 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
         payment: payment.id,
       },
       depth: 0,
-      user,
-      overrideAccess: false,
+      user: actorUser,
+      overrideAccess,
     })
-    return { ok: true }
+    return { ok: true, alreadyPaid: wasPaid }
   }
   if (payment.kind === 'resource' && resourcePurchaseID) {
-    await fulfillDigitalPurchase(payload, user, resourcePurchaseID, payment.id)
-    return { ok: true }
+    await fulfillDigitalPurchase(payload, actorUser, resourcePurchaseID, payment.id, overrideAccess)
+    return { ok: true, alreadyPaid: wasPaid }
   }
   const orderID = payment.order && typeof payment.order === 'object' ? payment.order.id : payment.order
   if (!orderID) return { ok: false, error: 'Giao dịch không còn liên kết đơn hàng.' }
-  const order = await payload.findByID({ collection: 'orders', id: orderID, depth: 0, user, overrideAccess: false })
+  const order = await payload.findByID({ collection: 'orders', id: orderID, depth: 0, user: actorUser, overrideAccess })
   const paid = await payload.find({
     collection: 'payments',
     where: { and: [{ order: { equals: order.id } }, { status: { equals: 'paid' } }] },
     limit: 0,
     depth: 0,
-    user,
-    overrideAccess: false,
+    user: actorUser,
+    overrideAccess,
   })
   const paidTotal = Math.min(order.total, paid.docs.filter((item) => item.kind !== 'revision').reduce((sum, item) => sum + item.amount, 0))
   const revisionCount = paid.docs.filter((item) => item.kind === 'revision').length
@@ -339,8 +343,15 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
     data: { paid: paidTotal, status, jobState, extraRevisions: (order.extraRevisions ?? 0) + Math.max(0, revisionCount - (order.paidRevisionCount ?? 0)), paidRevisionCount: revisionCount, ...(status === 'completed' && !order.completedAt ? { completedAt: new Date().toISOString() } : {}) },
     context: { trustedPaymentSettlement: true },
     depth: 0,
-    user,
-    overrideAccess: false,
+    user: actorUser,
+    overrideAccess,
   })
-  return { ok: true }
+  return { ok: true, alreadyPaid: wasPaid }
+}
+
+export async function settleManagedPayment(id: string, gatewayReference?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || !hasStaffPermission(user, 'finance.manage')) return { ok: false, error: 'Bạn không có quyền đối soát thanh toán.' }
+  const res = await settlePaymentDocument(id, gatewayReference, user)
+  return res.ok ? { ok: true } : res
 }

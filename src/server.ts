@@ -49,6 +49,21 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/api/health") {
+      return Response.json(
+        {
+          ok: true,
+          status: "healthy",
+          timestamp: new Date().toISOString(),
+        },
+        { status: 200 },
+      );
+    }
+    if (request.method === "POST" && url.pathname === "/api/webhooks/payment") {
+      const { handlePaymentWebhookRequest } = await import("./workos/server/payment-webhook.server");
+      return await handlePaymentWebhookRequest(request);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

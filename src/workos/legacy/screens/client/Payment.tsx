@@ -1,5 +1,6 @@
 import { useEffect, useState, useTransition } from 'react'
 import { payManagedDepositWithCredit, payManagedFinalWithCredit, renewManagedPayment } from '@/workos/actions/payment'
+import { buildVietQrUrl } from '@/workos/lib/vietqr'
 import { findPlan, findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
@@ -29,6 +30,7 @@ export default function Payment({ id }: { id: string }) {
   const [payingCredit, startPayingCredit] = useTransition()
   const [error, setError] = useState('')
   const [shared, setShared] = useState(false)
+  const [qrFailed, setQrFailed] = useState(false)
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   useEffect(() => {
     if (p?.status !== 'pending') return
@@ -90,7 +92,29 @@ export default function Payment({ id }: { id: string }) {
       <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-8 max-md:grid-cols-1 max-md:gap-6">
         <section className="border border-line rounded-r2 p-5 grid gap-4 justify-items-center text-center content-start">
           <p className="font-medium text-sm">Chuyển khoản ngân hàng</p>
-          <div className="size-[120px] grid place-items-center border border-line rounded-r2 text-ink-3"><Icon name="card" size={40} /></div>
+          {(() => {
+            const qrUrl = !expired ? buildVietQrUrl({
+              bankName: cfg.bankName,
+              bankAccount: cfg.bankAccount,
+              accountName: cfg.accountName,
+              amount: p.amount,
+              ref: p.ref,
+            }) : null
+            if (qrUrl && !qrFailed) {
+              return (
+                <div className="grid gap-2 justify-items-center">
+                  <img
+                    src={qrUrl}
+                    alt={`Mã VietQR thanh toán ${p.ref}`}
+                    onError={() => setQrFailed(true)}
+                    className="w-[220px] h-auto rounded-r2 border border-line bg-white p-1"
+                  />
+                  <a href={qrUrl} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">Mở ảnh QR lớn</a>
+                </div>
+              )
+            }
+            return <div className="size-[120px] grid place-items-center border border-line rounded-r2 text-ink-3"><Icon name="card" size={40} /></div>
+          })()}
           {expired ? (
             <div className="grid gap-2 justify-items-center">
               <p className="text-[13px] text-warn">Yêu cầu thanh toán đã hết hạn. Nếu đã chuyển tiền, liên hệ Studio để đối soát.</p>
