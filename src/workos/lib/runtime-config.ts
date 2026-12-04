@@ -1,14 +1,14 @@
 import { z } from 'zod'
 
-export const runtimeKinds = ['lovable', 'openclaw', 'hermes', 'codex', 'claude-code', 'clawboo-native'] as const
+export const runtimeKinds = ['lovable', 'agentrun', 'openclaw', 'hermes', 'codex', 'claude-code', 'clawboo-native'] as const
 export type RuntimeKind = typeof runtimeKinds[number]
-export const runtimeLabels: Record<RuntimeKind, string> = { lovable: 'Lovable AI', openclaw: 'OpenClaw', hermes: 'Hermes · Clawboo', codex: 'Codex · Clawboo', 'claude-code': 'Claude Code · Clawboo', 'clawboo-native': 'Clawboo Native' }
+export const runtimeLabels: Record<RuntimeKind, string> = { lovable: 'Lovable AI', agentrun: 'AgentRun Cloud', openclaw: 'OpenClaw', hermes: 'Hermes · Clawboo', codex: 'Codex · Clawboo', 'claude-code': 'Claude Code · Clawboo', 'clawboo-native': 'Clawboo Native' }
 export const endpointSchema = z.string().trim().max(300).refine(value => value.startsWith('/') && !value.includes('..') && !/[?#\\\r\n]/.test(value) && !value.startsWith('//'), 'Endpoint phải là đường dẫn bắt đầu bằng /, không chứa tham số.')
 export const runtimeInput = z.object({ id: z.string().optional(), name: z.string().trim().min(2).max(160), kind: z.enum(runtimeKinds).default('lovable'), gatewayUrl: z.string().trim().max(1000).optional(), port: z.number().int().min(1).max(65535).optional(), endpoint: endpointSchema.optional(), testEndpoint: endpointSchema.optional(), token: z.string().max(16000).refine(v => !/[\r\n]/.test(v), 'Khóa không được chứa xuống dòng.').optional() }).superRefine((data, ctx) => {
-  if (data.kind !== 'lovable' && !data.gatewayUrl) ctx.addIssue({ code: 'custom', path: ['gatewayUrl'], message: 'Nhập URL Gateway cho runtime ngoài.' })
+  if (data.kind !== 'lovable' && data.kind !== 'agentrun' && !data.gatewayUrl) ctx.addIssue({ code: 'custom', path: ['gatewayUrl'], message: 'Nhập URL Gateway cho runtime ngoài.' })
   if (data.gatewayUrl) { try { checkedRuntimeUrl(data.gatewayUrl) } catch { ctx.addIssue({ code: 'custom', path: ['gatewayUrl'], message: 'Nhập URL HTTPS công khai, không dùng localhost hoặc địa chỉ mạng nội bộ.' }) } }
 })
-export function runtimeBinding(kind: RuntimeKind) { return kind === 'openclaw' ? { url: 'OPENCLAW_BASE_URL', token: 'OPENCLAW_GATEWAY_TOKEN' } : { url: 'CLAWBOO_BASE_URL', token: 'CLAWBOO_ACCESS_TOKEN' } }
+export function runtimeBinding(kind: RuntimeKind) { return kind === 'agentrun' ? { url: 'AGENTRUN_BASE_URL', token: 'AGENTRUN_API_KEY' } : kind === 'openclaw' ? { url: 'OPENCLAW_BASE_URL', token: 'OPENCLAW_GATEWAY_TOKEN' } : { url: 'CLAWBOO_BASE_URL', token: 'CLAWBOO_ACCESS_TOKEN' } }
 export function checkedRuntimeUrl(value: string) {
   const url = new URL(value)
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Kết nối cần địa chỉ HTTPS riêng, không chứa mật khẩu hoặc tham số.')

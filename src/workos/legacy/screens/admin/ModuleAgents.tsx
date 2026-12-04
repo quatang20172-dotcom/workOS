@@ -26,9 +26,9 @@ export default function ModuleAgents({ runtime = false, selectedCall }: { runtim
   const [token, setToken] = useState('')
   const [hasToken, setHasToken] = useState(false)
   const [testResult, setTestResult] = useState('')
-  function openRuntime(r?: RuntimeConfig) { setRuntimeId(r?.id ?? ''); setRuntimeName(r?.name ?? ''); setRuntimeKind(r?.kind ?? 'lovable'); setGatewayUrl(r?.gatewayUrl ?? ''); setPort(r?.port ? String(r.port) : ''); setEndpoint(r?.endpoint ?? '/v1/chat/completions'); setTestEndpoint(r?.testEndpoint ?? (r && r.kind !== 'openclaw' ? '/api/runtimes' : '/v1/models')); setToken(''); setHasToken(Boolean(r?.hasToken)); setTestResult(''); setRuntimeForm(true) }
+  function openRuntime(r?: RuntimeConfig) { setRuntimeId(r?.id ?? ''); setRuntimeName(r?.name ?? ''); setRuntimeKind(r?.kind ?? 'lovable'); setGatewayUrl(r?.gatewayUrl ?? (r?.kind === 'agentrun' ? 'https://api.agentrun.ai' : '')); setPort(r?.port ? String(r.port) : ''); setEndpoint(r?.endpoint ?? '/v1/chat/completions'); setTestEndpoint(r?.testEndpoint ?? (r && r.kind !== 'openclaw' ? '/api/runtimes' : '/v1/models')); setToken(''); setHasToken(Boolean(r?.hasToken)); setTestResult(''); setRuntimeForm(true) }
   function closeRuntime() { setToken(''); setRuntimeForm(false) }
-  const runtimeDraft = () => ({ id: runtimeId || undefined, name: runtimeName, kind: runtimeKind, gatewayUrl: gatewayUrl || undefined, port: port ? Number(port) : undefined, endpoint: runtimeKind === 'openclaw' ? endpoint : undefined, testEndpoint, token: token || undefined })
+  const runtimeDraft = () => ({ id: runtimeId || undefined, name: runtimeName, kind: runtimeKind, gatewayUrl: gatewayUrl || undefined, port: runtimeKind !== 'agentrun' && port ? Number(port) : undefined, endpoint: runtimeKind === 'openclaw' ? endpoint : undefined, testEndpoint: runtimeKind === 'agentrun' ? undefined : testEndpoint, token: token || undefined })
   const [edit, setEdit] = useState<Partial<AgentConfig> | null>(null)
   const [agentId, setAgentId] = useState('')
   const [agentTest, setAgentTest] = useState('')
@@ -62,18 +62,19 @@ export default function ModuleAgents({ runtime = false, selectedCall }: { runtim
     {runtimeForm && <Modal wide title={runtimeId ? 'Cấu hình runtime' : 'Thêm runtime'} onClose={closeRuntime}>
       <p className="text-xs text-ink-3">Runtime chỉ là kết nối hạ tầng. Tên, vai trò, ID agent, chỉ dẫn và kỹ năng được cấu hình ở phần Agent.</p>
       <label className="grid gap-2 text-[13px]">Tên runtime<input className={moduleField} value={runtimeName} onChange={e => setRuntimeName(e.target.value)} /></label>
-      <label className="grid gap-2 text-[13px]">Nền tảng<select aria-label="Nền tảng" className={moduleField} value={runtimeKind} onChange={e => { const kind = e.target.value as RuntimeKind; setRuntimeKind(kind); setTestEndpoint(kind === 'openclaw' ? '/v1/models' : '/api/runtimes'); setToken(''); setTestResult('') }}>{runtimeKinds.map(kind => <option key={kind} value={kind}>{runtimeLabels[kind]}</option>)}</select></label>
+      <label className="grid gap-2 text-[13px]">Nền tảng<select aria-label="Nền tảng" className={moduleField} value={runtimeKind} onChange={e => { const kind = e.target.value as RuntimeKind; setRuntimeKind(kind); if (kind === 'agentrun') { setGatewayUrl('https://api.agentrun.ai'); setPort('') }; setHasToken(false); setTestEndpoint(kind === 'openclaw' ? '/v1/models' : '/api/runtimes'); setToken(''); setTestResult('') }}>{runtimeKinds.map(kind => <option key={kind} value={kind}>{runtimeLabels[kind]}</option>)}</select></label>
+      {runtimeKind === 'agentrun' && <p className="text-xs text-ink-3">Chi phí tính vào credit AgentRun; mỗi lượt giữ tạm trần chi phí. Nhập agent_id ở phần cấu hình Agent. Công cụ và quyền thực thi cần cấu hình trên AgentRun.</p>}
       {runtimeKind !== 'lovable' && <>
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-3">
           <label className="grid gap-2 text-[13px]">URL máy chủ / Gateway<input type="url" autoComplete="off" className={moduleField} value={gatewayUrl} placeholder="https://gateway.ten-mien-cua-anh.vn" onChange={e => { setGatewayUrl(e.target.value); setTestResult('') }} /></label>
-          <label className="grid gap-2 text-[13px]">Cổng (port)<input type="number" min={1} max={65535} placeholder="443" className={moduleField} value={port} onChange={e => { setPort(e.target.value); setTestResult('') }} /></label>
+          {runtimeKind !== 'agentrun' && <label className="grid gap-2 text-[13px]">Cổng (port)<input type="number" min={1} max={65535} placeholder="443" className={moduleField} value={port} onChange={e => { setPort(e.target.value); setTestResult('') }} /></label>}
         </div>
         <label className="grid gap-2 text-[13px]">API Token / Secret key<input type="password" autoComplete="new-password" className={moduleField} value={token} placeholder={hasToken ? 'Đã lưu khóa bảo mật · để trống để giữ nguyên' : 'Nhập khóa kết nối Gateway'} onChange={e => { setToken(e.target.value); setTestResult('') }} /></label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {runtimeKind === 'openclaw' && <label className="grid gap-2 text-[13px]">Endpoint chạy agent<input className={moduleField} value={endpoint} onChange={e => { setEndpoint(e.target.value); setTestResult('') }} /></label>}
-          <label className="grid gap-2 text-[13px]">Endpoint kiểm tra<input className={moduleField} value={testEndpoint} onChange={e => { setTestEndpoint(e.target.value); setTestResult('') }} /></label>
+          {runtimeKind !== 'agentrun' && <label className="grid gap-2 text-[13px]">Endpoint kiểm tra<input className={moduleField} value={testEndpoint} onChange={e => { setTestEndpoint(e.target.value); setTestResult('') }} /></label>}
         </div>
-        <a className="text-xs text-accent" href={runtimeKind === 'openclaw' ? 'https://docs.openclaw.ai/gateway/openai-http-api' : 'https://github.com/clawboo/clawboo#readme'} target="_blank" rel="noreferrer">Tài liệu kết nối ↗</a>
+        <a className="text-xs text-accent" href={runtimeKind === 'agentrun' ? 'https://agentrun.ai' : runtimeKind === 'openclaw' ? 'https://docs.openclaw.ai/gateway/openai-http-api' : 'https://github.com/clawboo/clawboo#readme'} target="_blank" rel="noreferrer">Tài liệu kết nối ↗</a>
       </>}
       <ModuleState error={error} busy={busy} loading={false} />
       {testResult && <p role="status" className="text-[13px] text-ink-2 break-words">{testResult}</p>}

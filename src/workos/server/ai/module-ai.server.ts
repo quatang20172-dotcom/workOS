@@ -1,3 +1,4 @@
+import { executeAgentRun } from './agentrun.server'
 import { getRequest } from '@tanstack/react-start/server'
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText, stepCountIs, type ToolSet } from 'ai'
@@ -39,6 +40,10 @@ export async function moduleAI(input: { instructions: string; prompt: string; to
   const state = states.docs[0] as { paused?: boolean; message?: string } | undefined
   if (state?.paused) throw new Error(state.message || 'AI đang tạm dừng. Admin cần kiểm tra quyền sử dụng AI.')
   const cfg = resolveStudioAiConfig()
+  if (!cfg && process.env.AGENTRUN_API_KEY?.trim() && process.env.AGENTRUN_AGENT_ID?.trim()) {
+    if (input.tools && Object.keys(input.tools).length) throw new Error('AgentRun chỉ hỗ trợ văn bản; công cụ Studio cần runtime hỗ trợ tool calling.')
+    return executeAgentRun({ agentId: process.env.AGENTRUN_AGENT_ID.trim(), instructions: input.instructions, prompt: input.prompt })
+  }
   if (!cfg) throw new Error('Studio chưa cấu hình khóa AI (OPENAI_API_KEY / GEMINI_API_KEY).')
   const { apiKey, isLovable, baseURL, model, useChatCompletions } = cfg
   try {

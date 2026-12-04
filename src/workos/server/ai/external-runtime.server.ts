@@ -1,3 +1,4 @@
+import { probeAgentRun, executeAgentRun, cancelAgentRunRemote } from './agentrun.server'
 import { z } from 'zod'
 import type { RuntimeConfig } from '@/workos/lib/modules'
 import { checkedRuntimeUrl, runtimeAddress, runtimeBinding } from '@/workos/lib/runtime-config'
@@ -48,6 +49,7 @@ async function request(runtime: RuntimeConfig, path: string, init: RequestInit =
 export async function probeRuntime(runtime: RuntimeConfig, token?: string, remoteAgentId?: string) {
   const start = Date.now()
   try {
+    if (runtime.kind === 'agentrun') return await probeAgentRun(runtime.gatewayUrl, token || (runtime.hasToken ? await storedRuntimeToken(runtime.id) : undefined), remoteAgentId)
     if (runtime.kind === 'openclaw') {
       const parsed = inventorySchema.safeParse(await responseJson(await request(runtime, runtime.testEndpoint || '/v1/models', {}, token)))
       if (!parsed.success) return { ok: false as const, message: 'Gateway phản hồi nhưng danh sách model/agent không đúng định dạng OpenAI.' }
@@ -66,12 +68,14 @@ export async function probeRuntime(runtime: RuntimeConfig, token?: string, remot
     return { ok: true as const, message: `${remoteAgentId ? `Đã tìm thấy agent "${remoteAgentId}"; chưa kiểm chứng thực thi` : 'Kết nối Gateway thành công; chưa kiểm chứng thực thi'} (${Date.now() - start} ms).` }
   } catch (error) { const message = error instanceof Error && !/fetch|network|timeout|abort/i.test(error.message) ? error.message : 'Không nhận được phản hồi từ Gateway; kiểm tra kết nối hoặc máy đang ngủ. Chưa xác định được nguyên nhân.'; return { ok: false as const, message } }
 }
-export async function stopExternalRuntime(runtime: RuntimeConfig, remoteAgentId: string) {
+export async function stopExternalRuntime(runtime: RuntimeConfig, remoteAgentId: string, remoteRunId?: string) {
+  if (runtime.kind === 'agentrun') return remoteRunId ? cancelAgentRunRemote(runtime.gatewayUrl, runtime.hasToken ? await storedRuntimeToken(runtime.id) : undefined, remoteRunId) : false
   if (runtime.kind === 'openclaw') return false // HTTP compatibility API has no documented remote stop endpoint.
   const result = await responseJson(await request(runtime, `/api/agents/${encodeURIComponent(remoteAgentId)}/chat/stop`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(10000) }))
   return z.object({ ok: z.literal(true) }).safeParse(result).success
 }
-export async function executeExternalRuntime(runtime: RuntimeConfig, input: { instructions: string; prompt: string; runId: string; remoteAgentId: string }, active: () => Promise<boolean>) {
+export async function executeExternalRuntime(runtime: RuntimeConfig, input: { instructions: string; prompt: string; runId: string; remoteAgentId: string; onRemoteRun?: (id: string, cost?: number) => Promise<void> }, active: () => Promise<boolean>) {
+  if (runtime.kind === 'agentrun') return executeAgentRun({ base: runtime.gatewayUrl, token: runtime.hasToken ? await storedRuntimeToken(runtime.id) : undefined, agentId: input.remoteAgentId || process.env.AGENTRUN_AGENT_ID || '', instructions: input.instructions, prompt: input.prompt, active, onRun: input.onRemoteRun })
   if (runtime.kind === 'openclaw') {
     const ctl = new AbortController()
     const deadline = setTimeout(() => ctl.abort(), 110000)

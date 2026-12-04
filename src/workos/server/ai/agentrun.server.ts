@@ -1,0 +1,121 @@
+import { z } from 'zod'
+import { runtimeAddress } from '@/workos/lib/runtime-config'
+import { verifyRuntimeHost } from './runtime-network.server'
+
+const remoteId = z.string().min(1).max(200).regex(/^[a-zA-Z0-9_-]+$/)
+const runSchema = z.object({
+  status: z.enum(['queued', 'working', 'input_required', 'completed', 'failed', 'cancelled']),
+  result: z.unknown().optional(),
+  cost: z.unknown().optional(),
+})
+export function agentRunMaxCost() {
+  // AgentRun Cloud rejects caps below USD 1.00 at effort "low" (422 cost_cap_below_minimum).
+  const value = Number(process.env.AGENTRUN_MAX_COST_USD?.trim() || '1')
+  return Number.isFinite(value) ? Math.min(5, Math.max(1, value)) : 1
+}
+export function agentRunText(result: unknown): string {
+  if (typeof result === 'string') return result.trim()
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return ''
+  const value = result as Record<string, unknown>
+  // AgentRun Cloud returns { output: null, final_answer: string } for text runs (verified live 2026-12-04).
+  for (const key of ['final_answer', 'text', 'content', 'output']) {
+    if (typeof value[key] === 'string') return value[key].trim()
+  }
+  return ''
+}
+function costUsd(cost: unknown) {
+  const value = typeof cost === 'object' && cost !== null ? (cost as Record<string, unknown>).total_cost_usd ?? (cost as Record<string, unknown>).cost_usd ?? (cost as Record<string, unknown>).total_usd ?? (cost as Record<string, unknown>).usd : cost
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+// Never expose transport errors or provider bodies: either may contain credentials.
+export async function agentRunConnection(baseUrl?: string, token?: string) {
+  let base: string
+  try { base = runtimeAddress({ gatewayUrl: baseUrl || process.env.AGENTRUN_BASE_URL || 'https://api.agentrun.ai' }) } catch { throw new Error('AgentRun cần URL HTTPS công khai hợp lệ, không chứa thông tin đăng nhập.') }
+  const key = token || (baseUrl ? '' : process.env.AGENTRUN_API_KEY?.trim())
+  if (!key) throw new Error('Chưa cấu hình khóa AgentRun Cloud.')
+  try { await verifyRuntimeHost(base) } catch { throw new Error('Không xác minh được địa chỉ máy chủ AgentRun công khai.') }
+  return async (path: string, init: RequestInit = {}): Promise<unknown> => {
+    let response: Response
+    try {
+      response = await fetch(`${base}/v2${path}`, { ...init, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' }, redirect: 'manual', signal: init.signal ?? AbortSignal.timeout(15000) })
+    } catch { throw new Error('Không nhận được phản hồi AgentRun; kiểm tra lượt chạy trên AgentRun trước khi thử lại.') }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      throw new Error(response.status === 402 ? 'AgentRun không đủ credit để giữ chỗ chi phí. Nạp thêm credit AgentRun trước khi chạy lại.' : response.status === 401 || response.status === 403 ? 'AgentRun từ chối kết nối; kiểm tra API key và quyền agent.' : `AgentRun trả lỗi HTTP ${response.status}; kiểm tra lượt chạy trước khi thử lại.`)
+    }
+    // Cancel may acknowledge with an empty response.
+    if (path.endsWith('/cancel')) { await response.body?.cancel().catch(() => {}); return null }
+    let raw: string
+    try { raw = await response.text() } catch { throw new Error('Không đọc được phản hồi AgentRun; kiểm tra lượt chạy trước khi thử lại.') }
+    if (raw.length > 2_000_000) throw new Error('Kết quả AgentRun vượt giới hạn.')
+    try { return JSON.parse(raw) as unknown } catch { throw new Error('AgentRun trả dữ liệu không hợp lệ.') }
+  }
+}
+export async function probeAgentRun(base?: string, token?: string, agentId?: string) {
+  const send = await agentRunConnection(base, token)
+  const body = await send('/agents')
+  const list = Array.isArray(body) ? body : body && typeof body === 'object' ? (body as Record<string, unknown>).agents ?? (body as Record<string, unknown>).data : undefined
+  const agents = z.array(z.object({ id: z.string().optional(), agent_id: z.string().optional() })).safeParse(list)
+  if (!agents.success) throw new Error('Danh sách agent AgentRun không hợp lệ.')
+  const selected = agentId || process.env.AGENTRUN_AGENT_ID?.trim()
+  if (selected && !agents.data.some(a => (a.agent_id ?? a.id) === selected)) throw new Error('Không tìm thấy agent trong tài khoản AgentRun. Kiểm tra agent_id.')
+  return { ok: true as const, message: 'Đã kết nối AgentRun Cloud; chưa kiểm chứng thực thi.' }
+}
+export async function cancelAgentRunRemote(base: string | undefined, token: string | undefined, runId: string) {
+  if (!remoteId.safeParse(runId).success) return false
+  const send = await agentRunConnection(base, token)
+  await send(`/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST', body: '{}' })
+  return true
+}
+export async function executeAgentRun(input: {
+  base?: string; token?: string; agentId: string; instructions: string; prompt: string
+  active?: () => Promise<boolean>
+  onRun?: (id: string, cost?: number) => Promise<void>
+}) {
+  if (!remoteId.safeParse(input.agentId).success) throw new Error('Chưa cấu hình agent_id AgentRun hợp lệ.')
+  const active = input.active ?? (async () => true)
+  if (!await active()) throw new Error('Lượt chạy đã bị dừng.')
+  const send = await agentRunConnection(input.base, input.token)
+  const deadline = Date.now() + 110000
+  const created = z.object({ run_id: remoteId }).safeParse(await send(`/agents/${encodeURIComponent(input.agentId)}/runs`, {
+    method: 'POST', body: JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, effort: 'low', max_cost_usd: agentRunMaxCost() }),
+  }))
+  if (!created.success) throw new Error('AgentRun chưa trả run_id hợp lệ; kiểm tra bảng điều khiển trước khi thử lại.')
+  const runId = created.data.run_id
+  let terminal = false
+  let delay = 500
+  let latestCost: number | undefined
+  try {
+    await input.onRun?.(runId)
+    while (Date.now() < deadline) {
+      if (!await active()) throw new Error('Lượt chạy đã bị dừng.')
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) break
+      const state = runSchema.safeParse(await send(`/runs/${encodeURIComponent(runId)}`, { signal: AbortSignal.timeout(Math.min(15000, remaining)) }))
+      if (!state.success) throw new Error('AgentRun trả trạng thái không hợp lệ.')
+      const cost = costUsd(state.data.cost)
+      if (cost !== undefined && cost !== latestCost) {
+        latestCost = cost
+        await input.onRun?.(runId, cost)
+      }
+      if (['completed', 'failed', 'cancelled'].includes(state.data.status)) terminal = true
+      if (state.data.status === 'completed') {
+        if (!await active()) throw new Error('Lượt chạy đã bị dừng.')
+        const text = agentRunText(state.data.result)
+        if (!text) throw new Error('AgentRun hoàn tất nhưng không có kết quả văn bản hợp lệ.')
+        return { text, runId, remoteCostUsd: cost ?? latestCost, cost: undefined, usage: undefined }
+      }
+      if (state.data.status === 'failed') throw new Error('AgentRun thực thi thất bại.')
+      if (state.data.status === 'cancelled') throw new Error('AgentRun đã hủy lượt chạy.')
+      if (state.data.status === 'input_required') throw new Error('AgentRun cần trả lời bổ sung; Studio chưa hỗ trợ tiếp tục lượt này.')
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(delay, deadline - Date.now()))))
+      delay = Math.min(3000, delay * 1.5)
+    }
+    throw new Error('AgentRun vượt thời gian chờ 110 giây.')
+  } catch (error) {
+    let stopped = terminal
+    if (!terminal) { try { await send(`/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST', body: '{}' }); stopped = true } catch { /* Report uncertain cancellation explicitly. */ } }
+    const message = error instanceof Error ? error.message : 'Lượt chạy AgentRun bị gián đoạn.'
+    throw new Error(`${message} Remote run ID: ${runId}. ${stopped ? 'Lượt chạy đã kết thúc hoặc đã gửi hủy thành công.' : 'Chưa xác nhận hủy; kiểm tra AgentRun trước khi chạy lại.'}`)
+  }
+}
