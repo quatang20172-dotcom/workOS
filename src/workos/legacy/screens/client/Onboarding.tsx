@@ -1,3 +1,4 @@
+import { recommendPackage, smePackage } from '@/workos/lib/sme-packages'
 import { useState, useTransition } from 'react'
 import { updateAppProfile } from '@/workos/actions/appAuth'
 import { navigate } from '../../router'
@@ -43,7 +44,7 @@ export default function Onboarding() {
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Tên của bạn</span><input autoFocus value={f.contact ?? ''} onChange={set('contact')} placeholder="Ngọc Hân" className={field} /></label>
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Ngành</span><select value={f.industry} onChange={set('industry')} className={field}>{INDUSTRIES.map((i) => <option key={i}>{i}</option>)}</select></label>
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Bạn muốn có gì trong 7 ngày tới?</span><input value={f.goal7Days ?? ''} onChange={set('goal7Days')} maxLength={1200} placeholder="Ví dụ: bộ bài đăng khai trương" className={field} /></label>
-              <p className="text-sm text-ink-3">Gợi ý theo ngành: {['Cà phê · F&B', 'Bánh ngọt', 'Bán lẻ'].includes(f.industry ?? '') ? 'Thiết kế & Social cho sản phẩm, ưu đãi và khai trương.' : ['Làm đẹp', 'Thời trang'].includes(f.industry ?? '') ? 'Video 9:16 để giới thiệu sản phẩm và kết quả thực tế.' : 'Landing Page để giới thiệu dịch vụ và nhận yêu cầu tư vấn.'} Bạn có thể chọn dịch vụ khi tạo yêu cầu báo giá.</p>
+              <p className="text-sm text-ink-3">Gói gợi ý: {smePackage(recommendPackage(f.industry, f.goal7Days))?.name}. Sau khi hoàn tất hồ sơ, mở Gói dịch vụ để xem đầu ra và giá hiện hành.</p>
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Mã số thuế <span className="text-ink-3 font-normal">(tùy chọn, để xuất hóa đơn)</span></span><input value={f.taxId ?? ''} onChange={set('taxId')} inputMode="numeric" placeholder="0312345678" className={field} /></label>
             </>
           ) : (

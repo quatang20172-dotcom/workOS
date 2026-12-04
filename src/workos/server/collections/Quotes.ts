@@ -1,3 +1,4 @@
+import { snapshotPackage } from '@/workos/lib/sme-packages'
 import { prepareBrief } from './brief-service.server'
 import { quoteBrand } from './brand-service.server'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
@@ -48,6 +49,7 @@ export const Quotes: CollectionConfig = {
           }
         }
         if (operation === 'update') {
+          data.packageSnapshot = originalDoc?.packageSnapshot ?? null
           data.briefAnswers = originalDoc?.briefAnswers ?? null
           data.briefFormVersion = originalDoc?.briefFormVersion ?? null
           data.briefFormSnapshot = originalDoc?.briefFormSnapshot ?? null
@@ -55,6 +57,16 @@ export const Quotes: CollectionConfig = {
         if (operation === 'create') {
           const serviceID = typeof data.service === 'object' ? data.service.id : data.service
           const service = await req.payload.findByID({ collection: 'services', id: serviceID, depth: 0, overrideAccess: false })
+          const packageSnapshot = snapshotPackage(service)
+          if (packageSnapshot) {
+            if (!service.active) throw new APIError('Gói dịch vụ đã tắt.', 400)
+            if (data.rush || data.options?.length) throw new APIError('Gói trọn gói không hỗ trợ giao gấp hoặc tùy chọn thêm.', 400)
+            data.subtotal = service.basePrice
+            data.total = service.basePrice
+            data.includedRevisions = service.includedRevisions
+            data.depositAmount = Math.round(service.basePrice * packageSnapshot.depositPct / 100)
+          }
+          data.packageSnapshot = packageSnapshot
           const customer = String(typeof data.customer === 'object' ? data.customer?.id : data.customer)
           if (req.context?.trustedRequoteFrom) {
             const previous = await req.payload.findByID({ collection: 'quotes', id: String(req.context.trustedRequoteFrom), user: req.user, overrideAccess: false, depth: 0 })
@@ -80,6 +92,7 @@ export const Quotes: CollectionConfig = {
     ],
   },
   fields: [
+    { name: 'packageSnapshot', type: 'json', access: { update: () => false } },
     { name: 'code', type: 'text', required: true, unique: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'customer', type: 'relationship', relationTo: 'users', required: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'service', type: 'relationship', relationTo: 'services', required: true, access: { update: permittedField('work.manage') } },

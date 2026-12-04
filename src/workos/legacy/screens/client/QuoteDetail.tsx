@@ -21,7 +21,8 @@ export default function QuoteDetail({ code }: { code: string }) {
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState('')
   if (!q) return <Page><PageHead title="Không tìm thấy báo giá" back={() => navigate('/app/bao-gia')} /></Page>
-  const svc = findService(q.service)
+  const current = findService(q.service)
+  const svc = q.packageSnapshot ? { ...current, name: q.packageSnapshot.name, slaDays: q.packageSnapshot.slaDays, deliverables: q.packageSnapshot.deliverables } : current
   const open = q.status === 'sent' && q.expiresAt > Date.now()
   const dep = q.price.depositAmount, credit = Math.max(0, db.credit)
   const canCredit = credit >= dep

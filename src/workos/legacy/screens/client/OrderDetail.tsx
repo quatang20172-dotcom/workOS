@@ -23,7 +23,8 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
   const [canceling, startCanceling] = useTransition()
   const [cancelError, setCancelError] = useState('')
   if (!o) return <Page><PageHead title="Không tìm thấy đơn" back={() => navigate('/app/don-hang')} /></Page>
-  const svc = findService(o.service)
+  const current = findService(o.service)
+  const svc = o.packageSnapshot ? { ...current, name: o.packageSnapshot.name } : current
   const s = orderLabel(o)
   const t = (['tien-do', 'ban-nhap', 'thanh-toan', 'tep'].includes(tab) ? tab : 'tien-do') as Tab
   const pending = db.payments.find((p) => p.orderCode === o.code && p.status === 'pending')
@@ -40,6 +41,11 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
         </>}
       />
 
+      {o.packageSnapshot && <section className="border border-line rounded-r2 p-4 mb-4 text-sm grid gap-2" aria-label="Gói đã chốt">
+        <h2>{o.packageSnapshot.name} · {vnd(o.packageSnapshot.price)}</h2>
+        <p>{o.packageSnapshot.includedRevisions} vòng sửa · Mục tiêu {o.packageSnapshot.slaDays} ngày · Cọc {o.packageSnapshot.depositPct}%</p>
+        <ul className="list-disc pl-5">{o.packageSnapshot.deliverables.map(d => <li key={d}>{d}</li>)}</ul>
+      </section>}
       <Banner o={o} onPay={() => navigate(pending ? `/app/thanh-toan/${pending.id}` : `/app/don-hang/${o.code}/thanh-toan`)} onCancel={() => setCancel(true)} />
 
       <div className="grid gap-6">

@@ -1,3 +1,4 @@
+import { packageBriefForm } from './sme-packages'
 import { briefFormSchema, type BriefForm } from './brief-form'
 
 // Catalog fallback also covers existing documents without rewriting stored services.
@@ -24,5 +25,5 @@ export function defaultBriefForm(code: string): BriefForm | undefined {
 export function serviceBriefForm(code: string, stored?: unknown): BriefForm | undefined {
   // payload-lite initializes optional groups as empty objects on create.
   if (stored && typeof stored === 'object' && Object.keys(stored).length) return briefFormSchema.parse(stored)
-  return defaultBriefForm(code)
+  return packageBriefForm(code) ?? defaultBriefForm(code)
 }

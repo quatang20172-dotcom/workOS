@@ -1,3 +1,4 @@
+import { smePackage } from '@/workos/lib/sme-packages'
 
 
 import type { User } from '@/workos/server/types'
@@ -198,6 +199,7 @@ export async function acceptManagedQuote(code: string): Promise<{ ok: true; orde
   if (!order) {
     const serviceID = typeof quote.service === 'object' ? quote.service.id : quote.service
     const service = await payload.findByID({ collection: 'services', id: serviceID, depth: 0, overrideAccess: false })
+    if (smePackage(service.code) && !service.active) return { ok: false, error: 'Gói dịch vụ đã tắt.' }
     const orderCode = `AIS-${Date.now().toString(36).toUpperCase()}`
     order = await payload.create({
       collection: 'orders',

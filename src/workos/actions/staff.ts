@@ -11,3 +11,5 @@ export const updateManagedSettings: typeof S.updateManagedSettings = (...args: u
 export const updateManagedCustomer: typeof S.updateManagedCustomer = (...args: unknown[]) => rpc('staff', 'updateManagedCustomer', args) as never
 
 export const createManagedService: typeof S.createManagedService = (...args) => rpc('staff', 'createManagedService', args)
+
+export const initializeSmePackages: typeof S.initializeSmePackages = (...args) => rpc('staff', 'initializeSmePackages', args)

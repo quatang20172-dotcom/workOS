@@ -8,10 +8,10 @@ import { navigate } from '../router'
 import { Btn } from '../ui'
 import { BriefFields, BriefSummary } from './BriefFields'
 
-export default function CreateBriefQuote({ onClose }: { onClose: () => void }) {
+export default function CreateBriefQuote({ onClose, serviceCode }: { onClose: () => void; serviceCode?: string }) {
   const { customer } = useMine()
   const { syncApp } = useStore()
-  const [code, setCode] = useState(CATALOG[0]?.code ?? '')
+  const [code, setCode] = useState(serviceCode ?? CATALOG[0]?.code ?? '')
   const [brand, setBrand] = useState(customer.name)
   const [answers, setAnswers] = useState<BriefAnswers>({})
   const [legacy, setLegacy] = useState('')
@@ -49,7 +49,7 @@ export default function CreateBriefQuote({ onClose }: { onClose: () => void }) {
   return <section className="border border-line rounded-r2 p-5 grid gap-4" aria-label="Tạo yêu cầu mới">
     <h2 className="text-lg">{review ? 'Xem lại yêu cầu' : 'Brief theo dịch vụ'}</h2>
     {!review ? <>
-      <label className="grid gap-1 text-sm">Dịch vụ<select disabled={uploading || busy} className="border border-line rounded-r p-2" value={code} onChange={e => setCode(e.target.value)}>{CATALOG.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
+      <label className="grid gap-1 text-sm">Dịch vụ<select disabled={Boolean(serviceCode) || uploading || busy} className="border border-line rounded-r p-2" value={code} onChange={e => setCode(e.target.value)}>{CATALOG.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
       <label className="grid gap-1 text-sm">Tên thương hiệu<input className="border border-line rounded-r p-2" maxLength={160} value={brand} onChange={e => setBrand(e.target.value)} /></label>
       {form ? <BriefFields form={form} answers={answers} onChange={setAnswers} errors={errors} customer={customer.id} kits={kits} onBusy={setUploading} /> : <label className="grid gap-1">Mô tả yêu cầu<textarea className="border border-line rounded-r p-2" value={legacy} maxLength={4000} onChange={e => setLegacy(e.target.value)} /></label>}
       <label className="text-sm flex gap-2"><input type="checkbox" checked={draft} onChange={e => { setDraft(e.target.checked); if (!e.target.checked) { try { localStorage.removeItem(storageKey) } catch { setError('Không thể xóa nháp.') } } }} />Lưu nháp trên thiết bị này (có thể chứa thông tin riêng tư)</label>

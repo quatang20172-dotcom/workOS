@@ -79,6 +79,16 @@ export const Orders: CollectionConfig = {
         if (operation === 'create' && data.quote && !req.context?.trustedReviewMirror) {
           const quoteID = typeof data.quote === 'object' ? data.quote.id : data.quote
           const quote = await req.payload.findByID({ collection: 'quotes', id: quoteID, user: req.user, overrideAccess: false, depth: 0 })
+          data.packageSnapshot = quote.packageSnapshot ?? null
+          if (quote.packageSnapshot) {
+            const snapshot = quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot
+            const serviceID = typeof quote.service === 'object' ? quote.service.id : quote.service
+            const service = await req.payload.findByID({ collection: 'services', id: serviceID, overrideAccess: false, depth: 0 })
+            if (!service.active) throw new APIError('Gói dịch vụ đã tắt.', 400)
+            data.total = snapshot.price
+            data.includedRevisions = snapshot.includedRevisions
+            data.dueAt = new Date(Date.now() + snapshot.slaDays * 86400000).toISOString()
+          }
           data.briefAnswers = quote.briefAnswers ?? null
           data.briefFormVersion = quote.briefFormVersion ?? null
           data.briefFormSnapshot = quote.briefFormSnapshot ?? null
@@ -90,6 +100,7 @@ export const Orders: CollectionConfig = {
           data.brandSnapshot = kit ?? null
         }
         if (operation === 'update') {
+          data.packageSnapshot = originalDoc?.packageSnapshot ?? null
           data.briefAnswers = originalDoc?.briefAnswers ?? null
           data.briefFormVersion = originalDoc?.briefFormVersion ?? null
           data.briefFormSnapshot = originalDoc?.briefFormSnapshot ?? null
@@ -102,6 +113,7 @@ export const Orders: CollectionConfig = {
     ],
   },
   fields: [
+    { name: 'packageSnapshot', type: 'json', access: { update: () => false } },
     { name: 'code', type: 'text', required: true, unique: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'customer', type: 'relationship', relationTo: 'users' as never, required: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'quote', type: 'relationship', relationTo: 'quotes', access: { update: permittedField('work.manage') } },

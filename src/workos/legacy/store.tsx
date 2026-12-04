@@ -32,6 +32,7 @@ export interface Revision {
 }
 export type OrderStatus = 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
 export interface Order {
+  packageSnapshot?: import('@/workos/lib/sme-packages').PackageSnapshot | null
   briefAnswers?: BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: BriefForm
   reviewRounds?: import('../server/collections/review-round-policy').ReviewRound[]
   brandKit?: string; brandDigest?: string
@@ -47,6 +48,7 @@ export interface Order {
 export interface ActionReq { id: string; t: number; agent: AgentId; orderCode: string; customer: string; action: string; detail: string; version: number; status: 'pending' | 'approved' | 'denied'; by?: string; decidedAt?: number }
 export type QuoteStatus = 'sent' | 'accepted' | 'expired' | 'rejected'
 export interface Quote {
+  packageSnapshot?: import('@/workos/lib/sme-packages').PackageSnapshot | null
   briefAnswers?: BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: BriefForm
   code: string; customer: string; service: ServiceCode; brand: string; style: string; options: string[]; rush: boolean
   price: PriceResult; includedRevisions: number; status: QuoteStatus; createdAt: number; expiresAt: number; orderCode?: string; rejectReason?: string

@@ -37,6 +37,7 @@ export type CustomerSnapshot = {
     plan?: { code: string; renewAt: number }
   }
   quotes: {
+    packageSnapshot?: import('@/workos/lib/sme-packages').PackageSnapshot | null
     briefAnswers?: import('@/workos/lib/brief-form').BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: import('@/workos/lib/brief-form').BriefForm
     code: string; customer: string; service: string; brand: string; style: string
     options: string[]; rush: boolean; price: SnapshotPrice; includedRevisions: number
@@ -44,6 +45,7 @@ export type CustomerSnapshot = {
     orderCode?: string; rejectReason?: string
   }[]
   orders: {
+    packageSnapshot?: import('@/workos/lib/sme-packages').PackageSnapshot | null
     briefAnswers?: import('@/workos/lib/brief-form').BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: import('@/workos/lib/brief-form').BriefForm
     reviewRounds?: import('../collections/review-round-policy').ReviewRound[]
     brandKit?: string; brandDigest?: string
@@ -208,9 +210,9 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     const orderCodeByID = new Map(ordersResult.docs.map((order) => [String(order.id), order.code]))
     const priceOf = (quote: (typeof quotesResult.docs)[number]): SnapshotPrice => {
       const service = serviceByID.get(relationID(quote.service))
-      const base = service?.basePrice ?? Math.max(0, quote.subtotal - (quote.options ?? []).reduce((sum, option) => sum + option.price, 0))
+      const base = (quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null)?.price ?? service?.basePrice ?? Math.max(0, quote.subtotal - (quote.options ?? []).reduce((sum, option) => sum + option.price, 0))
       const items = [
-        { label: service?.name ?? 'Dịch vụ', quantity: 1, unitPrice: base, amount: base },
+        { label: (quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null)?.name ?? service?.name ?? 'Dịch vụ', quantity: 1, unitPrice: base, amount: base },
         ...(quote.options ?? []).map((option) => ({ label: option.label, quantity: 1, unitPrice: option.price, amount: option.price })),
       ]
       const rushAmount = Math.max(0, quote.total - quote.subtotal)
@@ -242,7 +244,8 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         customer: relationID(quote.customer),
         service: serviceCode(service?.code),
         brand: quote.brand,
-        style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
+        packageSnapshot: quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null,
+      style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
         options: (quote.options ?? []).map((option) => option.code),
         rush: Boolean(quote.rush),
         price: priceOf(quote),
@@ -273,7 +276,8 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         brandKit: relationID(order.brandKit) || undefined,
         brandDigest: order.brandDigest || undefined,
         reviewRounds: roundResult.docs.filter(r => r.order === order.id).map(r => ({ id: r.id, order: r.order, version: r.version, stage: r.stage, status: r.status, dueAt: r.dueAt, minorChangesStatus: r.minorChangesStatus })),
-        style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
+        packageSnapshot: order.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null,
+      style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
         price: quote ? priceOf(quote) : fallback,
         paid: order.paid,
         status: order.status,
@@ -362,9 +366,9 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
   const orderByID = new Map(ordersResult.docs.map((order) => [String(order.id), order]))
   const priceOf = (quote: (typeof quotesResult.docs)[number]): SnapshotPrice => {
     const service = serviceByID.get(relationID(quote.service))
-    const base = service?.basePrice ?? Math.max(0, quote.subtotal - (quote.options ?? []).reduce((sum, option) => sum + option.price, 0))
+    const base = (quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null)?.price ?? service?.basePrice ?? Math.max(0, quote.subtotal - (quote.options ?? []).reduce((sum, option) => sum + option.price, 0))
     const items = [
-      { label: service?.name ?? 'Dịch vụ', quantity: 1, unitPrice: base, amount: base },
+      { label: (quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null)?.name ?? service?.name ?? 'Dịch vụ', quantity: 1, unitPrice: base, amount: base },
       ...(quote.options ?? []).map((option) => ({ label: option.label, quantity: 1, unitPrice: option.price, amount: option.price })),
     ]
     const rushAmount = Math.max(0, quote.total - quote.subtotal)
@@ -398,6 +402,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         brandKit: relationID(order.brandKit) || undefined,
         brandDigest: order.brandDigest || undefined,
         reviewRounds: roundResult.docs.filter(r => r.order === order.id).map(r => ({ id: r.id, order: r.order, version: r.version, stage: r.stage, status: r.status, dueAt: r.dueAt, minorChangesStatus: r.minorChangesStatus })),
+      packageSnapshot: order.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null,
       style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
       price: quote ? priceOf(quote) : fallbackPrice(order.total, service?.name ?? 'Dịch vụ'),
       paid: order.paid,
@@ -427,6 +432,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       customer: user.id,
       service: serviceCode(service?.code),
       brand: quote.brand,
+      packageSnapshot: quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null,
       style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
       options: (quote.options ?? []).map((option) => option.code),
       rush: Boolean(quote.rush),

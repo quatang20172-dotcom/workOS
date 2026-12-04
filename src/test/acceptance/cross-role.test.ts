@@ -115,6 +115,39 @@ async function releaseQC(code: string) {
 }
 
 describe('cross-role acceptance on the local backend through the registry', () => {
+  it('selects a package, submits its brief and preserves quote terms in the order', async () => {
+    const { actions: a, as } = fixture
+    expect(await as('customer', () => a.staff.initializeSmePackages())).toMatchObject({ ok: false })
+    expect(await as('admin', () => a.staff.initializeSmePackages())).toEqual({ ok: true })
+    expect(await as('admin', () => a.staff.initializeSmePackages())).toEqual({ ok: true })
+    expect(rows('services').filter(r => String(r.data.code).startsWith('sme-'))).toHaveLength(3)
+    const pricing = { code: 'sme-weekly', basePrice: 2200000, includedRevisions: 4, rushSurcharge: 0, active: true, options: [] }
+    expect(await as('customer', () => a.staff.updateManagedService(pricing))).toMatchObject({ ok: false })
+    expect(await as('admin', () => a.staff.updateManagedService(pricing))).toEqual({ ok: true })
+    const input = { total: 1, includedRevisions: 99, packageSnapshot: { price: 1 }, code: 'BG-PACKAGE', serviceCode: 'sme-weekly', brand: 'Moc An', brief: '', briefFormVersion: 1,
+      briefAnswers: { goal: 'Prepare next week content', audience: 'Local coffee lovers', message: 'Introduce our new coffee' }, options: [], rush: false }
+    expect(await as('customer', () => a.commerce.persistQuote(input))).toEqual({ ok: true })
+    expect(rows('quotes')[0].data).toMatchObject({ total: 2200000, depositAmount: 1100000, includedRevisions: 4,
+      packageSnapshot: { name: 'Lịch nội dung tuần', price: 2200000, includedRevisions: 4, slaDays: 4 }, briefFormVersion: 1 })
+    // Changing the catalog must not change a previously issued quote or its eventual order.
+    expect(await as('admin', () => a.staff.updateManagedService({ ...pricing, basePrice: 3300000, includedRevisions: 1 }))).toEqual({ ok: true })
+    const accepted = await as('customer', () => a.commerce.acceptManagedQuote(input.code))
+    expect(accepted.ok).toBe(true)
+    expect(orderRow().data).toMatchObject({ total: 2200000, includedRevisions: 4,
+      packageSnapshot: { price: 2200000, includedRevisions: 4, deliverables: ['Lịch đăng 7 ngày', '6 bài viết kèm 6 ảnh PNG', 'File nội dung chỉnh sửa được'] } })
+    const view = await as('customer', () => a.snapshot.getAppSnapshot())
+    expect(view).toMatchObject({ quotes: [{ packageSnapshot: { price: 2200000 }, price: { items: [{ unitPrice: 2200000, label: 'Lịch nội dung tuần', amount: 2200000, quantity: 1 }] } }],
+      orders: [{ includedRevisions: 4, packageSnapshot: { price: 2200000 } }] })
+    expect(await as('admin', () => a.staff.updateManagedService({ ...pricing, active: false }))).toEqual({ ok: true })
+    expect(await as('customer', () => a.commerce.persistQuote({ ...input, code: 'BG-DISABLED' }))).toMatchObject({ ok: false })
+    // Quote creation and order creation both enforce the switch.
+    expect(await as('admin', () => a.staff.updateManagedService(pricing))).toEqual({ ok: true })
+    expect(await as('customer', () => a.commerce.persistQuote({ ...input, code: 'BG-BEFORE-OFF' }))).toEqual({ ok: true })
+    expect(await as('admin', () => a.staff.updateManagedService({ ...pricing, active: false }))).toEqual({ ok: true })
+    expect(await as('customer', () => a.commerce.acceptManagedQuote('BG-BEFORE-OFF'))).toMatchObject({ ok: false })
+    expect(rows('orders')).toHaveLength(1)
+  })
+
   it('finishes brief, deposit, QC, image/video review, minor changes and paid original delivery', async () => {
     const { actions: a, as } = fixture
     const { code } = await createOrder()

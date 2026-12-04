@@ -1,3 +1,4 @@
+import { SME_PACKAGES, packageBriefForm, smePackage } from '@/workos/lib/sme-packages'
 // @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
 
 
@@ -286,6 +287,7 @@ export async function updateManagedService(
   })
   const service = result.docs[0]
   if (!service) return { ok: false, error: 'Không tìm thấy dịch vụ.' }
+  if (smePackage(service.code) && (input.rushSurcharge !== 0 || input.options.length)) return { ok: false, error: 'Gói trọn gói không có phụ phí giao gấp hoặc tùy chọn thêm.' }
   const parsedOptions = serviceOptionsInput.safeParse(input.options)
   if (!parsedOptions.success) return { ok: false, error: 'Tùy chọn chưa hợp lệ hoặc có mã bị trùng.' }
   const options = input.options.map((option) => ({
@@ -423,4 +425,21 @@ export async function updateManagedCustomer(
     overrideAccess: true,
   })
   return { ok: true, customer: { id: customerID, tags, note } }
+}
+
+export async function initializeSmePackages(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await permittedStaff('services.manage')
+  if (!actor) return { ok: false, error: 'Bạn không có quyền quản lý gói dịch vụ.' }
+  const payload = await getPayloadClient()
+  for (const pack of SME_PACKAGES) {
+    const found = await payload.find({ collection: 'services', where: { code: { equals: pack.code } }, limit: 1, depth: 0, user: actor, overrideAccess: false })
+    if (found.docs.length) continue
+    await payload.create({ collection: 'services', data: {
+      code: pack.code, name: pack.name, shortName: pack.name, description: pack.description,
+      basePrice: pack.basePrice, includedRevisions: pack.includedRevisions, slaDays: pack.slaDays,
+      rushSurcharge: 0, active: true, options: [], deliverables: pack.deliverables.map(label => ({ label })),
+      briefForm: packageBriefForm(pack.code),
+    }, user: actor, overrideAccess: false })
+  }
+  return { ok: true }
 }

@@ -1,3 +1,4 @@
+import Packages from './screens/client/Packages'
 import { usePendingWork } from './components/PendingWork'
 import BrandKits from './screens/client/BrandKits'
 import ModuleShopStaff from './screens/ModuleShopStaff'
@@ -104,6 +105,7 @@ function Router() {
     : a === 'thanh-toan' && id ? <Payment id={id} />
     : a === 'don-hang' ? (!id ? <Orders /> : tab === 'sua' ? <Revise code={id} /> : <OrderDetail code={id} tab={tab} />)
     : a === 'agent' ? <ModuleSales />
+    : a === 'goi-dich-vu' ? <Packages />
     : a === 'goi' ? <Plans />
     : a === 'tai-nguyen' ? <Resources embedded selectedSlug={id} />
     : a === 'thuong-hieu' ? <BrandKits />
@@ -156,6 +158,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         ['Không gian làm việc', [
           { id: '', href: '#/app', label: 'Tổng quan', short: 'Tổng quan', icon: 'grid' },
           { id: 'chat', href: '#/app/chat', label: 'Chat với trợ lý', short: 'Chat', icon: 'chat' },
+          { id: 'goi-dich-vu', href: '#/app/goi-dich-vu', label: 'Gói dịch vụ', short: 'Gói dịch vụ', icon: 'box' },
           { id: 'bao-gia', href: '#/app/bao-gia', label: 'Báo giá', short: 'Báo giá', icon: 'file', count: openQuotes, hot: openQuotes > 0 },
           { id: 'don-hang', href: '#/app/don-hang', label: 'Đơn hàng', short: 'Đơn hàng', icon: 'pulse', count: needAction, hot: needAction > 0 },
           { id: 'agent', href: '#/app/agent', label: 'Agent bán hàng', short: 'Agent', icon: 'spark', count: newLeads, hot: newLeads > 0 },
