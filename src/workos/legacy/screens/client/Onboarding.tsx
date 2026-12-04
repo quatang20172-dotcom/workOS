@@ -11,7 +11,7 @@ export default function Onboarding() {
   const me = useMine()
   const { saveProfile, syncApp } = useStore()
   const [step, setStep] = useState(0)
-  const [f, setF] = useState<Partial<Customer>>({ name: me.customer.name, contact: me.customer.contact, industry: me.customer.industry || INDUSTRIES[0], taxId: me.customer.taxId, phone: me.customer.phone, channel: me.customer.channel })
+  const [f, setF] = useState<Partial<Customer>>({ goal7Days: me.customer.goal7Days, name: me.customer.name, contact: me.customer.contact, industry: me.customer.industry || INDUSTRIES[0], taxId: me.customer.taxId, phone: me.customer.phone, channel: me.customer.channel })
   const [err, setErr] = useState('')
   const [saving, startSaving] = useTransition()
   const set = (k: keyof Customer) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setF({ ...f, [k]: e.target.value }); setErr('') }
@@ -21,7 +21,7 @@ export default function Onboarding() {
     startSaving(async () => {
       const result = await updateAppProfile({
         businessName: f.name ?? '', contact: f.contact ?? '', phone: f.phone,
-        industry: f.industry, taxId: f.taxId, channel: f.channel,
+        goal7Days: f.goal7Days, industry: f.industry, taxId: f.taxId, channel: f.channel,
       })
       if (!result.ok) { setErr(result.error); return }
       saveProfile(f)
@@ -42,6 +42,8 @@ export default function Onboarding() {
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Tên doanh nghiệp / thương hiệu <span className="text-ink-3 font-normal">(tùy chọn)</span></span><input value={f.name ?? ''} onChange={set('name')} placeholder="Quán Mộc An" className={field} /></label>
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Tên của bạn</span><input autoFocus value={f.contact ?? ''} onChange={set('contact')} placeholder="Ngọc Hân" className={field} /></label>
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Ngành</span><select value={f.industry} onChange={set('industry')} className={field}>{INDUSTRIES.map((i) => <option key={i}>{i}</option>)}</select></label>
+              <label className="grid gap-1.5"><span className="text-[13px] font-medium">Bạn muốn có gì trong 7 ngày tới?</span><input value={f.goal7Days ?? ''} onChange={set('goal7Days')} maxLength={1200} placeholder="Ví dụ: bộ bài đăng khai trương" className={field} /></label>
+              <p className="text-sm text-ink-3">Gợi ý theo ngành: {['Cà phê · F&B', 'Bánh ngọt', 'Bán lẻ'].includes(f.industry ?? '') ? 'Thiết kế & Social cho sản phẩm, ưu đãi và khai trương.' : ['Làm đẹp', 'Thời trang'].includes(f.industry ?? '') ? 'Video 9:16 để giới thiệu sản phẩm và kết quả thực tế.' : 'Landing Page để giới thiệu dịch vụ và nhận yêu cầu tư vấn.'} Bạn có thể chọn dịch vụ khi tạo yêu cầu báo giá.</p>
               <label className="grid gap-1.5"><span className="text-[13px] font-medium">Mã số thuế <span className="text-ink-3 font-normal">(tùy chọn, để xuất hóa đơn)</span></span><input value={f.taxId ?? ''} onChange={set('taxId')} inputMode="numeric" placeholder="0312345678" className={field} /></label>
             </>
           ) : (

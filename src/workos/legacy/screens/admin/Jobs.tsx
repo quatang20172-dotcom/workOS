@@ -1,3 +1,4 @@
+import { BriefSummary } from '../../components/BriefFields'
 import { WorkRequests } from '../../components/WorkRequests'
 import { useEffect, useState, useTransition } from 'react'
 import OrderDelivery from '../../components/OrderDelivery'
@@ -175,7 +176,8 @@ function Detail({ o }: { o: Order }) {
           </ol>
         </section>
         <section className="grid gap-1.5"><h3 className="text-sm">Brief (JSON gửi worker)</h3>
-          <pre className="font-mono text-xs bg-side border border-line rounded-r2 p-3 overflow-auto">{JSON.stringify({ service: o.service, brand: o.brand, brief: o.style, items: o.price.items.map((i) => i.label), due: new Date(o.dueAt).toISOString().slice(0, 10), revisions: o.revisions.map((r) => ({ v: r.version, notes: [...r.annots.map((a) => a.text), r.note].filter(Boolean) })) }, null, 2)}</pre>
+          <BriefSummary form={o.briefFormSnapshot} answers={o.briefAnswers} fallback={o.style} orderCode={o.code} />
+          <pre className="font-mono text-xs bg-side border border-line rounded-r2 p-3 overflow-auto">{JSON.stringify({ service: o.service, brand: o.brand, brief: o.style, briefAnswers: o.briefAnswers, briefFormVersion: o.briefFormVersion, items: o.price.items.map((i) => i.label), due: new Date(o.dueAt).toISOString().slice(0, 10), revisions: o.revisions.map((r) => ({ v: r.version, notes: [...r.annots.map((a) => a.text), r.note].filter(Boolean) })) }, null, 2)}</pre>
         </section>
       </aside>
       {cancel && (

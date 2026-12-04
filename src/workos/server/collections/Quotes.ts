@@ -1,3 +1,4 @@
+import { prepareBrief } from './brief-service.server'
 import { quoteBrand } from './brand-service.server'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
 import { customerOrPermitted, ownerOrPermitted, permitted, permittedField } from '@/workos/server/appAccess'
@@ -46,8 +47,31 @@ export const Quotes: CollectionConfig = {
             await req.payload.findByID({ collection: 'orders', id: orderID, user: req.user, overrideAccess: false, depth: 0 })
           }
         }
+        if (operation === 'update') {
+          data.briefAnswers = originalDoc?.briefAnswers ?? null
+          data.briefFormVersion = originalDoc?.briefFormVersion ?? null
+          data.briefFormSnapshot = originalDoc?.briefFormSnapshot ?? null
+        }
         if (operation === 'create') {
+          const serviceID = typeof data.service === 'object' ? data.service.id : data.service
+          const service = await req.payload.findByID({ collection: 'services', id: serviceID, depth: 0, overrideAccess: false })
           const customer = String(typeof data.customer === 'object' ? data.customer?.id : data.customer)
+          if (req.context?.trustedRequoteFrom) {
+            const previous = await req.payload.findByID({ collection: 'quotes', id: String(req.context.trustedRequoteFrom), user: req.user, overrideAccess: false, depth: 0 })
+            if (String(previous.customer) !== customer || previous.status !== 'expired') throw new APIError('Báo giá nguồn không hợp lệ.', 400)
+            data.brief = previous.brief
+            data.briefAnswers = previous.briefAnswers ?? null
+            data.briefFormVersion = previous.briefFormVersion ?? null
+            data.briefFormSnapshot = previous.briefFormSnapshot ?? null
+          } else {
+            const brief = await prepareBrief(service, customer, data.briefAnswers, data.briefFormVersion)
+            if (brief) Object.assign(data, brief)
+            else {
+              data.briefAnswers = null
+              data.briefFormVersion = null
+              data.briefFormSnapshot = null
+            }
+          }
           const kit = await quoteBrand(customer, data.brandKit)
           data.brandKit = kit?.id ?? null
         }
@@ -61,6 +85,9 @@ export const Quotes: CollectionConfig = {
     { name: 'service', type: 'relationship', relationTo: 'services', required: true, access: { update: permittedField('work.manage') } },
     { name: 'brandKit', type: 'relationship', relationTo: 'brand-kits', access: { update: () => false } },
     { name: 'brand', type: 'text', required: true, access: { update: permittedField('work.manage') } },
+    { name: 'briefAnswers', type: 'json', access: { update: () => false } },
+    { name: 'briefFormVersion', type: 'number', access: { update: () => false } },
+    { name: 'briefFormSnapshot', type: 'json', access: { update: () => false } },
     { name: 'brief', type: 'textarea', required: true, access: { update: permittedField('work.manage') } },
     {
       name: 'options',

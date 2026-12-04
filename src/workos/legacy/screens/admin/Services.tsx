@@ -1,3 +1,4 @@
+import BriefFormBuilder from '../../components/BriefFormBuilder'
 import { useState, useTransition } from 'react'
 import { updateManagedService } from '@/workos/actions/staff'
 import { findService, personas } from '../../lib/catalog'
@@ -21,7 +22,7 @@ export default function Services() {
 }
 
 function Row({ row }: { row: PriceRow }) {
-  const { db, savePrice } = useStore()
+  const { db, savePrice, syncApp } = useStore()
   const [f, setF] = useState<PriceRow>(row)
   const [saved, setSaved] = useState(false)
   const [saving, startSaving] = useTransition()
@@ -71,6 +72,7 @@ function Row({ row }: { row: PriceRow }) {
           {dirty && <Btn kind="plain" onClick={() => setF(row)}>Hoàn tác</Btn>}
           {saved && !dirty && <span role="status" className="text-[13px] text-ok inline-flex items-center gap-1"><Icon name="check" size={14} /> Đã áp dụng cho báo giá mới</span>}
         </div>
+        <BriefFormBuilder code={row.code} initial={row.briefForm ?? base.briefForm} onSaved={syncApp} />
         {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
       </div>
       <aside className="bg-side rounded-r2 p-4 grid gap-3 content-start">

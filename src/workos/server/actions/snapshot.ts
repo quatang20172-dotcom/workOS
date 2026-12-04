@@ -1,6 +1,7 @@
 // @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
 
 
+import { serviceBriefForm } from '@/workos/lib/brief-templates'
 import type { User } from '@/workos/server/types'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -29,17 +30,20 @@ export type CustomerSnapshot = {
   user: { id: string; email: string; name: string; businessName: string; phone: string }
   settings: SnapshotSettings
   customer: {
+    goal7Days?: string
     id: string; name: string; contact: string; email: string; phone: string; industry: string; taxId: string
     channel: 'email' | 'zalo' | 'phone'; createdAt: number; tags: string[]; note: string
     plan?: { code: string; renewAt: number }
   }
   quotes: {
+    briefAnswers?: import('@/workos/lib/brief-form').BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: import('@/workos/lib/brief-form').BriefForm
     code: string; customer: string; service: string; brand: string; style: string
     options: string[]; rush: boolean; price: SnapshotPrice; includedRevisions: number
     status: 'sent' | 'accepted' | 'expired' | 'rejected'; createdAt: number; expiresAt: number
     orderCode?: string; rejectReason?: string
   }[]
   orders: {
+    briefAnswers?: import('@/workos/lib/brief-form').BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: import('@/workos/lib/brief-form').BriefForm
     brandKit?: string; brandDigest?: string
     code: string; customer: string; quoteCode: string; service: string; brand: string; style: string
     price: SnapshotPrice; paid: number; status: 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
@@ -88,6 +92,7 @@ export type AppSnapshot =
       payments: CustomerSnapshot['payments']
       ledger: CustomerSnapshot['ledger']
       catalog: {
+        briefForm?: import('@/workos/lib/brief-form').BriefForm
         name: string; shortName: string; description: string; slaDays: number; deliverables: { label: string }[]
         code: CustomerSnapshot['quotes'][number]['service']; basePrice: number; rushSurcharge: number
         includedRevisions: number; active: boolean; options: { code: string; label: string; price: number }[]
@@ -214,6 +219,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       contact: customer.name,
       email: customer.email,
       phone: customer.phone ?? '',
+      goal7Days: customer.goal7Days ?? '',
       industry: customer.industry ?? '',
       taxId: customer.taxId ?? '',
       channel: customer.preferredChannel ?? 'email',
@@ -228,7 +234,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         customer: relationID(quote.customer),
         service: serviceCode(service?.code),
         brand: quote.brand,
-        style: quote.brief,
+        style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
         options: (quote.options ?? []).map((option) => option.code),
         rush: Boolean(quote.rush),
         price: priceOf(quote),
@@ -257,7 +263,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         brand: order.brand,
         brandKit: relationID(order.brandKit) || undefined,
         brandDigest: order.brandDigest || undefined,
-        style: order.brief,
+        style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
         price: quote ? priceOf(quote) : fallback,
         paid: order.paid,
         status: order.status,
@@ -301,6 +307,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       orderCode: orderCodeByID.get(relationID(entry.order)),
     }))
     const catalog = servicesResult.docs.map((service) => ({
+      briefForm: serviceBriefForm(service.code, service.briefForm),
       code: serviceCode(service.code), name: service.name, shortName: service.shortName, description: service.description, slaDays: service.slaDays, deliverables: service.deliverables ?? [],
       basePrice: service.basePrice,
       rushSurcharge: service.rushSurcharge,
@@ -379,7 +386,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       brand: order.brand,
         brandKit: relationID(order.brandKit) || undefined,
         brandDigest: order.brandDigest || undefined,
-      style: order.brief,
+      style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
       price: quote ? priceOf(quote) : fallbackPrice(order.total, service?.name ?? 'Dịch vụ'),
       paid: order.paid,
       status: order.status,
@@ -408,7 +415,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       customer: user.id,
       service: serviceCode(service?.code),
       brand: quote.brand,
-      style: quote.brief,
+      style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
       options: (quote.options ?? []).map((option) => option.code),
       rush: Boolean(quote.rush),
       price: priceOf(quote),
@@ -491,11 +498,12 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
   return {
     authenticated: true,
     kind: 'customer',
-    catalog: servicesResult.docs.map(service => ({ ...service, code: serviceCode(service.code) })),
+    catalog: servicesResult.docs.map(service => ({ ...service, briefForm: serviceBriefForm(service.code, service.briefForm), code: serviceCode(service.code) })),
     user: { id: user.id, email: user.email, name: user.name, businessName: user.businessName ?? '', phone: user.phone ?? '' },
     settings: settingsResult,
     customer: {
       id: user.id, name: user.businessName || user.name, contact: user.name, email: user.email, phone: user.phone ?? '',
+      goal7Days: user.goal7Days ?? '',
       industry: user.industry ?? '', taxId: user.taxId ?? '', channel: user.preferredChannel ?? 'email', createdAt: time(user.createdAt), tags: [], note: '',
       plan: subscription && subscriptionPlan && subscription.status !== 'canceled' ? { code: subscriptionPlan.code, renewAt: time(subscription.renewAt) } : undefined,
     },

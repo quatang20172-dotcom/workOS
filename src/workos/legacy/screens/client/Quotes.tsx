@@ -1,3 +1,4 @@
+import CreateBriefQuote from '../../components/CreateBriefQuote'
 import { useState, useTransition } from 'react'
 import { requoteManagedQuote } from '@/workos/actions/commerce'
 import { findService } from '../../lib/catalog'
@@ -13,12 +14,14 @@ const TABS: { id: 'open' | 'accepted' | 'closed'; label: string; match: QuoteSta
 
 export default function Quotes() {
   const db = useMine()
+  const [creating, setCreating] = useState(false)
   const [tab, setTab] = useState<'open' | 'accepted' | 'closed'>('open')
   const [requotePending, startRequote] = useTransition()
   const list = db.quotes.filter((q) => TABS.find((t) => t.id === tab)!.match.includes(q.status))
   return (
     <Page max={880}>
-      <PageHead title="Báo giá" sub="Mọi báo giá lấy từ bảng giá của studio — trợ lý AI không tự đặt giá." end={<Btn kind="primary" onClick={() => navigate('/app/chat')}>Yêu cầu báo giá</Btn>} />
+      <PageHead title="Báo giá" sub="Mọi báo giá lấy từ bảng giá của studio — trợ lý AI không tự đặt giá." end={<Btn kind="primary" onClick={() => setCreating(true)}>Yêu cầu báo giá</Btn>} />
+      {creating && <CreateBriefQuote onClose={() => setCreating(false)} />}
       <div className="grid gap-0">
         <Tabs value={tab} onChange={setTab} items={TABS.map((t) => ({ id: t.id, label: <>{t.label} <span className="text-ink-3 font-normal">{db.quotes.filter((q) => t.match.includes(q.status)).length}</span></> }))} />
         {list.length === 0 ? <Empty text={tab === 'open' ? 'Không có báo giá nào đang chờ. Chat với trợ lý để nhận báo giá mới.' : 'Chưa có báo giá nào ở mục này.'} /> : (

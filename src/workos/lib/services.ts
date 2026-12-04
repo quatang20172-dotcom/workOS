@@ -1,6 +1,9 @@
+import type { BriefForm } from './brief-form'
+import { serviceBriefForm } from './brief-templates'
 import { getPayloadClient } from '@/workos/lib/payload'
 
 export type ManagedService = {
+  briefForm?: BriefForm
   code: string
   name: string
   shortName: string
@@ -27,6 +30,7 @@ export const getManagedServices = (
     return result.docs.map((doc) => {
       const service = doc as unknown as ManagedService
       return {
+        briefForm: serviceBriefForm(service.code, service.briefForm),
         code: service.code,
         name: service.name,
         shortName: service.shortName,

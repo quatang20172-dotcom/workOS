@@ -11,6 +11,8 @@ type QuoteInput = {
   brand: string
   brandKit?: string
   brief: string
+  briefAnswers?: Record<string, unknown>
+  briefFormVersion?: number
   options: string[]
   rush: boolean
 }
@@ -23,7 +25,7 @@ const currentCustomer = async () => {
 export async function persistQuote(input: QuoteInput): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentCustomer()
   if (!user) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
-  if (!input.code || !input.brand.trim() || input.brand.length > 160 || !input.brief.trim() || input.brief.length > 4000) {
+  if (!input.code || !input.brand.trim() || input.brand.length > 160 || (!input.brief.trim() && !input.briefAnswers) || input.brief.length > 4000) {
     return { ok: false, error: 'Thông tin báo giá không hợp lệ.' }
   }
   const payload = await getPayloadClient()
@@ -53,7 +55,9 @@ export async function persistQuote(input: QuoteInput): Promise<{ ok: true } | { 
       service: service.id,
       brand: input.brand.trim(),
       brandKit: input.brandKit,
-      brief: input.brief.trim(),
+      brief: input.brief.trim() || 'Brief theo dịch vụ',
+      briefAnswers: input.briefAnswers,
+      briefFormVersion: input.briefFormVersion,
       options: input.options.map((code) => ({ code, label: '', price: 0 })),
       rush: input.rush,
       subtotal: 0,
@@ -118,6 +122,8 @@ export async function requoteManagedQuote(code: string): Promise<{ ok: true; cod
       brand: previous.brand,
       brandKit: previous.brandKit,
       brief: previous.brief,
+      briefAnswers: previous.briefAnswers,
+      briefFormVersion: previous.briefFormVersion,
       options: (previous.options ?? []).map((option) => ({ code: option.code, label: '', price: 0 })),
       rush: previous.rush,
       subtotal: 0,
@@ -127,7 +133,7 @@ export async function requoteManagedQuote(code: string): Promise<{ ok: true; cod
       status: 'sent',
       expiresAt: new Date().toISOString(),
     },
-    context: { trustedQuoteCode: nextCode },
+    context: { trustedQuoteCode: nextCode, trustedRequoteFrom: previous.id },
     depth: 0,
     user,
     overrideAccess: false,
@@ -262,7 +268,7 @@ export async function persistStaffQuote(input: QuoteInput & { customerID: string
   if (!user || !hasStaffPermission(user, 'work.manage') || !hasStaffPermission(user, 'conversations.manage')) {
     return { ok: false, error: 'Bạn không có quyền gửi báo giá.' }
   }
-  if (!input.code || !input.customerID || !input.brand.trim() || !input.brief.trim() || input.brief.length > 4000) {
+  if (!input.code || !input.customerID || !input.brand.trim() || (!input.brief.trim() && !input.briefAnswers) || input.brief.length > 4000) {
     return { ok: false, error: 'Thông tin báo giá không hợp lệ.' }
   }
   const payload = await getPayloadClient()
@@ -288,7 +294,9 @@ export async function persistStaffQuote(input: QuoteInput & { customerID: string
       service: service.id,
       brand: input.brand.trim(),
       brandKit: input.brandKit,
-      brief: input.brief.trim(),
+      brief: input.brief.trim() || 'Brief theo dịch vụ',
+      briefAnswers: input.briefAnswers,
+      briefFormVersion: input.briefFormVersion,
       options,
       rush: input.rush,
       subtotal,

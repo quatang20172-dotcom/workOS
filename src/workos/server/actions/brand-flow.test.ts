@@ -54,7 +54,7 @@ beforeEach(() => {
   m.rpc.mockImplementation(async (_name: string, args: { p_run: Doc }) => { docs['agent-runs'].push(args.p_run); return { data: true } })
   m.ai.mockResolvedValue({ text: 'Màu: CHƯA KIỂM CHỨNG. Logo: CHƯA KIỂM CHỨNG. Từ cấm: ĐẠT.', runId: 'ai' })
 })
-const quoteInput = { code: 'BG-TEST', serviceCode: 'post', brand: 'Brand', brief: 'Create a social post', options: [], rush: false }
+const quoteInput = { code: 'BG-TEST', serviceCode: 'post', brand: 'Brand', brief: 'Create a social post', briefAnswers: { goal: 'Launch campaign', audience: 'Local customers', message: 'Opening soon' }, briefFormVersion: 1, options: [], rush: false }
 it('defaults a quote, freezes the order snapshot and runs Lan with the original identity', async () => {
   expect(await persistQuote(quoteInput)).toEqual({ ok: true })
   expect(docs.quotes[0].brandKit).toBe('kit')

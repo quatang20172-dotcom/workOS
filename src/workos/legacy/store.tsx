@@ -1,3 +1,4 @@
+import type { BriefAnswers, BriefForm } from '@/workos/lib/brief-form'
 import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATALOG, hydrateCatalog, findPlan, findService, personas, QC_CHECKS, type PersonaId, type Service, type ServiceCode } from './lib/catalog'
@@ -31,6 +32,7 @@ export interface Revision {
 }
 export type OrderStatus = 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
 export interface Order {
+  briefAnswers?: BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: BriefForm
   brandKit?: string; brandDigest?: string
   code: string; customer: string; quoteCode: string; service: ServiceCode; brand: string; style: string
   price: PriceResult; paid: number; status: OrderStatus; job: JobState; prevJob?: JobState
@@ -44,6 +46,7 @@ export interface Order {
 export interface ActionReq { id: string; t: number; agent: AgentId; orderCode: string; customer: string; action: string; detail: string; version: number; status: 'pending' | 'approved' | 'denied'; by?: string; decidedAt?: number }
 export type QuoteStatus = 'sent' | 'accepted' | 'expired' | 'rejected'
 export interface Quote {
+  briefAnswers?: BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: BriefForm
   code: string; customer: string; service: ServiceCode; brand: string; style: string; options: string[]; rush: boolean
   price: PriceResult; includedRevisions: number; status: QuoteStatus; createdAt: number; expiresAt: number; orderCode?: string; rejectReason?: string
 }
@@ -57,11 +60,12 @@ export interface Msg { id: string; from: 'ai' | 'me' | 'owner'; text: string; t:
 export interface Thread { id: string; customer: string; messages: Msg[]; intake: IntakeState; handoff: boolean; takeover: boolean; unread: number; note: string }
 export interface Notif { id: string; t: number; text: string; href: string; read: boolean; forAdmin?: boolean; customer?: string; provider?: string }
 export interface Customer {
+  goal7Days?: string
   id: string; name: string; contact: string; email: string; phone: string; industry: string; taxId: string
   channel: 'zalo' | 'email' | 'phone'; createdAt: number; plan?: { code: string; renewAt: number }; tags: string[]; note: string
 }
 export interface Ledger { id: string; t: number; customer: string; delta: number; text: string; orderCode?: string }
-export interface PriceRow { code: ServiceCode; name?: string; shortName?: string; description?: string; slaDays?: number; deliverables?: { label: string }[]; basePrice: number; rushSurcharge: number; includedRevisions: number; active: boolean; options: { code: string; label: string; price: number }[] }
+export interface PriceRow { briefForm?: BriefForm; code: ServiceCode; name?: string; shortName?: string; description?: string; slaDays?: number; deliverables?: { label: string }[]; basePrice: number; rushSurcharge: number; includedRevisions: number; active: boolean; options: { code: string; label: string; price: number }[] }
 export interface Settings {
   depositPct: number; smallOrder: number; extraRevision: number; qrTtlMin: number; quoteTtlH: number
   modelBudgetPct: number; gateway: 'payOS' | 'SePay'; bankName: string; bankAccount: string; accountName: string
@@ -764,7 +768,10 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
           handoff = Boolean(r.handoff)
           th.intake = r.state
           const msg: Msg = { id: uid(), from: 'ai', text: r.text, t: Date.now(), chips: r.chips, resources: recommendations.length ? recommendations : undefined }
-          if (r.readyToQuote) {
+          if (r.readyToQuote && findService(r.state.service!).briefForm) {
+            assistantText = 'Bạn mở mục Báo giá → Yêu cầu báo giá để điền brief theo dịch vụ, chọn thương hiệu và tải tư liệu nhé.'
+            msg.text = assistantText
+          } else if (r.readyToQuote) {
             const s = r.state
             const q = makeQuote(d, me, s.service!, s.brand!, s.style!, s.options, !!s.rush)
             msg.quoteCode = q.code
@@ -823,18 +830,13 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         ]
       })
     },
-    ownerQuote(threadId: string, svc: ServiceCode, options: string[], rush: boolean, style: string): string {
-      let input: Parameters<typeof persistStaffQuote>[0] | undefined
-      const code = commit((d) => {
-        const c = d.customers.find((x) => x.id === threadId)!
-        const q = makeQuote(d, c.id, svc, c.name, style, options, rush)
-        input = { customerID: c.id, code: q.code, serviceCode: q.service, brand: q.brand, brief: q.style, options: q.options, rush: q.rush }
-        thread(d, threadId).messages.push({ id: uid(), from: 'owner', t: Date.now(), text: 'Em gửi chị báo giá theo trao đổi nhé:', quoteCode: q.code })
-        notify(d, `Báo giá ${q.code} từ chuyên viên`, `#/app/bao-gia/${q.code}`, { customer: c.id })
-        return q.code
-      })
-      if (input) void persistStaffQuote(input)
-      return code
+    async ownerQuote(threadId: string, svc: ServiceCode, options: string[], rush: boolean, style: string, briefAnswers?: BriefAnswers, briefFormVersion?: number) {
+      const customer = ref.current.customers.find(c => c.id === threadId)
+      if (!customer) return { ok: false as const, error: 'Không tìm thấy khách hàng.' }
+      const code = `BG-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+      const result = await persistStaffQuote({ customerID: customer.id, code, serviceCode: svc, brand: customer.name, brief: style, briefAnswers, briefFormVersion, options, rush })
+      if (result.ok) hydrateAppSnapshot(await getAppSnapshot())
+      return result
     },
 
     /* ---- quotes & payments ---- */

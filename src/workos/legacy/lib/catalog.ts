@@ -1,3 +1,4 @@
+import type { BriefForm } from '@/workos/lib/brief-form'
 // Danh mục dịch vụ. Giá là GIÁ TẠM (handoff §5) — chưa phải bảng giá chốt.
 import type { ServiceVersion } from './pricing'
 import type { ManagedService } from '@/workos/lib/services'
@@ -6,6 +7,7 @@ import type { ManagedPlan } from '@/workos/lib/plans'
 export type ServiceCode = string
 
 export interface Service extends ServiceVersion {
+  briefForm?: BriefForm
   code: ServiceCode
   short: string
   desc: string
@@ -75,6 +77,7 @@ export function hydrateCatalog(managed: ManagedService[]) {
     const escaped = value.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     QC_CHECKS[value.code] ??= ['Đúng nội dung brief đã chốt', 'Đúng định dạng bàn giao', 'Không lỗi chính tả', 'Tài nguyên có quyền sử dụng']
     return {
+      briefForm: value.briefForm,
       code: value.code, name: value.name, short: value.shortName, desc: value.description,
       basePrice: value.basePrice, rushSurcharge: value.rushSurcharge,
       includedRevisions: value.includedRevisions, slaDays: value.slaDays,

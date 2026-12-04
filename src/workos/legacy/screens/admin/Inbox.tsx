@@ -1,3 +1,6 @@
+import { BriefFields } from '../../components/BriefFields'
+import { validateBrief, cleanBriefAnswers, type BriefAnswers } from '@/workos/lib/brief-form'
+import { listBrandKits } from '@/workos/actions/brand'
 import { useEffect, useRef, useState } from 'react'
 import { findService, type ServiceCode } from '../../lib/catalog'
 import { navigate } from '../../router'
@@ -136,21 +139,45 @@ function QuoteComposer({ threadId, onClose }: { threadId: string; onClose: () =>
   const [opts, setOpts] = useState<string[]>([])
   const [rush, setRush] = useState(false)
   const [style, setStyle] = useState('')
+  const [answers, setAnswers] = useState<BriefAnswers>({})
+  const [kits, setKits] = useState<{ id: string; name: string }[]>([])
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  useEffect(() => {
+    let alive = true
+    listBrandKits(threadId).then(rows => { if (alive) setKits(rows.filter(k => k.status === 'active')) }).catch(() => { if (alive) setError('Không tải được thương hiệu.') })
+    return () => { alive = false }
+  }, [threadId])
   const svc = serviceOf(db, code)
   const p = price({ service: svc, optionCodes: opts, rush, depositPct: db.settings.depositPct, smallOrderThreshold: db.settings.smallOrder })
   return (
     <Modal wide title="Gửi báo giá vào cuộc trò chuyện" onClose={onClose}>
       <div className="grid gap-3">
-        <label className="grid gap-1.5 text-[13px]"><span className="text-ink-3">Dịch vụ</span><select value={code} onChange={(e) => { setCode(e.target.value as ServiceCode); setOpts([]) }} className="h-9 px-2 border border-line rounded-r">{svcs.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
+        <label className="grid gap-1.5 text-[13px]"><span className="text-ink-3">Dịch vụ</span><select disabled={busy || uploading} value={code} onChange={(e) => { setCode(e.target.value as ServiceCode); setOpts([]); setAnswers({}); setErrors({}) }} className="h-9 px-2 border border-line rounded-r">{svcs.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
         <fieldset className="grid gap-1 text-[13px]"><legend className="text-ink-3 mb-1">Tùy chọn</legend>
           {svc.options.map((o) => <label key={o.code} className="flex gap-2 items-center min-h-8"><input type="checkbox" checked={opts.includes(o.code)} onChange={(e) => setOpts(e.target.checked ? [...opts, o.code] : opts.filter((x) => x !== o.code))} className="accent-accent" />{o.label} <span className="text-ink-3 ml-auto font-mono text-xs">+{vnd(o.price)}</span></label>)}
           <label className="flex gap-2 items-center min-h-8"><input type="checkbox" checked={rush} onChange={(e) => setRush(e.target.checked)} className="accent-accent" />Giao gấp 24 giờ <span className="text-ink-3 ml-auto font-mono text-xs">+{vnd(svc.rushSurcharge)}</span></label>
         </fieldset>
+        {svc.briefForm && <BriefFields form={svc.briefForm} answers={answers} onChange={setAnswers} errors={errors} customer={threadId} kits={kits} onBusy={setUploading} />}
         <label className="grid gap-1.5 text-[13px]"><span className="text-ink-3">Mô tả brief</span><input value={style} onChange={(e) => setStyle(e.target.value)} placeholder="Ví dụ: trang đặt lịch, đồng bộ Google Calendar" className="h-9 px-2.5 border border-line rounded-r outline-none focus:border-[#d4d4d4]" /></label>
         <div className="bg-side rounded-r2 p-3"><QuoteLines price={p} compact /></div>
         <p className="text-xs text-ink-3">Giá tính từ engine theo bảng giá hiện hành — không sửa tay được.</p>
       </div>
-      <div className="flex gap-2 justify-end"><Btn onClick={onClose}>Hủy</Btn><Btn kind="primary" disabled={style.trim().length < 3} onClick={() => { setTakeover(threadId, true); ownerQuote(threadId, code, opts, rush, style.trim()); onClose() }}>Gửi báo giá</Btn></div>
+      {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
+      <div className="flex gap-2 justify-end"><Btn disabled={busy || uploading} onClick={onClose}>Hủy</Btn><Btn kind="primary" disabled={busy || uploading || (!svc.briefForm && style.trim().length < 3)} onClick={async () => {
+        const nextErrors = svc.briefForm ? validateBrief(svc.briefForm, answers) : {}
+        setErrors(nextErrors); setError('')
+        if (Object.keys(nextErrors).length) return
+        setBusy(true)
+        try {
+          const result = await ownerQuote(threadId, code, opts, rush, style.trim() || 'Brief theo dịch vụ', svc.briefForm ? cleanBriefAnswers(svc.briefForm, answers) : undefined, svc.briefForm?.version)
+          if (!result.ok) { setError(result.error); return }
+          setTakeover(threadId, true); onClose()
+        } catch (e) { setError(e instanceof Error ? e.message : 'Không gửi được báo giá.') }
+        finally { setBusy(false) }
+      }}>{busy ? 'Đang gửi…' : 'Gửi báo giá'}</Btn></div>
     </Modal>
   )
 }

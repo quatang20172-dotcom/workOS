@@ -1,3 +1,4 @@
+import { BriefSummary } from '../../components/BriefFields'
 import { useState, useTransition } from 'react'
 import { OrderFileList } from '../../components/OrderDelivery'
 import { printOrderReceipt } from '../../lib/receipt'
@@ -245,7 +246,7 @@ function Progress({ o }: { o: Order }) {
           </section>
           <section>
             <h2 className="text-sm mb-2">Brief</h2>
-            <p className="text-[13px] text-ink-2">{o.style}</p>
+            <BriefSummary form={o.briefFormSnapshot} answers={o.briefAnswers} fallback={o.style} orderCode={o.code} />
           </section>
         </aside>
       </div>

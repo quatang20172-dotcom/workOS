@@ -79,6 +79,9 @@ export const Orders: CollectionConfig = {
         if (operation === 'create' && data.quote && !req.context?.trustedReviewMirror) {
           const quoteID = typeof data.quote === 'object' ? data.quote.id : data.quote
           const quote = await req.payload.findByID({ collection: 'quotes', id: quoteID, user: req.user, overrideAccess: false, depth: 0 })
+          data.briefAnswers = quote.briefAnswers ?? null
+          data.briefFormVersion = quote.briefFormVersion ?? null
+          data.briefFormSnapshot = quote.briefFormSnapshot ?? null
           const customer = String(typeof data.customer === 'object' ? data.customer?.id : data.customer)
           // Only the quote's selected kit may enter a new order. Legacy quotes stay unbranded.
           const kit = quote.brandKit ? await quoteBrand(customer, String(quote.brandKit)) : undefined
@@ -87,6 +90,9 @@ export const Orders: CollectionConfig = {
           data.brandSnapshot = kit ?? null
         }
         if (operation === 'update') {
+          data.briefAnswers = originalDoc?.briefAnswers ?? null
+          data.briefFormVersion = originalDoc?.briefFormVersion ?? null
+          data.briefFormSnapshot = originalDoc?.briefFormSnapshot ?? null
           data.brandKit = originalDoc?.brandKit ?? null
           data.brandDigest = originalDoc?.brandDigest ?? ''
           data.brandSnapshot = originalDoc?.brandSnapshot ?? null
@@ -105,6 +111,9 @@ export const Orders: CollectionConfig = {
     { name: 'brandDigest', type: 'textarea', access: { update: () => false } },
     { name: 'brandSnapshot', type: 'json', access: { read: () => false, update: () => false } },
     { name: 'brand', type: 'text', required: true, access: { update: permittedField('work.manage') } },
+    { name: 'briefAnswers', type: 'json', access: { update: () => false } },
+    { name: 'briefFormVersion', type: 'number', access: { update: () => false } },
+    { name: 'briefFormSnapshot', type: 'json', access: { update: () => false } },
     { name: 'brief', type: 'textarea', required: true, access: { update: permittedField('work.manage') } },
     {
       name: 'status',

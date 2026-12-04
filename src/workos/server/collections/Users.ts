@@ -24,6 +24,7 @@ export const Users: CollectionConfig = {
     { name: 'name', type: 'text', required: true },
     { name: 'businessName', type: 'text' },
     { name: 'phone', type: 'text' },
+    { name: 'goal7Days', type: 'textarea' },
     { name: 'industry', type: 'text' },
     { name: 'taxId', type: 'text' },
     {

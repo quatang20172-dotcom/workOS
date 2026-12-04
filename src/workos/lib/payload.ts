@@ -1,3 +1,4 @@
+import { BriefMedia } from '@/workos/server/collections/BriefMedia'
 import { BrandKits, BrandMedia, BrandDefaults } from '@/workos/server/collections/BrandKits'
 import { Payload } from '@/workos/server/payload-lite'
 import { Users } from '@/workos/server/collections/Users'
@@ -25,7 +26,7 @@ let instance: Payload | null = null
 
 export async function getPayloadClient() {
   instance ??= new Payload(
-    [BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
+    [BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
     [StudioSettings] as never,
   )
   return instance

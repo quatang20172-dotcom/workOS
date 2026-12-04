@@ -1,5 +1,6 @@
 import { partnerSnapshotView } from '../collections/brand-service.server'
 import { type BrandKit } from '@/workos/lib/brand-kit'
+import { executionBrief } from '../collections/brief-service.server'
 import { brandAgentInput, orderExecutionBrand } from '../collections/brand-execution.server'
 import { z } from 'zod'
 import { appAuth } from '@/workos/lib/app-auth'
@@ -192,7 +193,7 @@ export async function runAgent(input: unknown) {
   if (!agent?.enabled || !runtime || runtime.status !== 'connected') throw new APIError('Agent hoặc runtime đang dừng hoặc chưa kết nối.', 409)
   if ((await records<AgentRun>('agent-runs')).some(r => r.status === 'running' && ((runtime.kind === 'lovable' && r.agent === agent.id) || (runtime.kind !== 'lovable' && r.remoteKey === `${runtime.id}:${remoteIdOf(agent, runtime)}`)))) throw new APIError('Agent này đang có lượt chạy; đợi hoàn tất hoặc dừng trước.', 409)
   const brandQC = agent.name === 'Lan' || /\bqc\b/i.test(agent.role ?? '')
-  if (order) data.input = brandAgentInput(data.input, await orderExecutionBrand(order.id), brandQC)
+  if (order) data.input = brandAgentInput(data.input + await executionBrief(order), await orderExecutionBrand(order.id), brandQC)
   const memories = selectMemories(await records<AgentMemory>('agent-memories'), agent.id, customer, data.input)
   const run: AgentRun = { background: data.background === true, serviceName: work?.serviceName ?? (order?.service ? (await records<{ id: string; name: string }>('services')).find(s => s.id === order.service)?.name : undefined), id: id(), agent: agent.id, agentName: agent.name, actor: user.id, input: data.input, status: 'running', output: '', error: '', gatewayRunId: '', createdAt: now(), remoteKey: runtime.kind === 'lovable' ? undefined : `${runtime.id}:${remoteIdOf(agent, runtime)}`, customer, workRequest: work?.id, order: order?.id, memoryIds: memories.map(m => m.id), memorySnapshot: memories.map(m => ({ id: m.id, title: m.title, body: m.body })) }
   const blocked = budgetBlock(agent, agentUsage(await records<AgentRun>('agent-runs'), agent.id))

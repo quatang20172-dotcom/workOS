@@ -90,6 +90,7 @@ export async function updateAppProfile(input: {
   businessName: string
   contact: string
   phone?: string
+  goal7Days?: string
   industry?: string
   taxId?: string
   channel?: 'email' | 'zalo' | 'phone'
@@ -118,6 +119,7 @@ export async function updateAppProfile(input: {
       businessName,
       phone,
       industry,
+      ...(input.goal7Days !== undefined ? { goal7Days: input.goal7Days.trim().slice(0, 1200) } : {}),
       taxId,
       preferredChannel: channel,
       ...(input.notifications ? {
