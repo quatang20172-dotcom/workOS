@@ -40,6 +40,7 @@ export type CustomerSnapshot = {
     orderCode?: string; rejectReason?: string
   }[]
   orders: {
+    brandKit?: string; brandDigest?: string
     code: string; customer: string; quoteCode: string; service: string; brand: string; style: string
     price: SnapshotPrice; paid: number; status: 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
     job: 'queued' | 'offered' | 'assigned' | 'running' | 'input_required' | 'submitted' | 'qc_review' | 'pending_approval' | 'client_review' | 'revision_requested' | 'accepted' | 'completed' | 'on_hold' | 'stalled' | 'escalated' | 'canceled' | 'failed'
@@ -254,6 +255,8 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         quoteCode: quote?.code ?? '',
         service: serviceCode(service?.code),
         brand: order.brand,
+        brandKit: relationID(order.brandKit) || undefined,
+        brandDigest: order.brandDigest || undefined,
         style: order.brief,
         price: quote ? priceOf(quote) : fallback,
         paid: order.paid,
@@ -374,6 +377,8 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       quoteCode: quote?.code ?? '',
       service: serviceCode(service?.code),
       brand: order.brand,
+        brandKit: relationID(order.brandKit) || undefined,
+        brandDigest: order.brandDigest || undefined,
       style: order.brief,
       price: quote ? priceOf(quote) : fallbackPrice(order.total, service?.name ?? 'Dịch vụ'),
       paid: order.paid,

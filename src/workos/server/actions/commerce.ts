@@ -9,6 +9,7 @@ type QuoteInput = {
   code: string
   serviceCode: string
   brand: string
+  brandKit?: string
   brief: string
   options: string[]
   rush: boolean
@@ -51,6 +52,7 @@ export async function persistQuote(input: QuoteInput): Promise<{ ok: true } | { 
       customer: user.id,
       service: service.id,
       brand: input.brand.trim(),
+      brandKit: input.brandKit,
       brief: input.brief.trim(),
       options: input.options.map((code) => ({ code, label: '', price: 0 })),
       rush: input.rush,
@@ -114,6 +116,7 @@ export async function requoteManagedQuote(code: string): Promise<{ ok: true; cod
       customer: user.id,
       service: typeof previous.service === 'object' ? previous.service.id : previous.service,
       brand: previous.brand,
+      brandKit: previous.brandKit,
       brief: previous.brief,
       options: (previous.options ?? []).map((option) => ({ code: option.code, label: '', price: 0 })),
       rush: previous.rush,
@@ -284,6 +287,7 @@ export async function persistStaffQuote(input: QuoteInput & { customerID: string
       customer: customer.id,
       service: service.id,
       brand: input.brand.trim(),
+      brandKit: input.brandKit,
       brief: input.brief.trim(),
       options,
       rush: input.rush,

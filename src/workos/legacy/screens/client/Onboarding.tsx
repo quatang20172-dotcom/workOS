@@ -26,7 +26,7 @@ export default function Onboarding() {
       if (!result.ok) { setErr(result.error); return }
       saveProfile(f)
       await syncApp()
-      navigate('/app')
+      navigate('/app/thuong-hieu')
     })
   }
   const field = 'h-10 max-md:h-11 px-3 border border-line rounded-r text-sm outline-none focus:border-accent w-full bg-white'
@@ -54,6 +54,7 @@ export default function Onboarding() {
               {f.channel !== 'email' && <label className="grid gap-1.5"><span className="text-[13px] font-medium">Số điện thoại{f.channel === 'zalo' && ' Zalo'}</span><input autoFocus value={f.phone ?? ''} onChange={set('phone')} inputMode="tel" placeholder="0901234567" className={field} /></label>}
             </>
           )}
+          {step === 1 && <p className="text-sm text-ink-3">Bước tiếp theo: Tải logo và màu thương hiệu. Bạn có thể bổ sung sau.</p>}
           {err && <p role="alert" className="text-[13px] text-red-600">{err}</p>}
           <div className="flex gap-2">
             {step === 1 && <Btn size="l" onClick={() => setStep(0)}><Icon name="back" size={14} /> Quay lại</Btn>}

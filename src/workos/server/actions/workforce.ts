@@ -1,3 +1,5 @@
+import { brandAgentInput } from '../collections/brand-execution.server'
+import { quoteBrand, digestForKit } from '../collections/brand-service.server'
 import { z } from 'zod'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -64,7 +66,9 @@ export async function guideWorkRequest(input: unknown) {
 export async function runWorkRequest(id: string) {
   await user('work.manage'); await user('agents.read'); const t = await task(id)
   if (!t.agent || !['assigned','revision','failed'].includes(t.status)) throw new APIError('Giao agent trước khi chạy.', 409)
-  return (await import('./modules')).runAgent({ agent: t.agent, input: `${t.title}\n${t.brief}\nHướng dẫn Studio: ${JSON.stringify(t.guidance)}${t.output ? `\nBản trước cần sửa:\n${t.output}` : ''}`, workRequest: t.id, background: true })
+  const kit = await quoteBrand(t.customer)
+  const digest = kit ? await digestForKit(kit) : ''
+  return (await import('./modules')).runAgent({ agent: t.agent, input: brandAgentInput(`${t.title}\n${t.brief}\nHướng dẫn Studio: ${JSON.stringify(t.guidance)}${t.output ? `\nBản trước cần sửa:\n${t.output}` : ''}`, digest), workRequest: t.id, background: true })
 }
 export async function reviewWorkRequest(input: unknown) {
   const u = await user('approvals.manage'); await user('agents.read')

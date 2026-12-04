@@ -1,3 +1,6 @@
+import { partnerSnapshotView } from '../collections/brand-service.server'
+import { type BrandKit } from '@/workos/lib/brand-kit'
+import { brandAgentInput, orderExecutionBrand } from '../collections/brand-execution.server'
 import { z } from 'zod'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -76,7 +79,19 @@ export async function getModules(): Promise<ModuleSnapshot> {
     if (portal === 'staff') result.sales = result.sales.map(s => ({ ...s, leads: s.leads.map(l => ({ ...l, phone: '', name: 'Người mua', need: '', note: '' })) }))
   }
   if (permissions.includes('partners.manage')) { result.partners = await records<PartnerProfile>('partner-profiles'); result.offers = await records<PartnerOffer>('partner-offers'); if (!permissions.includes('partners.payout')) result.offers = result.offers.map(o => ({ ...o, payout: null })) }
-  else if (portal === 'partner') { const partner = await partnerOf(user); result.partners = [partner]; result.offers = (await records<PartnerOffer>('partner-offers')).filter(o => partnerCanSeeOffer(partner, o)).map(o => publicOffer(o, partner)) }
+  else if (portal === 'partner') {
+    const partner = await partnerOf(user); result.partners = [partner]
+    const payload = await getPayloadClient()
+    result.offers = await Promise.all((await records<PartnerOffer>('partner-offers')).filter(o => partnerCanSeeOffer(partner, o)).map(async o => {
+      const view = publicOffer(o, partner)
+      if (o.partner === partner.id && o.orderCode && o.status !== 'canceled') {
+        const orders = await payload.find({ collection: 'orders', where: { code: { equals: o.orderCode } }, overrideAccess: true, depth: 0, limit: 1 })
+        const snapshot = orders.docs[0]?.brandSnapshot as BrandKit | undefined
+        if (snapshot) view.brand = await partnerSnapshotView(snapshot)
+      }
+      return view
+    }))
+  }
   return result
 }
 
@@ -176,6 +191,8 @@ export async function runAgent(input: unknown) {
   const runtime = agent && (await records<RuntimeConfig>('runtime-configs')).find(r => r.id === agent.runtime)
   if (!agent?.enabled || !runtime || runtime.status !== 'connected') throw new APIError('Agent hoặc runtime đang dừng hoặc chưa kết nối.', 409)
   if ((await records<AgentRun>('agent-runs')).some(r => r.status === 'running' && ((runtime.kind === 'lovable' && r.agent === agent.id) || (runtime.kind !== 'lovable' && r.remoteKey === `${runtime.id}:${remoteIdOf(agent, runtime)}`)))) throw new APIError('Agent này đang có lượt chạy; đợi hoàn tất hoặc dừng trước.', 409)
+  const brandQC = agent.name === 'Lan' || /\bqc\b/i.test(agent.role ?? '')
+  if (order) data.input = brandAgentInput(data.input, await orderExecutionBrand(order.id), brandQC)
   const memories = selectMemories(await records<AgentMemory>('agent-memories'), agent.id, customer, data.input)
   const run: AgentRun = { background: data.background === true, serviceName: work?.serviceName ?? (order?.service ? (await records<{ id: string; name: string }>('services')).find(s => s.id === order.service)?.name : undefined), id: id(), agent: agent.id, agentName: agent.name, actor: user.id, input: data.input, status: 'running', output: '', error: '', gatewayRunId: '', createdAt: now(), remoteKey: runtime.kind === 'lovable' ? undefined : `${runtime.id}:${remoteIdOf(agent, runtime)}`, customer, workRequest: work?.id, order: order?.id, memoryIds: memories.map(m => m.id), memorySnapshot: memories.map(m => ({ id: m.id, title: m.title, body: m.body })) }
   const blocked = budgetBlock(agent, agentUsage(await records<AgentRun>('agent-runs'), agent.id))
@@ -200,6 +217,10 @@ export async function runAgent(input: unknown) {
     const currentRuntime = (await records<RuntimeConfig>('runtime-configs')).find(r => r.id === agent.runtime)
     if (fresh?.status === 'canceled' || currentRuntime?.status !== 'connected') return { ...run, status: 'canceled' as const, error: 'Runtime đã dừng; kết quả không được áp dụng.' }
     await put('agent-runs', { ...run, status: 'completed', output: answer.text, gatewayRunId: answer.runId, cost: 'cost' in answer ? answer.cost : undefined, completedAt: now(), tokens: answer.usage?.totalTokens ?? estimateTokens(instructions, data.input, answer.text), usage: answer.usage ?? { source: 'estimated', totalTokens: estimateTokens(instructions, data.input, answer.text) } }); await audit(user, `Hoàn tất lượt chạy ${agent.name}`)
+    if (order && brandQC) {
+      const freshOrder = await payload.findByID({ collection: 'orders', id: order.id, depth: 0, overrideAccess: true }) as { events?: unknown[]; brandDigest?: string }
+      if (freshOrder.brandDigest) await payload.update({ collection: 'orders', id: order.id, data: { events: [...(freshOrder.events ?? []), { id: id(), t: Date.now(), actor: 'qc', internal: true, text: `QC thương hiệu · ${agent.name}:\n${answer.text.slice(0, 6000)}` }] }, overrideAccess: true, depth: 0 })
+    }
     if (work) { const t = (await records<import('@/workos/lib/workforce').WorkRequest>('work-requests')).find(t => t.id === work.id); if (t?.run === run.id && t.status === 'running') await compareDocument('work-requests', t, { ...t, status: t.guidance.length > work.guidance.length ? 'revision' : 'review', output: answer.text, error: '', updatedAt: now() }) }
     return { ...run, status: 'completed' as const, output: answer.text }
   } catch (error) { const message = error instanceof Error ? error.message : 'Không chạy được AI.'; const fresh = (await records<AgentRun>('agent-runs')).find(r => r.id === run.id); if (fresh?.status !== 'canceled') await put('agent-runs', { ...run, status: 'failed', error: message, completedAt: now() }); if (work) { const t = (await records<import('@/workos/lib/workforce').WorkRequest>('work-requests')).find(t => t.id === work.id); if (t?.run === run.id && t.status === 'running') await compareDocument('work-requests', t, { ...t, status: 'failed', error: message, updatedAt: now() }) } throw new APIError(message, 400) } finally { await toolSession?.close() }
@@ -327,9 +348,15 @@ export async function savePartnerProfile(input: unknown) {
   await put('partner-profiles', partner); await audit(user, `Cập nhật hồ sơ đối tác ${partner.name}`); return { ok: true }
 }
 export async function postPartnerOffer(input: unknown) {
-  const user = await actor(); requirePermission(user, 'partners.manage'); const data = z.object({ title: z.string().trim().min(4).max(160), brief: string, service: z.enum(serviceCodes), budget: z.number().int().min(100000).max(100000000), dueAt: z.string().datetime() }).parse(input)
+  const user = await actor(); requirePermission(user, 'partners.manage'); const data = z.object({ orderCode: z.string().max(80).optional(), title: z.string().trim().min(4).max(160), brief: string, service: z.enum(serviceCodes), budget: z.number().int().min(100000).max(100000000), dueAt: z.string().datetime() }).parse(input)
   if (privateContact.test(data.brief) || privateContact.test(data.title)) throw new APIError('Hãy bỏ email và số điện thoại khách khỏi brief.', 400)
   if (Date.parse(data.dueAt) <= Date.now()) throw new APIError('Hạn giao phải ở tương lai.', 400)
+  if (data.orderCode) {
+    requirePermission(user, 'work.read')
+    const payload = await getPayloadClient()
+    const linked = await payload.find({ collection: 'orders', where: { code: { equals: data.orderCode } }, user, overrideAccess: false, depth: 0, limit: 1 })
+    if (!linked.docs.length) throw new APIError('Không tìm thấy đơn hàng.', 404)
+  }
   const offer: PartnerOffer = { ...data, id: id(), status: 'open', partner: '', bids: [], messages: [], delivery: null, rating: 0, review: '', payout: null, createdAt: now() }
   await put('partner-offers', offer); await audit(user, `Đăng việc đối tác ${offer.title}`); return { id: offer.id }
 }

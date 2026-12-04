@@ -31,6 +31,7 @@ export interface Revision {
 }
 export type OrderStatus = 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
 export interface Order {
+  brandKit?: string; brandDigest?: string
   code: string; customer: string; quoteCode: string; service: ServiceCode; brand: string; style: string
   price: PriceResult; paid: number; status: OrderStatus; job: JobState; prevJob?: JobState
   progress: number; version: number; includedRevisions: number; revisionsUsed: number; extraRevisions: number; revisions: Revision[]

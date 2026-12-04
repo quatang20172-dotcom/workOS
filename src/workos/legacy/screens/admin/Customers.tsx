@@ -1,3 +1,4 @@
+import { BrandKitPanel } from '../client/BrandKits'
 import { useState, useEffect, useTransition } from 'react'
 import { adjustManagedCredit, updateManagedCustomer } from '@/workos/actions/staff'
 import { getModules, type SalesWorkspace } from '@/workos/actions/modules'
@@ -59,6 +60,7 @@ function CustomerPanel({ id, workspaces }: { id: string; workspaces: SalesWorksp
   const orders = db.orders.filter((o) => o.customer === id)
   const ledger = db.ledger.filter((l) => l.customer === id)
 
+  const [tab, setTab] = useState<'info' | 'brand'>('info')
   const [tags, setTags] = useState<string[]>(c.tags ?? [])
   const [newTag, setNewTag] = useState('')
   const [note, setNote] = useState<string>(c.note ?? '')
@@ -108,6 +110,9 @@ function CustomerPanel({ id, workspaces }: { id: string; workspaces: SalesWorksp
           <button type="button" onClick={close} aria-label="Đóng" className="ml-auto size-10 grid place-items-center rounded-r hover:bg-soft text-ink-3"><Icon name="x" /></button>
         </div>
         <div className="flex gap-2 flex-wrap"><Btn kind="primary" onClick={() => navigate(`/admin/hop-thu/${c.id}`)}><Icon name="chat" size={14} /> Mở hội thoại</Btn>{canStaff(db, 'customers.credit') && <Btn onClick={() => setCredit(true)}>Điều chỉnh credit</Btn>}</div>
+        <div role="tablist" aria-label="Chi tiết khách"><Btn role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Thông tin</Btn><Btn role="tab" aria-selected={tab === 'brand'} onClick={() => setTab('brand')}>Thương hiệu</Btn></div>
+        {tab === 'brand' && <BrandKitPanel key={id} customer={id} readOnly={!canStaff(db, 'work.manage')} />}
+        {tab === 'info' && <div className="grid gap-5">
         <dl className="grid grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden text-[13px]">
           {[['Email', c.email || '—'], ['Điện thoại', c.phone || '—'], ['Kênh ưa thích', { zalo: 'Zalo', phone: 'Điện thoại', email: 'Email' }[c.channel]], ['MST', c.taxId || '—'], ['Gói', c.plan ? `${findPlan(c.plan.code)?.name} · gia hạn ${day(c.plan.renewAt)}` : 'Không'], ['Credit', vnd(Math.max(0, creditOf(db, id)))]].map(([k, v]) => <div key={k} className="bg-white p-2.5 min-w-0"><dt className="text-xs text-ink-3">{k}</dt><dd className="truncate">{v}</dd></div>)}
         </dl>
@@ -156,6 +161,7 @@ function CustomerPanel({ id, workspaces }: { id: string; workspaces: SalesWorksp
         <section><h3 className="text-sm mb-2">Sổ credit</h3>
           {ledger.length === 0 ? <p className="text-[13px] text-ink-3">Chưa có giao dịch.</p> : <ul>{ledger.map((l) => <li key={l.id} className="flex gap-3 py-1.5 text-[13px] border-t border-line first:border-t-0"><span className="font-mono text-xs text-ink-3 w-28">{when(l.t)}</span><span className="flex-1">{l.text}</span><span className={`tabular-nums ${l.delta > 0 ? 'text-ok' : ''}`}>{l.delta > 0 ? '+' : '−'}{vnd(Math.abs(l.delta))}</span></li>)}</ul>}
         </section>
+        </div>}
       </aside>
       {credit && (
         <div onClick={(e) => e.stopPropagation()}>

@@ -1,3 +1,4 @@
+import BrandKits from './screens/client/BrandKits'
 import ModuleShopStaff from './screens/ModuleShopStaff'
 import ModuleAgentConsole from './screens/ModuleAgentConsole'
 import ShopInvoices from './screens/ShopInvoices'
@@ -103,6 +104,7 @@ function Router() {
     : a === 'agent' ? <ModuleSales />
     : a === 'goi' ? <Plans />
     : a === 'tai-nguyen' ? <Resources embedded selectedSlug={id} />
+    : a === 'thuong-hieu' ? <BrandKits />
     : a === 'tai-khoan' ? <Account />
     : <NotFound />
   return <Shell active={a ?? ''}>{v}</Shell>
@@ -158,6 +160,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         ['Tài khoản', [
           { id: 'tai-nguyen', href: '#/app/tai-nguyen', label: 'Kho tài nguyên', short: 'Tài nguyên', icon: 'box' },
           { id: 'goi', href: '#/app/goi', label: 'Gói & credit', short: 'Gói', icon: 'card' },
+          { id: 'thuong-hieu', href: '#/app/thuong-hieu', label: 'Thương hiệu', short: 'Thương hiệu', icon: 'file' },
           { id: 'tai-khoan', href: '#/app/tai-khoan', label: 'Cài đặt tài khoản', short: 'Tài khoản', icon: 'user' },
         ]],
       ]

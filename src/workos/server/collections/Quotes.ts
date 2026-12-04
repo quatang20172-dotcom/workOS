@@ -1,3 +1,4 @@
+import { quoteBrand } from './brand-service.server'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
 import { customerOrPermitted, ownerOrPermitted, permitted, permittedField } from '@/workos/server/appAccess'
 
@@ -45,6 +46,11 @@ export const Quotes: CollectionConfig = {
             await req.payload.findByID({ collection: 'orders', id: orderID, user: req.user, overrideAccess: false, depth: 0 })
           }
         }
+        if (operation === 'create') {
+          const customer = String(typeof data.customer === 'object' ? data.customer?.id : data.customer)
+          const kit = await quoteBrand(customer, data.brandKit)
+          data.brandKit = kit?.id ?? null
+        }
         return data
       },
     ],
@@ -53,6 +59,7 @@ export const Quotes: CollectionConfig = {
     { name: 'code', type: 'text', required: true, unique: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'customer', type: 'relationship', relationTo: 'users', required: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'service', type: 'relationship', relationTo: 'services', required: true, access: { update: permittedField('work.manage') } },
+    { name: 'brandKit', type: 'relationship', relationTo: 'brand-kits', access: { update: () => false } },
     { name: 'brand', type: 'text', required: true, access: { update: permittedField('work.manage') } },
     { name: 'brief', type: 'textarea', required: true, access: { update: permittedField('work.manage') } },
     {

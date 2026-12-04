@@ -1,3 +1,4 @@
+import * as brand from './actions/brand'
 import * as appAuth from './actions/appAuth'
 import * as aiFeedback from './actions/aiFeedback'
 import * as resourceAdmin from './actions/resourceAdmin'
@@ -16,4 +17,4 @@ import * as billing from './actions/billing'
 import * as workforce from './actions/workforce'
 import * as operations from './actions/operations'
 
-export const registry: Record<string, Record<string, unknown>> = { appAuth, aiFeedback, resourceAdmin, commerce, conversation, payment, resources, review, snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations }
+export const registry: Record<string, Record<string, unknown>> = { brand, appAuth, aiFeedback, resourceAdmin, commerce, conversation, payment, resources, review, snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations }

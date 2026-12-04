@@ -158,6 +158,7 @@ function Detail({ o }: { o: Order }) {
         <dl className="grid grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden text-[13px]">
           {[['Khách', customerName(db, o.customer)], ['Hạn giao', day(o.dueAt)], ['Giá trị', vnd(o.price.total)], ['Đã thu', vnd(o.paid)], ['Agent', personas[svc.agent].name], ['Tiến độ chạy', `${o.progress}%`], ['Phiên bản', `v${o.version}`], ['Lượt sửa', `${o.revisionsUsed} / ${o.includedRevisions + o.extraRevisions}`]].map(([k, v]) => <div key={k} className="bg-white p-2.5"><dt className="text-xs text-ink-3">{k}</dt><dd className="tabular-nums">{v}</dd></div>)}
         </dl>
+        {o.brandDigest && <section className="border border-line rounded-r2 p-3"><h3 className="text-sm">Thương hiệu · bản chốt khi tạo đơn</h3><p className="text-xs whitespace-pre-wrap mt-2">{o.brandDigest}</p></section>}
         {o.rejectNote && <p className="text-[13px] bg-warn/10 rounded-r2 px-3 py-2">Lần trả gần nhất: {o.rejectNote}</p>}
         {canStaff(db, 'work.manage') && <OrderExecutionPanel o={o} />}
         {canStaff(db, 'work.manage') && <OrderDelivery o={o} />}
@@ -303,6 +304,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
               try {
                 const cleanBrief = o.style.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[ẩn email]').replace(/\b0\d{8,10}\b/g, '[ẩn SĐT]')
                 await postPartnerOffer({
+                  orderCode: o.code,
                   title: `${svc.name} · ${o.brand}`.slice(0, 150),
                   brief: cleanBrief.length >= 10 ? cleanBrief : `${svc.name} cho thương hiệu ${o.brand}: ${cleanBrief}`,
                   service: o.service,
