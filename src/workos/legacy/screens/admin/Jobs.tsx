@@ -1,3 +1,4 @@
+import { ReviewRoundPanel, ReviewRoundSummary } from '../../components/ReviewRoundPanel'
 import { BriefSummary } from '../../components/BriefFields'
 import { WorkRequests } from '../../components/WorkRequests'
 import { useEffect, useState, useTransition } from 'react'
@@ -21,8 +22,9 @@ const COLS: { name: string; note: string; states: string[]; tone: string }[] = [
 ]
 const colOf = (o: Order) => o.status === 'awaiting_deposit' ? '_deposit' : o.status === 'awaiting_final' ? '_final' : o.job
 type Filter = 'all' | 'attention' | 'late' | 'mine'
-const needsAttention = (o: Order, now: number) => o.dueAt < now || o.capHit || ['input_required', 'on_hold', 'pending_approval', 'client_review'].includes(o.job) || o.status === 'awaiting_final'
-const priority = (o: Order, now: number) => (o.dueAt < now ? -10_000_000_000 : 0) + (o.capHit ? -5_000_000_000 : 0) + (['input_required', 'pending_approval'].includes(o.job) ? -2_000_000_000 : 0) + o.dueAt
+const reviewLate = (o: Order, now: number) => o.reviewRounds?.some(r => r.version === o.version && r.status === 'pending' && r.dueAt && Date.parse(r.dueAt) < now) ?? false
+const needsAttention = (o: Order, now: number) => reviewLate(o, now) || o.dueAt < now || o.capHit || ['input_required', 'on_hold', 'pending_approval', 'client_review'].includes(o.job) || o.status === 'awaiting_final'
+const priority = (o: Order, now: number) => (reviewLate(o, now) || o.dueAt < now ? -10_000_000_000 : 0) + (o.capHit ? -5_000_000_000 : 0) + (['input_required', 'pending_approval'].includes(o.job) ? -2_000_000_000 : 0) + o.dueAt
 
 export default function Jobs({ selected }: { selected?: string }) {
   const { db } = useStore()
@@ -31,7 +33,7 @@ export default function Jobs({ selected }: { selected?: string }) {
   useEffect(()=>{if(window.matchMedia('(max-width: 767px)').matches)setView('list')},[])
   const now = Date.now()
   const active = db.orders.filter((o) => o.status !== 'canceled')
-  const late = active.filter((o) => o.dueAt < now && !['accepted', 'completed'].includes(o.job))
+  const late = active.filter((o) => (reviewLate(o, now) || o.dueAt < now) && !['accepted', 'completed'].includes(o.job))
   const attention = active.filter((o) => needsAttention(o, now) && !['accepted', 'completed'].includes(o.job))
   const orders = active.filter((o) => filter === 'all' || filter === 'attention' && needsAttention(o, now) || filter === 'late' && late.includes(o) || filter === 'mine' && o.reviewer === db.session.member)
   const sel = db.orders.find((o) => o.code === selected)
@@ -79,11 +81,11 @@ export default function Jobs({ selected }: { selected?: string }) {
         </div>
       ) : (
         <><div className="md:hidden grid gap-3">{orders.map(o=><Card key={o.code} o={o} now={now}/>)}{!orders.length&&<p className="text-sm text-ink-3">Chưa có đơn hàng.</p>}</div><table className="max-md:hidden w-full text-[13px] border-collapse">
-          <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Dịch vụ</th><th>Agent</th><th>Trạng thái nội bộ</th><th className="text-right">Giá trị</th><th className="text-right">Đã thu</th></tr></thead>
-          <tbody>{db.orders.map((o) => (
+          <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Dịch vụ</th><th>Agent</th><th>Trạng thái nội bộ</th><th>Tầng duyệt · người giữ · quá hạn</th><th className="text-right">Giá trị</th><th className="text-right">Đã thu</th></tr></thead>
+          <tbody>{orders.map((o) => (
             <tr key={o.code} onClick={() => navigate(`/admin/viec/${o.code}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
               <td className="font-mono text-xs">{o.code}</td><td>{findService(o.service)!.name} · {o.brand}</td><td>{personas[findService(o.service)!.agent].name}</td>
-              <td>{o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}</td><td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
+              <td>{o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}</td><td><ReviewRoundSummary o={o} /></td><td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
             </tr>
           ))}</tbody>
         </table></>
@@ -96,7 +98,7 @@ export default function Jobs({ selected }: { selected?: string }) {
 function Card({ o, now }: { o: Order; now: number }) {
   const svc = findService(o.service)!
   const { db } = useStore()
-  const overdue = o.dueAt < now && !['accepted', 'completed'].includes(o.job)
+  const overdue = (reviewLate(o, now) || o.dueAt < now) && !['accepted', 'completed'].includes(o.job)
   const attention = needsAttention(o, now) && !['accepted', 'completed'].includes(o.job)
   const reviewer = db.staff.find((m) => m.id === o.reviewer)
   const status = o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'awaiting_final' ? 'Chờ thanh toán' : adminLabel(o.job)
@@ -114,6 +116,7 @@ function Card({ o, now }: { o: Order; now: number }) {
         <span className="px-1.5 py-0.5 rounded bg-soft text-ink-2 truncate">{status}</span>
         <span className={`ml-auto inline-flex items-center gap-1 tabular-nums ${overdue ? 'text-warn font-medium' : 'text-ink-3'}`}><Icon name="clock" size={12} />{overdue ? left(o.dueAt - now) : day(o.dueAt)}</span>
       </div>
+      <ReviewRoundSummary o={o} />
       {['running', 'revision_requested'].includes(o.job) && <div className="grid gap-1"><div className="flex text-[11px] text-ink-3"><span>Tiến độ agent</span><span className="ml-auto tabular-nums">{o.progress}%</span></div><div className="h-1 rounded-sm bg-hover overflow-hidden"><i className="block h-full bg-accent transition-[width] duration-700" style={{ width: `${o.progress}%` }} /></div></div>}
       <div className="pt-2 border-t border-line flex items-center gap-2">
         <Avatar id={svc.agent} size={20} />
@@ -162,6 +165,7 @@ function Detail({ o }: { o: Order }) {
         {o.brandDigest && <section className="border border-line rounded-r2 p-3"><h3 className="text-sm">Thương hiệu · bản chốt khi tạo đơn</h3><p className="text-xs whitespace-pre-wrap mt-2">{o.brandDigest}</p></section>}
         {o.rejectNote && <p className="text-[13px] bg-warn/10 rounded-r2 px-3 py-2">Lần trả gần nhất: {o.rejectNote}</p>}
         {canStaff(db, 'work.manage') && <OrderExecutionPanel o={o} />}
+        <ReviewRoundPanel key={o.code} o={o} staff />
         {canStaff(db, 'work.manage') && <OrderDelivery o={o} />}
         <ReviewThreads o={o} role="owner" compact />
         <section>

@@ -1,5 +1,7 @@
+import { planReviewTransaction, type ReviewCommand, type ReviewDocument } from './collections/review-transaction'
+import type { ReviewRound } from './collections/review-round-policy'
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, renameSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 export function isLocalBackendMode(): boolean {
@@ -429,6 +431,7 @@ const COMPARE_WHITELIST = new Set([
   'mcp-connections',
   'tool-calls',
   'sales-invoices',
+  'review-rounds',
 ])
 
 async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{ data: any; error: any }> {
@@ -446,6 +449,42 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
       .reduce((sum, r) => sum + Number(r.data.amount ?? 0), 0)
 
   try {
+    if (['workos_open_review_round', 'workos_decide_review_round', 'workos_set_review_due', 'workos_accept_review_changes'].includes(fn)) {
+      const roundRow = getDoc('review-rounds', String(args.p_round))
+      const orderId = fn === 'workos_open_review_round' ? String(args.p_order) : String(roundRow?.data.order)
+      const orderRow = getDoc('orders', orderId)
+      if (!orderRow) throw new Error('Không tìm thấy đơn hàng.')
+      const round = roundRow ? { ...roundRow.data, id: roundRow.id } as ReviewRound : undefined
+      const rounds = store.docs.filter(r => r.collection === 'review-rounds' && r.data.order === orderId).map(r => ({ ...r.data, id: r.id }) as ReviewRound)
+      if (fn === 'workos_open_review_round' && args.p_submit && !getDoc('review-rounds', `review-${orderId}-${args.p_version}-${args.p_stage}`) && !store.docs.some(r => r.collection === 'order-assets' && r.data.order === orderId && r.data.kind === 'preview' && r.data.version === args.p_version)) throw new Error('Tải bản nháp lên trước khi gửi duyệt.')
+      if (fn === 'workos_decide_review_round' && round?.status === 'pending' && stableJson(roundRow!.data) !== stableJson(stripId(args.p_expected))) throw new Error('Dữ liệu vừa thay đổi. Tải lại trước khi tiếp tục.')
+      const command: ReviewCommand = fn === 'workos_open_review_round'
+        ? { operation: 'open', actor: String(args.p_actor), version: Number(args.p_version), stage: args.p_stage, submit: Boolean(args.p_submit) }
+        : fn === 'workos_decide_review_round'
+          ? { operation: 'decide', actor: String(args.p_actor), expected: args.p_expected as ReviewDocument, decision: args.p_decision, note: args.p_note, qrTtlMin: Number(store.globals.find(g => g.slug === 'studio-settings')?.data.qrTtlMin ?? 30) }
+          : fn === 'workos_accept_review_changes' ? { operation: 'minor', actor: String(args.p_actor) } : { operation: 'due', actor: String(args.p_actor), dueAt: args.p_due }
+      const result = planReviewTransaction({ ...orderRow.data, id: orderId }, rounds, round, command, stamp)
+      if (result.writes.length) {
+        // Stage without mutating the live cache; atomic rename publishes the complete transaction.
+        const nextDocs = store.docs.slice()
+        for (const write of result.writes) {
+          if (write.collection === 'orders' && write.data.status === 'completed' && !write.data.deliveredAt && store.docs.some(r => r.collection === 'order-assets' && r.data.order === orderId && r.data.kind === 'original')) write.data.deliveredAt = stamp
+          const idx = nextDocs.findIndex(r => r.collection === write.collection && r.id === write.id)
+          const previous = idx < 0 ? undefined : nextDocs[idx]
+          const next = { collection: write.collection, id: write.id, data: stripId(write.data), created_at: previous?.created_at ?? stamp, updated_at: stamp }
+          if (idx < 0) nextDocs.push(next)
+          else nextDocs[idx] = next
+        }
+        mkdirSync(DATA_DIR, { recursive: true })
+        const temporary = `${DB_FILE}.${randomUUID()}.tmp`
+        writeFileSync(temporary, JSON.stringify({ ...store, docs: nextDocs }, null, 2), 'utf8')
+        renameSync(temporary, DB_FILE)
+        store.docs = nextDocs
+        cachedMtime = statSync(DB_FILE).mtimeMs
+      }
+      return { data: result.round, error: null }
+    }
+
     if (fn === 'workos_compare_document') {
       const col = String(args.p_collection)
       if (!COMPARE_WHITELIST.has(col)) throw new Error('Unsupported collection')

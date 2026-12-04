@@ -1,3 +1,5 @@
+import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
+import { VersionComparison } from '../../components/VersionComparison'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { findService } from '../../lib/catalog'
 import { useVoiceInput } from '../../lib/useVoiceInput'
@@ -20,12 +22,12 @@ export default function Revise({ code }: { code: string }) {
   const o = db.orders.find((x) => x.code === code)
   if (!o) return <Page><PageHead title="Không tìm thấy đơn" back={() => navigate('/app/don-hang')} /></Page>
   const back = () => navigate(`/app/don-hang/${o.code}/ban-nhap`)
-  if (o.job !== 'client_review') return <Page><PageHead back={back} title="Bản nháp này không còn chờ góp ý" sub="Đơn đang ở bước khác." /></Page>
+  if (o.job !== 'client_review') return <Page><PageHead back={back} title={`Phiên bản & vòng duyệt · ${o.code}`} /><ReviewRoundPanel o={o} /><VersionComparison code={o.code} version={o.version} /></Page>
   return <ReviewStudio o={o} extraRevision={all.settings.extraRevision} />
 }
 
 function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number }) {
-  const { requestRevision, syncApp } = useStore()
+  const { syncApp } = useStore()
   const svc = findService(o.service)!
   const key = `ais-review-draft:${o.code}:v${o.version}`
   const [buying, startBuying] = useTransition()
@@ -149,12 +151,9 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     })
     setSaving(false)
     if (!persisted.ok) { setConfirm(false); setErr(persisted.error); return }
-    const result = requestRevision(o.code, clean, note, { capture, captureAsset, viewport: captureViewport })
-    if (result === 'invalid') { setConfirm(false); setErr('Thêm ít nhất 1 comment có nội dung, hoặc ghi chú chung từ 10 ký tự.'); return }
-    if (result === 'ok') {
-      localStorage.removeItem(key)
-      navigate(`/app/don-hang/${o.code}`)
-    }
+    await syncApp()
+    localStorage.removeItem(key)
+    navigate(`/app/don-hang/${o.code}`)
   }
   const frameWidth = viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-[720px]' : 'max-w-[980px]'
 
@@ -162,6 +161,8 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     <Page max={1480}>
       <PageHead back={() => navigate(`/app/don-hang/${o.code}/ban-nhap`)} title={`Review Studio · bản v${o.version}`} sub={<><span className="font-mono">{o.code}</span> · Ghim, khoanh vùng hoặc capture nơi cần thay đổi</>} />
 
+      <ReviewRoundPanel o={o} />
+      <VersionComparison code={o.code} version={o.version} />
       <div className="sticky top-[53px] z-20 -mx-8 max-md:-mx-4 px-8 max-md:px-4 py-2.5 bg-white/95 border-y border-line flex items-center gap-2 flex-wrap">
         <div role="group" aria-label="Công cụ góp ý" className="flex p-0.5 gap-0.5 border border-line rounded-r">
           <button type="button" aria-pressed={mode === 'pin'} onClick={() => setMode('pin')} className={`h-8 px-3 rounded inline-flex items-center gap-1.5 text-[13px] ${mode === 'pin' ? 'bg-ink text-white' : 'hover:bg-soft text-ink-2'}`}><Icon name="pin" size={14} /> Ghim</button>

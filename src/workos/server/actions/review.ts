@@ -59,6 +59,14 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
   })
   const order = orders.docs[0]
   if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  const { listReviewRounds, decideReviewRound } = await import('./reviewRounds')
+  const rounds = await listReviewRounds(input.order.code)
+  const round = rounds.find(r => r.version === order.version && r.stage === 'client')
+  if (!round || input.order.version !== order.version) return { ok: false, error: 'Chờ Studio mở vòng khách cho phiên bản này.' }
+  if (round.status !== 'pending') {
+    try { await decideReviewRound({ code: input.order.code, roundId: round.id, decision: 'changes_requested' }); return { ok: true } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Không lưu được quyết định.' } }
+  }
   const remaining = order.includedRevisions + order.extraRevisions - order.usedRevisions
   if (order.jobState !== 'client_review' || remaining <= 0) return { ok: false, error: remaining <= 0 ? 'Đơn đã hết lượt sửa.' : 'Đơn không ở trạng thái nhận góp ý.' }
 
@@ -104,6 +112,7 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
         order: order.id,
         customer: current.id,
         version: Math.max(1, order.version),
+        round: round.id,
         assetKey: String(annotation.asset ?? 0),
         assetLabel: annotation.assetLabel ?? 'Bản nháp',
         viewport: annotation.viewport ?? 'desktop',
@@ -116,19 +125,13 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
         authorRole: 'client',
         capture: captureID,
       },
+      context: { trustedReviewRound: true },
       user: current,
       overrideAccess: false,
     })
   }
-  await payload.update({
-    collection: 'orders',
-    id: order.id,
-    data: { jobState: 'revision_requested', usedRevisions: order.usedRevisions + 1 },
-    context: { trustedCustomerRevision: true },
-    depth: 0,
-    user: current,
-    overrideAccess: false,
-  })
+  try { await decideReviewRound({ code: input.order.code, roundId: round.id, decision: 'changes_requested', note }) }
+  catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Không lưu được quyết định.' } }
   return { ok: true }
 }
 

@@ -57,6 +57,13 @@
       "when": 1794669000000,
       "tag": "0007_allow_sales_invoices_compare",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796385840000,
+      "tag": "0008_review_round_decisions",
+      "breakpoints": true
     }
   ]
 }

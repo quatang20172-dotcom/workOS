@@ -1,3 +1,5 @@
+import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
+import { VersionComparison } from '../../components/VersionComparison'
 import { BriefSummary } from '../../components/BriefFields'
 import { useState, useTransition } from 'react'
 import { OrderFileList } from '../../components/OrderDelivery'
@@ -269,7 +271,7 @@ export function Viewer({ o, ver, setVer, file, setFile }: { o: Order; ver: numbe
         {o.version > 1 && <Btn size="s" kind={compare ? 'ghost' : 'plain'} aria-pressed={compare} onClick={() => setCompare((c) => !c)}><Icon name="split" size={14} /> So sánh v{o.version - 1} / v{o.version}</Btn>}
         <span className="ml-auto text-xs text-ink-3 inline-flex items-center gap-1.5"><Icon name="shield" size={13} /> {o.status === 'completed' ? 'Bản gốc' : 'Bản xem trước có watermark'}</span>
       </div>
-      {compare ? <div className="grid grid-cols-2 max-md:grid-cols-1 gap-4">{[o.version - 1, o.version].map(v => <div key={v}><h3 className="text-sm">v{v}</h3><OrderFileList o={o} kind="preview" version={v} /></div>)}</div> : <OrderFileList o={o} kind="preview" version={ver} />}
+      {compare ? <VersionComparison code={o.code} version={o.version} /> : <OrderFileList o={o} kind="preview" version={ver} />}
 
     </section>
   )
@@ -291,13 +293,13 @@ function Review({ o }: { o: Order }) {
     <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 max-lg:grid-cols-1">
       <Viewer o={o} ver={Math.min(ver, o.version)} setVer={setVer} file={file} setFile={setFile} />
       <aside className="grid gap-5 content-start">
+        <ReviewRoundPanel key={o.code} o={o} />
         <section className="border border-line rounded-r2 p-4 grid gap-3">
           <div className="flex items-baseline justify-between"><p className="text-xs text-ink-3">Lượt sửa</p><p className="font-mono text-xs">còn {revisionsLeft(o)} / {total}</p></div>
           <div className="flex gap-1">{Array.from({ length: total }, (_, i) => <span key={i} className={`h-1 flex-1 rounded-sm ${i < o.revisionsUsed ? 'bg-ink-3' : 'bg-accent'}`} />)}</div>
           {canAct ? (
             <div className="grid gap-2 pt-1">
-              <Btn kind="primary" size="l" onClick={() => setConfirm(true)}><Icon name="check" size={15} /> Duyệt bản v{o.version}</Btn>
-              <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/sua`)}><Icon name="pin" size={15} /> Yêu cầu sửa</Btn>
+              <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/sua`)}><Icon name="pin" size={15} /> Ghim góp ý chi tiết</Btn>
             </div>
           ) : <p className="text-[13px] text-ink-3">{o.status === 'completed' ? 'Đơn đã hoàn tất.' : o.status === 'awaiting_final' ? 'Chị đã duyệt bản này.' : 'Chế độ chỉ xem — đội đang thực hiện bản tiếp theo.'}</p>}
         </section>

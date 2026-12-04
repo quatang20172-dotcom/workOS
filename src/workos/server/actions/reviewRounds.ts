@@ -3,9 +3,11 @@ import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
 import { APIError } from '../payload-lite'
+import { getBackendAdmin } from '../local-backend.server'
+import { planReviewDecision } from '../collections/review-round-policy'
 import { isReviewOverdue, type ReviewRound } from '../collections/review-round-policy'
 
-export async function listReviewRounds(code: string): Promise<(ReviewRound & { overdue: boolean })[]> {
+async function reviewContext(code: string) {
   const orderCode = z.string().trim().min(1).max(100).parse(code)
   const user = await appAuth.currentUser()
   if (!user || user.collection !== 'users' || user.active === false) throw new APIError('Vui lòng đăng nhập.', 401)
@@ -26,10 +28,15 @@ export async function listReviewRounds(code: string): Promise<(ReviewRound & { o
     collection: 'orders', where: { code: { equals: orderCode } },
     user, overrideAccess: false, depth: 0, limit: 1,
   })
-  const order = orders.docs[0] as { id: string; customer: string } | undefined
+  const order = orders.docs[0]
   if (!order || (!staff && String(order.customer) !== String(user.id))) {
     throw new APIError('Không tìm thấy đơn hàng.', 404)
   }
+  return { user, staff, payload, order }
+}
+
+export async function listReviewRounds(code: string): Promise<(ReviewRound & { overdue: boolean })[]> {
+  const { payload, order, staff } = await reviewContext(code)
   const result = await payload.find({
     collection: 'review-rounds',
     where: staff ? { order: { equals: order.id } } : {
@@ -42,7 +49,54 @@ export async function listReviewRounds(code: string): Promise<(ReviewRound & { o
   return (result.docs as ReviewRound[]).map(round => ({
     id: round.id, order: round.order, version: round.version, stage: round.stage,
     status: round.status, decidedBy: round.decidedBy, decidedAt: round.decidedAt,
-    note: round.note, dueAt: round.dueAt, remindedAt: round.remindedAt,
+    note: round.note, minorChangesStatus: round.minorChangesStatus, dueAt: round.dueAt, remindedAt: round.remindedAt,
     overdue: isReviewOverdue(round, now),
   }))
+}
+
+
+const roundInput = z.object({ code: z.string().trim().min(1).max(100), roundId: z.string().min(1).max(300) })
+const canManage = (user: Parameters<typeof hasStaffPermission>[0]) => hasStaffPermission(user, 'work.manage') || hasStaffPermission(user, 'approvals.manage')
+async function roundContext(input: z.infer<typeof roundInput>) {
+  const ctx = await reviewContext(input.code)
+  const round = await ctx.payload.findByID({ collection: 'review-rounds', id: input.roundId, overrideAccess: true, depth: 0 })
+  if (String(round.order) !== String(ctx.order.id)) throw new APIError('Không tìm thấy vòng duyệt.', 404)
+  return { ...ctx, round }
+}
+async function transaction(name: string, args: Record<string, unknown>): Promise<ReviewRound> {
+  const db = await getBackendAdmin()
+  const { data, error } = await db.rpc(name, args)
+  if (error) throw new APIError(error.message, 409)
+  return data as ReviewRound
+}
+
+export async function openReviewRound(input: unknown) {
+  const data = z.object({ code: z.string().trim().min(1).max(100), version: z.number().int().min(1), stage: z.enum(['internal_qc', 'client']), submit: z.boolean().optional() }).parse(input)
+  const { user, order } = await reviewContext(data.code)
+  if (!canManage(user)) throw new APIError('Bạn không có quyền mở vòng duyệt.', 403)
+  return transaction('workos_open_review_round', { p_order: order.id, p_version: data.version, p_stage: data.stage, p_actor: user.id, p_submit: data.submit ?? false })
+}
+
+export async function decideReviewRound(input: unknown) {
+  const data = roundInput.extend({ decision: z.enum(['approved', 'approved_with_changes', 'changes_requested']), note: z.string().trim().max(3000).optional() }).parse(input)
+  const { user, order, round, staff } = await roundContext(data)
+  const customerOwner = !staff && user.role === 'customer' && String(order.customer) === String(user.id)
+  planReviewDecision({ round: round as ReviewRound, decision: data.decision, note: data.note,
+    actor: { isCustomerOwner: customerOwner, canApproveQC: hasStaffPermission(user, 'approvals.manage') },
+    remainingRevisions: Number(order.includedRevisions ?? 0) + Number(order.extraRevisions ?? 0) - Number(order.usedRevisions ?? 0) })
+  return transaction('workos_decide_review_round', { p_round: round.id, p_expected: round, p_actor: user.id, p_decision: data.decision, p_note: data.note ?? '' })
+}
+
+export async function setReviewDue(input: unknown) {
+  const data = roundInput.extend({ dueAt: z.string().datetime({ offset: true }).nullable() }).parse(input)
+  const { user, round } = await roundContext(data)
+  if (!canManage(user)) throw new APIError('Bạn không có quyền đặt hạn duyệt.', 403)
+  return transaction('workos_set_review_due', { p_round: round.id, p_actor: user.id, p_due: data.dueAt ? new Date(data.dueAt).toISOString() : null })
+}
+
+export async function acceptReviewMinorChanges(input: unknown) {
+  const data = roundInput.parse(input)
+  const { user, round } = await roundContext(data)
+  if (!canManage(user)) throw new APIError('Bạn không có quyền chấp thuận sửa nhỏ.', 403)
+  return transaction('workos_accept_review_changes', { p_round: round.id, p_actor: user.id })
 }

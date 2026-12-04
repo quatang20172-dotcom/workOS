@@ -59,7 +59,7 @@ export const ReviewComments: CollectionConfig = {
     { name: 'order', type: 'relationship', relationTo: 'orders' as never, required: true, index: true },
     { name: 'customer', type: 'relationship', relationTo: 'users' as never, required: true, index: true },
     { name: 'version', type: 'number', required: true, min: 1 },
-    { name: 'round', type: 'relationship', relationTo: 'review-rounds', access: { create: () => false, update: () => false } },
+    { name: 'round', type: 'relationship', relationTo: 'review-rounds', access: { create: ({ req }) => req.context?.trustedReviewRound === true, update: () => false } },
     { name: 'assetKey', type: 'text', required: true },
     { name: 'assetLabel', type: 'text', required: true },
     { name: 'viewport', type: 'select', required: true, options: ['desktop', 'tablet', 'mobile'] },

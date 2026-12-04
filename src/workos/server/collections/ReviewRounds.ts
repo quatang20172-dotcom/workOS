@@ -19,6 +19,7 @@ export const ReviewRounds: CollectionConfig = {
     { name: 'decidedAt', type: 'date' },
     { name: 'note', type: 'textarea' },
     { name: 'dueAt', type: 'date' },
+    { name: 'minorChangesStatus', type: 'select', options: ['pending_studio', 'accepted'] },
     { name: 'remindedAt', type: 'date' },
   ],
 }

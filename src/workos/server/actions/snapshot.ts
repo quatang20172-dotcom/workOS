@@ -44,6 +44,7 @@ export type CustomerSnapshot = {
   }[]
   orders: {
     briefAnswers?: import('@/workos/lib/brief-form').BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: import('@/workos/lib/brief-form').BriefForm
+    reviewRounds?: import('../collections/review-round-policy').ReviewRound[]
     brandKit?: string; brandDigest?: string
     code: string; customer: string; quoteCode: string; service: string; brand: string; style: string
     price: SnapshotPrice; paid: number; status: 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
@@ -246,6 +247,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         rejectReason: quote.rejectionReason ?? undefined,
       }
     })
+    const roundResult = ordersResult.docs.length ? await payload.find({ collection: 'review-rounds', where: { order: { in: ordersResult.docs.map(order => String(order.id)) } }, limit: 0, depth: 0, overrideAccess: true }) : { docs: [] }
     const orders = ordersResult.docs.map((order) => {
       const quote = quoteByID.get(relationID(order.quote))
       const service = serviceByID.get(relationID(order.service))
@@ -263,6 +265,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         brand: order.brand,
         brandKit: relationID(order.brandKit) || undefined,
         brandDigest: order.brandDigest || undefined,
+        reviewRounds: roundResult.docs.filter(r => r.order === order.id).map(r => ({ id: r.id, order: r.order, version: r.version, stage: r.stage, status: r.status, dueAt: r.dueAt, minorChangesStatus: r.minorChangesStatus })),
         style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
         price: quote ? priceOf(quote) : fallback,
         paid: order.paid,
@@ -375,6 +378,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
   })
   const revisionsByOrder = buildRevisionsByOrder(reviewsResult.docs)
 
+  const roundResult = ordersResult.docs.length ? await payload.find({ collection: 'review-rounds', where: { and: [{ order: { in: ordersResult.docs.map(order => String(order.id)) } }, { stage: { equals: 'client' } }] }, limit: 0, depth: 0, overrideAccess: true }) : { docs: [] }
   const orders = ordersResult.docs.map((order) => {
     const quote = quoteByID.get(relationID(order.quote))
     const service = serviceByID.get(relationID(order.service))
@@ -386,6 +390,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       brand: order.brand,
         brandKit: relationID(order.brandKit) || undefined,
         brandDigest: order.brandDigest || undefined,
+        reviewRounds: roundResult.docs.filter(r => r.order === order.id).map(r => ({ id: r.id, order: r.order, version: r.version, stage: r.stage, status: r.status, dueAt: r.dueAt, minorChangesStatus: r.minorChangesStatus })),
       style: order.brief, briefAnswers: order.briefAnswers, briefFormVersion: order.briefFormVersion, briefFormSnapshot: order.briefFormSnapshot,
       price: quote ? priceOf(quote) : fallbackPrice(order.total, service?.name ?? 'Dịch vụ'),
       paid: order.paid,

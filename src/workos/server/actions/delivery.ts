@@ -54,7 +54,7 @@ export async function submitOrderDraft(code: string) {
   const next = (order.version ?? 0) + 1
   const files = await payload.find({ collection: 'order-assets', where: { and: [{ order: { equals: order.id } }, { kind: { equals: 'preview' } }, { version: { equals: next } }] }, overrideAccess: true, limit: 1, depth: 0 })
   if (!files.docs.length) throw new APIError('Tải bản nháp lên trước khi gửi duyệt.', 400)
-  await payload.update({ collection: 'orders', id: order.id, data: { version: next, jobState: 'pending_approval' }, user, overrideAccess: false, depth: 0 })
+  await (await import('./reviewRounds')).openReviewRound({ code, version: next, stage: 'internal_qc', submit: true })
   return { ok: true }
 }
 export async function assignOrderReviewer(input: unknown) {

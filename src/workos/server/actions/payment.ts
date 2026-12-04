@@ -58,19 +58,17 @@ export async function approveManagedDraft(code: string): Promise<PaymentResult> 
   if (!user) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
   const { payload, order } = await ownedOrder(code, user)
   if (!order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
-  if (order.jobState !== 'client_review') return { ok: false, error: 'Bản nháp này không ở trạng thái chờ duyệt.' }
   const remaining = Math.max(0, order.total - order.paid)
-  await payload.update({
-    collection: 'orders',
-    id: order.id,
-    data: { jobState: 'accepted', status: remaining > 0 ? 'awaiting_final' : 'active' },
-    context: { trustedCustomerWorkflow: true },
-    depth: 0,
-    user,
-    overrideAccess: false,
-  })
+  try {
+    const { listReviewRounds, decideReviewRound } = await import('./reviewRounds')
+    const rounds = await listReviewRounds(code)
+    const round = rounds.find(r => r.version === order.version && r.stage === 'client')
+    if (!round) return { ok: false, error: 'Chờ Studio hoàn tất QC và mở vòng khách.' }
+    await decideReviewRound({ code, roundId: round.id, decision: 'approved' })
+  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Không lưu được quyết định.' } }
   if (!remaining) return { ok: true }
-  return { ok: true, paymentId: await createIntent(payload, user, order, 'final', remaining) }
+  const pending = await payload.find({ collection: 'payments', where: { and: [{ order: { equals: order.id } }, { kind: { equals: 'final' } }, { status: { equals: 'pending' } }] }, user, overrideAccess: false, depth: 0, limit: 1 })
+  return { ok: true, paymentId: pending.docs[0] ? String(pending.docs[0].id) : undefined }
 }
 
 export async function createManagedRevisionPayment(code: string): Promise<PaymentResult> {

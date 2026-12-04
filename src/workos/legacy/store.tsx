@@ -33,6 +33,7 @@ export interface Revision {
 export type OrderStatus = 'awaiting_deposit' | 'active' | 'awaiting_final' | 'completed' | 'canceled'
 export interface Order {
   briefAnswers?: BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: BriefForm
+  reviewRounds?: import('../server/collections/review-round-policy').ReviewRound[]
   brandKit?: string; brandDigest?: string
   code: string; customer: string; quoteCode: string; service: ServiceCode; brand: string; style: string
   price: PriceResult; paid: number; status: OrderStatus; job: JobState; prevJob?: JobState

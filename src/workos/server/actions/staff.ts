@@ -208,14 +208,14 @@ export async function updateManagedOrder(
   let data: Partial<typeof order>
   switch (action.type) {
     case 'approve':
-      if (order.jobState !== 'pending_approval') return { ok: false, error: 'Đơn không còn chờ duyệt.' }
-      data = { jobState: 'client_review', events: addEvent(`Chuyên viên đã duyệt bản v${order.version} và gửi khách`, { version: order.version }) }
-      break
     case 'reject': {
-      const note = action.note.trim().slice(0, 1000)
-      if (order.jobState !== 'pending_approval' || note.length < 3) return { ok: false, error: 'Lý do trả lại không hợp lệ.' }
-      data = { jobState: 'running', internalNote: note, events: addEvent(`Chuyên viên trả lại v${order.version}: ${note}`, { internal: true }) }
-      break
+      try {
+        const { openReviewRound, decideReviewRound } = await import('./reviewRounds')
+        const round = await openReviewRound({ code, version: order.version, stage: 'internal_qc' })
+        await decideReviewRound({ code, roundId: round.id, decision: action.type === 'approve' ? 'approved' : 'changes_requested', note: action.type === 'reject' ? action.note : '' })
+        if (action.type === 'approve') await openReviewRound({ code, version: order.version, stage: 'client' })
+        return { ok: true }
+      } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Không lưu được quyết định.' } }
     }
     case 'hold':
       if (['completed', 'canceled', 'on_hold'].includes(order.jobState)) return { ok: false, error: 'Không thể tạm dừng đơn ở trạng thái này.' }

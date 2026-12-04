@@ -10,6 +10,7 @@ export type ReviewRound = {
   decidedAt?: string | null
   note?: string | null
   dueAt?: string | null
+  minorChangesStatus?: 'pending_studio' | 'accepted' | null
   remindedAt?: string | null
 }
 
