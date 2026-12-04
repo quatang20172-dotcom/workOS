@@ -1,0 +1,28 @@
+# Render Blueprint for WorkOS / AI Studio (Docker web service).
+# Secrets are set in the Render dashboard or API (sync: false), never in this file.
+services:
+  - type: web
+    name: workos-studio
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RUNTIME_CREDENTIAL_ENCRYPTION_KEY
+        generateValue: true
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: AGENTRUN_BASE_URL
+        value: https://api.agentrun.ai
+      - key: AGENTRUN_API_KEY
+        sync: false
+      - key: AGENTRUN_AGENT_ID
+        sync: false
+      - key: AGENTRUN_MAX_COST_USD
+        value: "1"
