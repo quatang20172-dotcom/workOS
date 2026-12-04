@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { assignWorkRequest, createWorkRequest, deliverWorkRequest, getWorkforce, guideWorkRequest, reviewWorkRequest, runWorkRequest, type WorkforceSnapshot, type WorkRequest } from '@/workos/actions/workforce'
 import { getModules, type AgentConfig } from '@/workos/actions/modules'
 import { Btn, Icon, Modal } from '../ui'
@@ -6,7 +6,7 @@ import { AgentCostReport } from './AgentCostReport'
 import { getWorkServices } from '@/workos/actions/workforce'
 import { moduleArea, moduleField } from './ModuleWorkspace'
 const labels: Record<WorkRequest['status'], string> = { requested: 'Chờ Studio nhận', assigned: 'Đã giao agent', running: 'Agent đang làm', review: 'Chờ Studio duyệt', revision: 'Cần sửa', approved: 'Đã duyệt · chờ bàn giao', delivered: 'Đã bàn giao', failed: 'Cần kiểm tra lỗi' }
-export function WorkRequests({ customer, staff = false }: { customer?: string; staff?: boolean }) {
+export function WorkRequests({ customer, staff = false, selectedId }: { customer?: string; staff?: boolean; selectedId?: string }) {
   const [data, setData] = useState<WorkforceSnapshot | null>(null); const [agents, setAgents] = useState<AgentConfig[]>([])
   const [services,setServices]=useState<{id:string;name:string}[]>([]);const [service,setService]=useState('')
   useEffect(()=>{void getWorkServices().then(setServices).catch(()=>undefined)},[])
@@ -18,6 +18,12 @@ export function WorkRequests({ customer, staff = false }: { customer?: string; s
   useEffect(()=>{setOutput(selected?.output??'')},[selected?.id,selected?.output])
   const perform = async (action: () => Promise<unknown>) => { if(busy) return;setBusy(true);setError('');try {await action();const r=await getWorkforce(customer);setData(r);if(selected){const t=r.requests.find(t=>t.id===selected.id);setSelected(t??null);setOutput(t?.output??'')}}catch(e){setError(e instanceof Error?e.message:'Không lưu được.')}finally{setBusy(false)} }
   const open=(t:WorkRequest)=>{setSelected(t);setAgent(t.agent??agents.find(a=>a.enabled)?.id??'');setOutput(t.output??'');setGuidance('')}
+  const opened = useRef('')
+  useEffect(() => {
+    if (!selectedId || opened.current === selectedId) return
+    const target = data?.requests.find(t => t.id === selectedId)
+    if (target) { open(target); opened.current = selectedId }
+  }, [selectedId, data])
   const visible = (data?.requests ?? []).filter(t => filter === 'all' || filter === 'active' && t.status !== 'delivered' || filter === 'review' && ['review','approved','revision','failed'].includes(t.status) || filter === 'delivered' && t.status === 'delivered')
   return <section className="border-b border-line px-5 max-md:px-4 py-3 grid gap-3 shrink-0 min-w-0"><div className="flex items-center gap-2"><Icon name="file" size={14}/><h2 className="text-sm">Công việc qua chat</h2>{!staff&&<Btn size="s" className="ml-auto" onClick={()=>setCreating(true)}><Icon name="plus" size={14}/>Giao việc</Btn>}</div>{error&&<p role="alert" className="text-xs text-warn">{error}</p>}<div className="flex gap-1 overflow-x-auto" role="group" aria-label="Lọc công việc">{([['active','Đang làm'],['review','Cần xử lý'],['delivered','Đã giao'],['all','Tất cả']] as const).map(([id,label])=><Btn key={id} size="s" kind={filter===id?'primary':'plain'} aria-pressed={filter===id} onClick={()=>{setFilter(id);setExpanded(false)}}>{label}</Btn>)}</div>{!data?<p role="status" className="text-xs text-ink-3">Đang tải công việc…</p>:visible.length===0?<p className="text-xs text-ink-3">Không có công việc trong mục này.</p>:<ul className="grid gap-2 max-h-64 overflow-y-auto">{(expanded?visible:visible.slice(0,3)).map(t=><li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center border-b border-line pb-2 text-[13px]"><div className="min-w-0 grid gap-1"><b className="break-words line-clamp-2">{t.title}</b><span className={`text-xs ${['failed','revision','review'].includes(t.status)?'text-warn':t.status==='delivered'?'text-ok':'text-ink-3'}`}>{labels[t.status]}</span></div><Btn size="s" aria-label={`Chi tiết ${t.title}`} onClick={()=>open(t)}>Chi tiết<Icon name="arrow" size={14}/></Btn></li>)}</ul>}{visible.length>3&&<Btn size="s" kind="plain" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Thu gọn':`Xem thêm ${visible.length-3} việc`}<Icon name="down" size={14}/></Btn>}
     {creating&&<Modal title="Giao việc cho Studio" onClose={()=>setCreating(false)}><label className="grid gap-2 text-[13px]">Dịch vụ<select aria-label="Dịch vụ công việc" className={moduleField} value={service} onChange={e=>setService(e.target.value)}><option value="">Chưa gắn dịch vụ</option>{services.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label className="grid gap-2 text-[13px]">Tên công việc<input aria-label="Tên công việc" className={moduleField} value={title} onChange={e=>setTitle(e.target.value)}/></label><label className="grid gap-2 text-[13px]">Yêu cầu và kết quả mong muốn<textarea aria-label="Yêu cầu công việc" className={moduleArea} rows={5} value={brief} onChange={e=>setBrief(e.target.value)}/></label>{error&&<p role="alert" className="text-xs text-warn">{error}</p>}<Btn kind="primary" disabled={busy||title.trim().length<3||brief.trim().length<5} onClick={()=>void perform(async()=>{await createWorkRequest({title,brief,service:service||undefined});setCreating(false);setTitle('');setBrief('')})}>Gửi yêu cầu</Btn></Modal>}

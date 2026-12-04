@@ -1,3 +1,4 @@
+import PendingWork from '../../components/PendingWork'
 import { useState, useTransition } from 'react'
 import { navigate } from '../../router'
 import { useMine, useStore, type Customer } from '../../store'
@@ -18,6 +19,7 @@ export default function Account() {
   return (
     <Page max={760}>
       <PageHead title="Tài khoản" sub={db.session.client.email} />
+      <PendingWork />
       <Btn onClick={() => navigate('/app/thuong-hieu')}>Thương hiệu · Logo và màu sắc</Btn>
       <form className="grid gap-4 border border-line rounded-r2 p-5" onSubmit={(e) => {
         e.preventDefault()

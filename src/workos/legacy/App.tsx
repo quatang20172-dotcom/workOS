@@ -1,3 +1,4 @@
+import { usePendingWork } from './components/PendingWork'
 import BrandKits from './screens/client/BrandKits'
 import ModuleShopStaff from './screens/ModuleShopStaff'
 import ModuleAgentConsole from './screens/ModuleAgentConsole'
@@ -47,6 +48,7 @@ const ROUTE_PERMISSION: Record<string, StaffPermission> = {
   'agent-khach': 'sales.manage', 'doi-tac': 'partners.manage', agent: 'agents.manage',
   'nhan-su': 'team.manage', 'cai-dat': 'settings.manage',
 }
+const canInbox = (db: Parameters<typeof canStaff>[0]) => (['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage'] as const).some(p => canStaff(db, p))
 const staffOf = (db: { staff: { id: string; name: string; role: keyof typeof ROLE_LABELS }[]; session: { member?: string; staff: keyof typeof ROLE_LABELS } }) => {
   const m = db.staff.find((x) => x.id === db.session.member) ?? db.staff.find((x) => x.role === db.session.staff)
   const role = m?.role ?? db.session.staff
@@ -86,9 +88,9 @@ function Router() {
   if (r[0] === 'admin') {
     if (r[1] === 'dang-nhap' || !db.session.admin) return <Login admin />
     const [, a, id] = r
-    if (!canStaff(db, ROUTE_PERMISSION[a ?? ''] ?? 'dashboard.view')) return <Shell admin active={a ?? ''}><NoAccess /></Shell>
-    const v = !a ? (db.session.staff === 'specialist' ? <SpecialistHome /> : <AdminDashboard />) : a === 'hop-thu' ? <Inbox selected={id} /> : a === 'duyet' ? <Approvals selected={id} /> : a === 'viec' ? <Jobs selected={id} />
-      : a === 'don-hang' ? <AdminOrders /> : a === 'khach-hang' ? <Customers selected={id} /> : a === 'tai-chinh' ? <Finance /> : a === 'dich-vu' ? <Services /> : a === 'kho-tai-nguyen' ? <ResourceProducts /> : a === 'cai-dat' ? <Settings /> : a === 'agent' ? <ModuleAgents runtime /> : a === 'agent-khach' ? <ModuleSales staff customer={id} /> : a === 'nhan-su' ? <Team /> : a === 'bao-cao' ? <Reports /> : a === 'trung-tam-agent' ? <ModuleAgents /> : a === 'doi-tac' ? <ModulePartners selected={id === 'viec' ? r[3] : undefined} /> : <NotFound />
+    if (!(a === 'hop-thu' ? canInbox(db) : a === 'viec' ? (['work.read', 'work.manage', 'approvals.manage'] as const).some(p => canStaff(db, p)) : canStaff(db, ROUTE_PERMISSION[a ?? ''] ?? 'dashboard.view'))) return <Shell admin active={a ?? ''}><NoAccess /></Shell>
+    const v = !a ? (db.session.staff === 'specialist' ? <SpecialistHome /> : <AdminDashboard />) : a === 'hop-thu' ? <Inbox selected={id} selectedWork={r[3]} /> : a === 'duyet' ? <Approvals selected={id} /> : a === 'viec' ? <Jobs selected={id} />
+      : a === 'don-hang' ? <AdminOrders /> : a === 'khach-hang' ? <Customers selected={id} /> : a === 'tai-chinh' ? <Finance /> : a === 'dich-vu' ? <Services /> : a === 'kho-tai-nguyen' ? <ResourceProducts /> : a === 'cai-dat' ? <Settings /> : a === 'agent' ? <ModuleAgents runtime /> : a === 'agent-khach' ? <ModuleSales staff customer={id} /> : a === 'nhan-su' ? <Team /> : a === 'bao-cao' ? <Reports /> : a === 'trung-tam-agent' ? <ModuleAgents selectedCall={id} /> : a === 'doi-tac' ? <ModulePartners selected={id === 'viec' ? r[3] : undefined} /> : <NotFound />
     return <Shell admin active={a ?? ''} flush={a === 'hop-thu'}>{v}</Shell>
   }
   if (db.session.admin) return null
@@ -115,6 +117,8 @@ type NavItem = { id: string; href: string; label: string; short: string; icon: s
 function Shell({ admin = false, active, flush = false, children }: { admin?: boolean; active: string; flush?: boolean; children: ReactNode }) {
   const { db, logout } = useStore()
   const me = useMine()
+  const { data: pendingWork } = usePendingWork()
+  const pendingCount = pendingWork?.items.length ?? 0
   const [more, setMore] = useState(false)
   const needAction = me.orders.filter((o) => o.job === 'client_review' || o.status === 'awaiting_deposit' || o.status === 'awaiting_final').length
   const openQuotes = me.quotes.filter((q) => q.status === 'sent').length
@@ -122,13 +126,12 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
   const termsReq = db.sales.filter((a) => a.termsRequested).length
   const newLeads = me.sales?.leads.filter((l) => l.status === 'new').length ?? 0
   const running = db.orders.filter((o) => o.status === 'active' && o.job !== 'completed').length
-  const inbox = db.threads.reduce((s, t) => s + t.unread, 0)
 
   let groups: [string, NavItem[]][] = admin
     ? [
         ['Vận hành', [
           { id: '', href: '#/admin', label: 'Tổng quan', short: 'Tổng quan', icon: 'grid' },
-          { id: 'hop-thu', href: '#/admin/hop-thu', label: 'Hộp thư', short: 'Hộp thư', icon: 'chat', count: inbox, hot: inbox > 0 },
+          { id: 'hop-thu', href: '#/admin/hop-thu', label: 'Hộp thư', short: 'Hộp thư', icon: 'chat', count: pendingCount, hot: pendingCount > 0 },
           { id: 'duyet', href: '#/admin/duyet', label: 'Hàng chờ duyệt', short: 'Duyệt', icon: 'eye', count: pending, hot: pending > 0 },
           { id: 'viec', href: '#/admin/viec', label: 'Bảng việc', short: 'Việc', icon: 'box', count: running },
           { id: 'trung-tam-agent', href: '#/admin/trung-tam-agent', label: 'Trung tâm agent', short: 'Agent', icon: 'spark' },
@@ -161,10 +164,10 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
           { id: 'tai-nguyen', href: '#/app/tai-nguyen', label: 'Kho tài nguyên', short: 'Tài nguyên', icon: 'box' },
           { id: 'goi', href: '#/app/goi', label: 'Gói & credit', short: 'Gói', icon: 'card' },
           { id: 'thuong-hieu', href: '#/app/thuong-hieu', label: 'Thương hiệu', short: 'Thương hiệu', icon: 'file' },
-          { id: 'tai-khoan', href: '#/app/tai-khoan', label: 'Cài đặt tài khoản', short: 'Tài khoản', icon: 'user' },
+          { id: 'tai-khoan', href: '#/app/tai-khoan', label: 'Tài khoản · Cần bạn xử lý', short: 'Tài khoản', icon: 'user', count: pendingCount, hot: pendingCount > 0 },
         ]],
       ]
-  if (admin) groups = groups.map(([g, n]) => [g, n.filter((x) => canStaff(db, ROUTE_PERMISSION[x.id] ?? 'dashboard.view'))] as [string, NavItem[]]).filter(([, n]) => n.length)
+  if (admin) groups = groups.map(([g, n]) => [g, n.filter((x) => x.id === 'hop-thu' ? canInbox(db) : canStaff(db, ROUTE_PERMISSION[x.id] ?? 'dashboard.view'))] as [string, NavItem[]]).filter(([, n]) => n.length)
   const flat = groups.flatMap(([, n]) => n)
   const tabs = admin ? flat.filter((n) => ['', 'hop-thu', 'duyet', 'viec'].includes(n.id)) : flat.slice(0, 4)
   const rest = flat.filter((n) => !tabs.includes(n))

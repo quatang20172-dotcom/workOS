@@ -1,10 +1,11 @@
+import PendingWork from '../../components/PendingWork'
 import { BriefFields } from '../../components/BriefFields'
 import { validateBrief, cleanBriefAnswers, type BriefAnswers } from '@/workos/lib/brief-form'
 import { listBrandKits } from '@/workos/actions/brand'
 import { useEffect, useRef, useState } from 'react'
 import { findService, type ServiceCode } from '../../lib/catalog'
 import { navigate } from '../../router'
-import { activeServices, creditOf, orderStatusAdmin, serviceOf, useStore, type Thread } from '../../store'
+import { canStaff, activeServices, creditOf, orderStatusAdmin, serviceOf, useStore, type Thread } from '../../store'
 import { price } from '../../lib/pricing'
 import { QuoteLines } from '../../components/QuoteLines'
 import { AIBadge, Avatar, Btn, Empty, Icon, Modal, vnd, when } from '../../ui'
@@ -14,7 +15,12 @@ import { WorkRequests } from '../../components/WorkRequests'
 type F = 'all' | 'waiting' | 'ai' | 'unread'
 
 /** A-04: hộp thư hợp nhất — tiếp quản chat, gợi ý trả lời, chèn báo giá, hồ sơ khách. */
-export default function Inbox({ selected }: { selected?: string }) {
+export default function Inbox({ selected, selectedWork }: { selected?: string; selectedWork?: string }) {
+  const { db } = useStore()
+  return <div className="min-w-0"><PendingWork />{canStaff(db, 'conversations.manage') && <ConversationInbox selected={selected} selectedWork={selectedWork} />}</div>
+}
+
+function ConversationInbox({ selected, selectedWork }: { selected?: string; selectedWork?: string }) {
   const { db, hydrateInbox, ownerSend, setTakeover, readThread, saveThreadNote } = useStore()
   const [f, setF] = useState<F>('all')
   const [draft, setDraft] = useState('')
@@ -89,7 +95,7 @@ export default function Inbox({ selected }: { selected?: string }) {
             </div>
           </header>
           {th.takeover && <p className="px-5 py-2 text-xs bg-accent/5 text-accent border-b border-line">AI đã tạm dừng trong cuộc trò chuyện này.</p>}
-          <WorkRequests key={th.customer} customer={th.customer} staff />
+          <WorkRequests key={th.customer} customer={th.customer} staff selectedId={selectedWork} />
           <div className="flex-1 min-h-0 overscroll-contain overflow-auto px-5 py-5 flex flex-col gap-4">
             {th.messages.map((m) => (
               <div key={m.id} className={`flex gap-2.5 items-start max-w-[80%] max-md:max-w-[95%] min-w-0 ${m.from === 'me' ? '' : 'self-end flex-row-reverse'}`}>

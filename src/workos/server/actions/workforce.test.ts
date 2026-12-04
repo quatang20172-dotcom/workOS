@@ -3,6 +3,7 @@ const mocks=vi.hoisted(()=>({currentUser:vi.fn(),find:vi.fn(),create:vi.fn(),com
 vi.mock('@/workos/lib/app-auth',()=>({appAuth:{currentUser:mocks.currentUser}}))
 vi.mock('@/workos/lib/payload',()=>({getPayloadClient:async()=>mocks}))
 vi.mock('../document-safety.server',()=>({compareDocument:mocks.compare}))
+vi.mock('./modules', () => ({ recoverStaleRuns: vi.fn(async () => 0) }))
 import { getAgentCostReport,getWorkforce,assignWorkRequest,reviewWorkRequest,guideWorkRequest,saveToolGrant } from './workforce'
 beforeEach(()=>{vi.resetAllMocks();mocks.find.mockResolvedValue({docs:[]})})
 it('denies customers access to another customer work requests',async()=>{mocks.currentUser.mockResolvedValue({id:'a',role:'customer',collection:'users'});await expect(getWorkforce('b')).rejects.toThrow('khách khác');expect(mocks.find).not.toHaveBeenCalled()})
@@ -12,3 +13,15 @@ it('turns reviewed draft into revision when Studio adds guidance',async()=>{mock
 it('does not give read-only authorization to unannotated remote tools',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockResolvedValue({docs:[{id:'c',tools:[{name:'send',readOnly:false}]}]});await expect(saveToolGrant({agent:'a',connection:'c',tool:'send',mode:'read',enabled:true})).rejects.toThrow('phải xin duyệt');expect(mocks.create).not.toHaveBeenCalled()})
 it('does not expose internal cost reports to customers',async()=>{mocks.currentUser.mockResolvedValue({id:'customer',role:'customer',collection:'users'});await expect(getAgentCostReport('t')).rejects.toThrow('chưa được cấp quyền');expect(mocks.find).not.toHaveBeenCalled()})
 it('scopes a reviewer cost report to the selected task runs',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockImplementation(async({collection})=>({docs:collection==='work-requests'?[{id:'t'}]:collection==='agent-runs'?[{id:'r',workRequest:'t',serviceName:'Logo',tokens:10},{id:'other',workRequest:'other',tokens:99}]:[]}));const report=await getAgentCostReport('t');expect(report.runs.map(r=>r.id)).toEqual(['r']);expect(report.groups[0]?.tokens).toBe(10);expect(report.balance).toBeNull()})
+it('hides all tool evidence from staff who cannot approve exact arguments', async () => {
+  mocks.currentUser.mockResolvedValue({ id: 'staff', role: 'specialist', collection: 'users', permissions: ['conversations.manage', 'agents.read'] })
+  mocks.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'tool-calls' ? [{ id: 'call', arguments: { secret: 'private' } }] : [] }))
+  const result = await getWorkforce()
+  expect(result.calls).toEqual([])
+  expect(mocks.find).not.toHaveBeenCalledWith(expect.objectContaining({ collection: 'tool-calls' }))
+})
+it('preserves exact arguments for authorized tool reviewers', async () => {
+  mocks.currentUser.mockResolvedValue({ id: 'owner', role: 'admin', collection: 'users' })
+  mocks.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'tool-calls' ? [{ id: 'call', arguments: { amount: 100 }, createdAt: '2026-01-01' }] : [] }))
+  expect((await getWorkforce()).calls[0].arguments).toEqual({ amount: 100 })
+})
