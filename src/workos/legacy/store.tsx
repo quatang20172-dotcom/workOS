@@ -14,7 +14,8 @@ import { permissionsFor, ROLE_LABELS, type StaffPermission, type StaffRole } fro
 import { recommendResourcesForChat, type ResourceRecommendation } from '@/workos/actions/resources'
 
 /* ================= types ================= */
-export type Actor = PersonaId | 'system' | 'owner' | 'client'
+import { withTypedActors, type Actor } from './lib/actor'
+export type { Actor }
 export interface Ev { id: string; t: number; actor: Actor; text: string; internal?: boolean; version?: number }
 export type ReviewStatus = 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'
 export type ReviewViewport = 'desktop' | 'tablet' | 'mobile'
@@ -629,7 +630,7 @@ function useStoreImpl() {
         else d.staff.push(member)
         d.customers = snapshot.customers
         d.quotes = snapshot.quotes
-        d.orders = snapshot.orders
+        d.orders = snapshot.orders.map((order) => ({ ...order, events: withTypedActors(order.events) }))
         d.payments = snapshot.payments
         d.ledger = snapshot.ledger
         hydrateCatalog(snapshot.catalog)
@@ -653,7 +654,7 @@ function useStoreImpl() {
       const paymentIDs = new Set(snapshot.payments.map((payment) => payment.id))
       const ledgerIDs = new Set(snapshot.ledger.map((entry) => entry.id))
       d.quotes = [...snapshot.quotes, ...d.quotes.filter((quote) => quote.customer !== id && !quoteCodes.has(quote.code))]
-      d.orders = [...snapshot.orders, ...d.orders.filter((order) => order.customer !== id && !orderCodes.has(order.code))]
+      d.orders = [...snapshot.orders.map((order) => ({ ...order, events: withTypedActors(order.events) })), ...d.orders.filter((order) => order.customer !== id && !orderCodes.has(order.code))]
       d.payments = [...snapshot.payments, ...d.payments.filter((payment) => payment.customer !== id && !paymentIDs.has(payment.id))]
       d.ledger = [...snapshot.ledger, ...d.ledger.filter((entry) => entry.customer !== id && !ledgerIDs.has(entry.id))]
       const previous = d.threads.find((item) => item.id === id || item.customer === id)

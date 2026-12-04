@@ -7,6 +7,9 @@ import { OperationsReport } from '../../components/OperationsReport'
 // Ước tính chi phí model/tool theo tầng (handoff §2: ngân sách ~10–15% giá job)
 const COST_PCT = { logo: 0.08, post: 0.07, video: 0.16, landing: 0.1 }
 
+// Runtime panel is intentionally hidden until the runtime module ships.
+const SHOW_RUNTIME_PANEL: boolean = false
+
 export default function AdminDashboard() {
   const { db } = useStore()
   const paid = db.payments.filter((p) => p.status === 'paid')
@@ -67,7 +70,7 @@ export default function AdminDashboard() {
             <ul>{alerts.map((a) => <li key={a.k} className="border-t border-line first:border-t-0"><a href={a.href} className="flex items-center gap-3 px-4 py-3 hover:bg-side text-[13px]"><span className="size-2 rounded-full bg-warn" />{a.text}<Icon name="arrow" size={14} className="ml-auto text-ink-3" /></a></li>)}</ul>
           )}
         </Box>
-        {false && <Box title="Agent & runtime" action={<a href="#/admin/agent" className="text-[13px] font-medium text-accent">Quản lý</a>}>
+        {SHOW_RUNTIME_PANEL && <Box title="Agent & runtime" action={<a href="#/admin/agent" className="text-[13px] font-medium text-accent">Quản lý</a>}>
           <ul>
             {db.runtimes.map((r) => (
               <li key={r.id} className="border-t border-line first:border-t-0 flex items-center gap-3 px-4 py-2.5 text-[13px]">

@@ -16,7 +16,7 @@ export default function Onboarding() {
   const [saving, startSaving] = useTransition()
   const set = (k: keyof Customer) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setF({ ...f, [k]: e.target.value }); setErr('') }
   const next = () => {
-    if (step === 0) { if (!f.contact?.trim()) return setErr('Cho em xin tên của bạn nhé.'); if (f.name?.trim() && f.name.trim().length < 2) return setErr('Tên doanh nghiệp cần ít nhất 2 ký tự hoặc để trống.'); if (f.taxId && !/^\d{10}(-\d{3})?$/.test(f.taxId)) return setErr('Mã số thuế gồm 10 số (hoặc 10 số kèm -xxx).'); setStep(1); return }
+    if (step === 0) { if (!f.contact?.trim()) return setErr('Bạn cho Studio biết tên của bạn nhé.'); if (f.name?.trim() && f.name.trim().length < 2) return setErr('Tên doanh nghiệp cần ít nhất 2 ký tự hoặc để trống.'); if (f.taxId && !/^\d{10}(-\d{3})?$/.test(f.taxId)) return setErr('Mã số thuế gồm 10 số (hoặc 10 số kèm -xxx).'); setStep(1); return }
     if (f.channel !== 'email' && !/^0\d{9}$/.test(f.phone ?? '')) return setErr('Số điện thoại gồm 10 số, bắt đầu bằng 0.')
     startSaving(async () => {
       const result = await updateAppProfile({
@@ -35,7 +35,7 @@ export default function Onboarding() {
     <div className="min-h-[calc(100dvh-53px)] grid place-items-center px-4 py-10">
       <div className="w-full max-w-[440px] grid gap-6">
         <div className="flex gap-1.5" aria-label={`Bước ${step + 1}/2`}>{[0, 1].map((i) => <span key={i} className={`h-1 flex-1 rounded-sm ${i <= step ? 'bg-accent' : 'bg-hover'}`} />)}</div>
-        <div className="grid gap-1"><p className="text-xs text-ink-3 font-mono">Bước {step + 1}/2</p><h1 className="text-xl">{step === 0 ? 'Thông tin của chị' : 'Studio liên hệ chị qua đâu?'}</h1><p className="text-[13px] text-ink-3">{step === 0 ? 'Chị có thể dùng tài khoản cá nhân; thông tin doanh nghiệp chỉ cần khi làm cho thương hiệu.' : 'Thông báo tiến độ và bản nháp sẽ gửi qua kênh này.'}</p></div>
+        <div className="grid gap-1"><p className="text-xs text-ink-3 font-mono">Bước {step + 1}/2</p><h1 className="text-xl">{step === 0 ? 'Thông tin của bạn' : 'Studio liên hệ bạn qua đâu?'}</h1><p className="text-[13px] text-ink-3">{step === 0 ? 'Bạn có thể dùng tài khoản cá nhân; thông tin doanh nghiệp chỉ cần khi làm cho thương hiệu.' : 'Thông báo tiến độ và bản nháp sẽ gửi qua kênh này.'}</p></div>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); next() }}>
           {step === 0 ? (
             <>

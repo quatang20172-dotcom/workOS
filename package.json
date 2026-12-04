@@ -13,6 +13,7 @@
     "db:migrate": "bun run scripts/migrate.ts",
     "db:seed-accounts": "bun run scripts/seed-accounts.ts",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest"
