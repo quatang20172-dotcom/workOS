@@ -1,3 +1,4 @@
+import { validateReviewTimecode } from './review-timecode'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
 import { customerOrPermitted, ownerOrAnyPermitted, ownerOrPermitted, permitted, permittedField } from '@/workos/server/appAccess'
 
@@ -16,7 +17,7 @@ export const ReviewComments: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
-      ({ data, operation, originalDoc, req }) => {
+      async ({ data, operation, originalDoc, req }) => {
         const user = req.user as { collection?: string; id?: string | number; role?: string } | null
         if (operation === 'create' && user?.collection === 'users' && user.role === 'customer') {
           data.customer = user.id
@@ -46,11 +47,18 @@ export const ReviewComments: CollectionConfig = {
           data.kind = originalDoc.kind
           data.x = originalDoc.x
           data.y = originalDoc.y
+          data.timeSec = originalDoc.timeSec
+          data.endSec = originalDoc.endSec
+          data.assetId = originalDoc.assetId
           data.region = originalDoc.region
           data.text = originalDoc.text
           data.capture = originalDoc.capture
           data.authorRole = originalDoc.authorRole
         }
+        const comment = { ...originalDoc, ...data }
+        const asset = comment.kind === 'timecode' && comment.assetId
+          ? await req.payload.findByID({ collection: 'order-assets', id: comment.assetId, overrideAccess: true, depth: 0 }) : undefined
+        validateReviewTimecode(comment, asset, String(comment.order), comment.version)
         return data
       },
     ],
@@ -63,7 +71,10 @@ export const ReviewComments: CollectionConfig = {
     { name: 'assetKey', type: 'text', required: true },
     { name: 'assetLabel', type: 'text', required: true },
     { name: 'viewport', type: 'select', required: true, options: ['desktop', 'tablet', 'mobile'] },
-    { name: 'kind', type: 'select', required: true, options: ['pin', 'region'] },
+    { name: 'kind', type: 'select', required: true, options: ['pin', 'region', 'timecode'] },
+    { name: 'assetId', type: 'text' },
+    { name: 'timeSec', type: 'number', min: 0 },
+    { name: 'endSec', type: 'number', min: 0 },
     { name: 'x', type: 'number', required: true, min: 0, max: 100 },
     { name: 'y', type: 'number', required: true, min: 0, max: 100 },
     {

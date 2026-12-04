@@ -1,5 +1,6 @@
 
 
+import { validateReviewTimecode } from '../collections/review-timecode'
 import type { File } from '@/workos/server/payload-lite'
 import type { User } from '@/workos/server/types'
 import { appAuth } from '@/workos/lib/app-auth'
@@ -11,7 +12,10 @@ type ReviewAnnotationInput = {
   x: number
   y: number
   text: string
-  kind?: 'pin' | 'region'
+  kind?: 'pin' | 'region' | 'timecode'
+  timeSec?: number
+  endSec?: number
+  assetId?: string
   region?: { width: number; height: number }
   asset?: number
   assetLabel?: string
@@ -70,6 +74,17 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
   const remaining = order.includedRevisions + order.extraRevisions - order.usedRevisions
   if (order.jobState !== 'client_review' || remaining <= 0) return { ok: false, error: remaining <= 0 ? 'Đơn đã hết lượt sửa.' : 'Đơn không ở trạng thái nhận góp ý.' }
 
+  // Validate every timecode before uploading captures or writing any comments.
+  try {
+    for (const annotation of annotations) {
+      const asset = annotation.kind === 'timecode' && annotation.assetId
+        ? await payload.findByID({ collection: 'order-assets', id: annotation.assetId, overrideAccess: true, depth: 0 }) : undefined
+      validateReviewTimecode(annotation, asset, String(order.id), order.version)
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Video không hợp lệ.' }
+  }
+
   let captureID: string | undefined
   const match = input.capture?.match(/^data:image\/(jpeg|png);base64,(.+)$/)
   if (match) {
@@ -98,6 +113,13 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
           { text: { equals: annotation.text.trim() } },
           { x: { equals: annotation.x } },
           { y: { equals: annotation.y } },
+          { round: { equals: round.id } },
+          { kind: { equals: annotation.kind ?? 'pin' } },
+          ...(annotation.kind === 'timecode' ? [
+            { assetId: { equals: annotation.assetId } },
+            { timeSec: { equals: annotation.timeSec } },
+            { endSec: { equals: annotation.endSec ?? null } },
+          ] : []),
         ],
       },
       limit: 1,
@@ -117,6 +139,9 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
         assetLabel: annotation.assetLabel ?? 'Bản nháp',
         viewport: annotation.viewport ?? 'desktop',
         kind: annotation.kind ?? 'pin',
+        assetId: annotation.assetId,
+        timeSec: annotation.timeSec,
+        endSec: annotation.endSec,
         x: annotation.x,
         y: annotation.y,
         region: annotation.region,

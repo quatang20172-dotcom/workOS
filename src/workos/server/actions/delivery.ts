@@ -20,7 +20,7 @@ export async function listOrderAssets(code: string): Promise<OrderAsset[]> {
   const { payload, order, staff } = await context(z.string().min(1).parse(code))
   const found = await payload.find({ collection: 'order-assets', where: { order: { equals: order.id } }, limit: 0, depth: 0, overrideAccess: true })
   return found.docs.filter(a => staff || (a.kind === 'original' ? canReadOriginal(order) : a.version < order.version || a.version === order.version && customerPreviewVisible(order.jobState)))
-    .map(a => ({ id: a.id, label: a.label, kind: a.kind, version: a.version, filename: a.filename, mimeType: a.mimeType, filesize: a.filesize }))
+    .map(a => ({ id: a.id, label: a.label, kind: a.kind, version: a.version, filename: a.filename, mimeType: a.mimeType, filesize: a.filesize, durationSec: a.durationSec }))
 }
 export async function getOrderAssetUrl(input: unknown) {
   const data = z.object({ code: z.string().min(1), asset: z.string().min(1) }).parse(input)
@@ -43,7 +43,7 @@ export async function uploadOrderAsset(input: unknown) {
   const bytes = Uint8Array.from(atob(match[1]), c => c.charCodeAt(0))
   if (!bytes.length || bytes.length > 10_000_000) throw new APIError('Tệp phải nhỏ hơn 10 MB.', 400)
   const version = data.kind === 'preview' ? (order.version ?? 0) + 1 : Math.max(1, order.version ?? 0)
-  const asset = await payload.create({ collection: 'order-assets', data: { order: order.id, label: data.label, kind: data.kind, version }, file: { data: bytes, name: data.upload.name.replace(/[^a-zA-Z0-9._-]/g, '_'), mimetype: mime, size: bytes.length }, overrideAccess: true })
+  const asset = await payload.create({ collection: 'order-assets', data: { order: order.id, label: data.label, kind: data.kind, version, ...(mime === 'video/mp4' && data.durationSec !== undefined ? { durationSec: data.durationSec } : {}) }, file: { data: bytes, name: data.upload.name.replace(/[^a-zA-Z0-9._-]/g, '_'), mimetype: mime, size: bytes.length }, overrideAccess: true })
   if (data.kind === 'original') await payload.update({ collection: 'orders', id: order.id, data: {}, user, overrideAccess: false, depth: 0 })
   return { id: asset.id }
 }

@@ -23,7 +23,7 @@ export type ReviewViewport = 'desktop' | 'tablet' | 'mobile'
 export interface ReviewReply { id: string; t: number; from: 'client' | 'owner'; text: string }
 export interface Annot {
   id: number; x: number; y: number; text: string
-  kind?: 'pin' | 'region'; region?: { x: number; y: number; width: number; height: number }
+  kind?: 'pin' | 'region' | 'timecode'; timeSec?: number; endSec?: number; assetId?: string; region?: { x: number; y: number; width: number; height: number }
   asset?: number; assetLabel?: string; viewport?: ReviewViewport; status?: ReviewStatus; replies?: ReviewReply[]
 }
 export interface Revision {

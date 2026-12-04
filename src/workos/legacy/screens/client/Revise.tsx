@@ -1,3 +1,7 @@
+import { listOrderAssets } from '@/workos/actions/delivery'
+import type { OrderAsset } from '@/workos/lib/order-delivery'
+import { formatTimecode, sortReviewTimecodes } from '@/workos/lib/review-timecode'
+import { SavedVideoProof, VideoProof } from '../../components/VideoProof'
 import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
 import { VersionComparison } from '../../components/VersionComparison'
 import { useEffect, useRef, useState, useTransition } from 'react'
@@ -22,7 +26,7 @@ export default function Revise({ code }: { code: string }) {
   const o = db.orders.find((x) => x.code === code)
   if (!o) return <Page><PageHead title="Không tìm thấy đơn" back={() => navigate('/app/don-hang')} /></Page>
   const back = () => navigate(`/app/don-hang/${o.code}/ban-nhap`)
-  if (o.job !== 'client_review') return <Page><PageHead back={back} title={`Phiên bản & vòng duyệt · ${o.code}`} /><ReviewRoundPanel o={o} /><VersionComparison code={o.code} version={o.version} /></Page>
+  if (o.job !== 'client_review') return <Page><PageHead back={back} title={`Phiên bản & vòng duyệt · ${o.code}`} /><ReviewRoundPanel o={o} /><VersionComparison code={o.code} version={o.version} /><SavedVideoProof o={o} /></Page>
   return <ReviewStudio o={o} extraRevision={all.settings.extraRevision} />
 }
 
@@ -40,6 +44,10 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     return { annots: [], note: '', asset: 0, viewport: 'desktop' }
   }
   const draft = initial()
+  const [videos, setVideos] = useState<OrderAsset[]>([])
+  const [videoId, setVideoId] = useState('')
+  const [seekRequest, setSeekRequest] = useState(0)
+  const videoAsset = videos.find(v => v.id === videoId)
   const [annots, setAnnots] = useState<Annot[]>(draft.annots)
   const [active, setActive] = useState<number | null>(draft.annots.at(-1)?.id ?? null)
   const [note, setNote] = useState(draft.note)
@@ -60,7 +68,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
   const blocked = isRevisionBlocked(o)
   const left = revisionsLeft(o)
   const activeAnnot = annots.find((a) => a.id === active)
-  const visible = annots.filter((a) => (a.asset ?? 0) === asset && (a.viewport ?? 'desktop') === viewport)
+  const visible = annots.filter((a) => (a.asset ?? 0) === asset && !a.assetId && (a.viewport ?? 'desktop') === viewport)
   const voice = useVoiceInput((text) => {
     if (active) update(active, { text: [activeAnnot?.text.trim(), text].filter(Boolean).join(' ') })
   })
@@ -68,6 +76,17 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
   useEffect(() => {
     localStorage.setItem(key, JSON.stringify({ annots, note, asset, viewport, capture, captureAsset, captureViewport } satisfies Draft))
   }, [key, annots, note, asset, viewport, capture, captureAsset, captureViewport])
+
+  useEffect(() => {
+    let alive = true
+    void listOrderAssets(o.code).then(files => {
+      if (!alive) return
+      const current = files.filter(f => f.version === o.version && f.kind === 'preview' && f.mimeType === 'video/mp4')
+      setVideos(current)
+      setVideoId(current[0]?.id ?? '')
+    }).catch(() => { if (alive) setErr('Không tải được danh sách video. Hãy tải lại trang.') })
+    return () => { alive = false }
+  }, [o.code, o.version])
 
   const point = (e: { clientX: number; clientY: number }) => {
     const r = surface.current!.getBoundingClientRect()
@@ -166,23 +185,28 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
       <div className="sticky top-[53px] z-20 -mx-8 max-md:-mx-4 px-8 max-md:px-4 py-2.5 bg-white/95 border-y border-line flex items-center gap-2 flex-wrap">
         <div role="group" aria-label="Công cụ góp ý" className="flex p-0.5 gap-0.5 border border-line rounded-r">
           <button type="button" aria-pressed={mode === 'pin'} onClick={() => setMode('pin')} className={`h-8 px-3 rounded inline-flex items-center gap-1.5 text-[13px] ${mode === 'pin' ? 'bg-ink text-white' : 'hover:bg-soft text-ink-2'}`}><Icon name="pin" size={14} /> Ghim</button>
-          <button type="button" aria-pressed={mode === 'region'} onClick={() => setMode('region')} className={`h-8 px-3 rounded inline-flex items-center gap-1.5 text-[13px] ${mode === 'region' ? 'bg-ink text-white' : 'hover:bg-soft text-ink-2'}`}><Icon name="region" size={14} /> Khoanh vùng</button>
+          <button type="button" aria-pressed={mode === 'region'} disabled={Boolean(videoAsset)} onClick={() => setMode('region')} className={`h-8 px-3 rounded inline-flex items-center gap-1.5 text-[13px] ${mode === 'region' ? 'bg-ink text-white' : 'hover:bg-soft text-ink-2'}`}><Icon name="region" size={14} /> Khoanh vùng</button>
         </div>
         <div role="group" aria-label="Kích thước xem trước" className="flex p-0.5 gap-0.5 border border-line rounded-r">
           {(['desktop', 'tablet', 'mobile'] as ReviewViewport[]).map((v) => <button key={v} type="button" aria-pressed={viewport === v} onClick={() => setViewport(v)} className={`size-8 rounded grid place-items-center ${viewport === v ? 'bg-hover text-ink' : 'text-ink-3 hover:bg-soft'}`} title={viewportLabel[v]}><Icon name={v === 'mobile' ? 'phone' : v} size={15} /></button>)}
         </div>
         <button type="button" onClick={() => setShowPins((s) => !s)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5"><Icon name="eye" size={14} /> {showPins ? 'Ẩn ghim' : 'Hiện ghim'}</button>
-        <button type="button" onClick={takeCapture} disabled={capturing} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5 disabled:opacity-40"><Icon name="camera" size={14} /> {capturing ? 'Đang chụp…' : 'Capture màn này'}</button>
+        <button type="button" onClick={takeCapture} disabled={capturing || Boolean(videoAsset)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5 disabled:opacity-40"><Icon name="camera" size={14} /> {capturing ? 'Đang chụp…' : 'Capture màn này'}</button>
         <span className="ml-auto text-xs text-ink-3">{mode === 'pin' ? 'Bấm vào nội dung để đặt ghim' : 'Kéo để khoanh vùng cần sửa'}</span>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-6 max-xl:grid-cols-1">
         <section className="min-w-0 grid gap-3 content-start">
           <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Tệp cần review">
-            {svc.deliverables.map((label, i) => <button key={label} type="button" onClick={() => { setAsset(i); setActive(null) }} aria-pressed={asset === i} className={`flex-none min-h-9 px-3 border rounded-r text-[13px] ${asset === i ? 'border-accent text-ink bg-accent/5' : 'border-line text-ink-2 hover:bg-soft'}`}>{label}<span className="ml-1.5 text-xs text-ink-3">{annots.filter((a) => (a.asset ?? 0) === i).length || ''}</span></button>)}
+            {svc.deliverables.map((label, i) => <button key={label} type="button" onClick={() => { setVideoId(''); setAsset(i); setActive(null) }} aria-pressed={asset === i} className={`flex-none min-h-9 px-3 border rounded-r text-[13px] ${asset === i ? 'border-accent text-ink bg-accent/5' : 'border-line text-ink-2 hover:bg-soft'}`}>{label}<span className="ml-1.5 text-xs text-ink-3">{annots.filter((a) => (a.asset ?? 0) === i).length || ''}</span></button>)}
           </div>
 
-          <div className={`mx-auto w-full ${frameWidth} transition-[max-width] duration-300`}>
+          {videos.length > 0 && <div className="flex gap-2 flex-wrap" aria-label="Video cần góp ý">{videos.map(v => <button type="button" key={v.id} aria-pressed={v.id === videoId} onClick={() => { setVideoId(v.id); setMode('pin'); setActive(null) }} className="border border-line rounded-r px-3 py-2 text-sm">{v.label}</button>)}</div>}
+          {videoAsset ? <VideoProof key={videoAsset.id} code={o.code} asset={videoAsset} comments={annots.filter(a => a.assetId === videoAsset.id)} active={active} seekRequest={seekRequest} onSelect={setActive} showPins={showPins} onPin={(p, timeSec) => {
+            const id = Date.now()
+            setAnnots(list => [...list, { id, ...p, text: '', kind: 'timecode', timeSec, assetId: videoAsset.id, assetLabel: videoAsset.label, viewport, status: 'open', replies: [] }])
+            setActive(id)
+          }} /> : <div className={`mx-auto w-full ${frameWidth} transition-[max-width] duration-300`}>
             <div className="rounded-t-r2 border border-line bg-side px-3 py-2 flex items-center gap-1.5 text-xs text-ink-3">
               <span className="size-2 rounded-full bg-line" /><span className="size-2 rounded-full bg-line" /><span className="size-2 rounded-full bg-line" />
               <span className="mx-auto truncate px-4">{o.service === 'landing' ? `preview.${o.brand.toLowerCase().replace(/\s+/g, '')}.vn` : `${svc.deliverables[asset]} · ${viewportLabel[viewport]}`}</span>
@@ -209,7 +233,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
               {regionStart && regionNow && <span className="absolute border-2 border-dashed border-accent bg-accent/10 pointer-events-none" style={{ left: `${Math.min(regionStart.x, regionNow.x)}%`, top: `${Math.min(regionStart.y, regionNow.y)}%`, width: `${Math.abs(regionNow.x - regionStart.x)}%`, height: `${Math.abs(regionNow.y - regionStart.y)}%` }} />}
               {visible.length === 0 && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs bg-white/90 rounded-r px-2.5 py-1 text-ink-2 inline-flex items-center gap-1.5 pointer-events-none"><Icon name={mode === 'pin' ? 'pin' : 'region'} size={13} /> {mode === 'pin' ? 'Bấm vào chỗ cần sửa' : 'Kéo quanh vùng cần sửa'}</span>}
             </div>
-          </div>
+          </div>}
         </section>
 
         <aside className="grid gap-4 content-start xl:sticky xl:top-[118px]">
@@ -226,13 +250,14 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
             <div className="flex items-center"><h2 className="text-sm">Comment <span className="text-ink-3 font-normal">{annots.length}</span></h2><span className="ml-auto text-xs text-ink-3">Tự lưu bản nháp</span></div>
             {annots.length === 0 ? <p className="text-[13px] text-ink-3 border border-dashed border-line rounded-r2 p-4">Chưa có comment. Dùng Ghim hoặc Khoanh vùng rồi bấm vào bản nháp.</p> : (
               <ol className="grid gap-2 max-h-[52dvh] overflow-auto pr-1">
-                {annots.map((a, i) => (
+                {sortReviewTimecodes(annots).map((a, i) => (
                   <li key={a.id} className={`border rounded-r2 p-3 grid gap-2 ${active === a.id ? 'border-accent bg-accent/[.025]' : 'border-line'}`}>
-                    <button type="button" onClick={() => { setAsset(a.asset ?? 0); setViewport(a.viewport ?? 'desktop'); setActive(a.id) }} className="flex items-center gap-2 text-left">
+                    <button type="button" onClick={() => { setSeekRequest(n => n + 1); setVideoId(a.assetId ?? ''); setAsset(a.asset ?? 0); setViewport(a.viewport ?? 'desktop'); setActive(a.id) }} className="flex items-center gap-2 text-left">
                       <span className="size-5 rounded-full bg-accent text-white text-xs grid place-items-center">{i + 1}</span>
-                      <span className="text-xs text-ink-3 truncate">{a.kind === 'region' ? 'Vùng' : 'Ghim'} · {a.assetLabel ?? svc.deliverables[0]} · {viewportLabel[a.viewport ?? 'desktop']}</span>
+                      <span className="text-xs text-ink-3 truncate">{a.kind === 'timecode' ? formatTimecode(a.timeSec ?? 0) : a.kind === 'region' ? 'Vùng' : 'Ghim'} · {a.assetLabel ?? svc.deliverables[0]} · {viewportLabel[a.viewport ?? 'desktop']}</span>
                       <span onClick={(e) => { e.stopPropagation(); remove(a.id) }} className="ml-auto text-xs text-ink-3 hover:text-ink px-1.5">Xóa</span>
                     </button>
+                    {a.kind === 'timecode' && <label className="grid gap-1 text-xs text-ink-3">Kết thúc tại giây (tùy chọn)<input type="number" min={a.timeSec ?? 0} step="0.01" value={a.endSec ?? ''} onChange={e => update(a.id, { endSec: e.target.value === '' ? undefined : Number(e.target.value) })} className="border border-line rounded-r px-2 py-1" /></label>}
                     <textarea autoFocus={active === a.id && !a.text} value={a.text} onFocus={() => setActive(a.id)} onChange={(e) => update(a.id, { text: e.target.value })} rows={3} placeholder="Vị trí này cần thay đổi gì?" className="w-full resize-none text-[13px] outline-none bg-transparent placeholder:text-ink-3" />
                     {active === a.id && <button type="button" onClick={voice.toggle} disabled={!voice.supported} className={`justify-self-start min-h-7 px-2 rounded-r inline-flex items-center gap-1.5 text-xs ${voice.listening ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={13} />{voice.listening ? 'Đang nghe…' : 'Nói comment'}</button>}
                   </li>

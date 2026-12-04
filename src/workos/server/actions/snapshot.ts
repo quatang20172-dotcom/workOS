@@ -1,6 +1,7 @@
 // @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
 
 
+import { sortReviewTimecodes } from '@/workos/lib/review-timecode'
 import { serviceBriefForm } from '@/workos/lib/brief-templates'
 import type { User } from '@/workos/server/types'
 import { appAuth } from '@/workos/lib/app-auth'
@@ -53,7 +54,7 @@ export type CustomerSnapshot = {
     revisions: {
       version: number
       annots: {
-        id: number; x: number; y: number; text: string; kind?: 'pin' | 'region'
+        id: number; x: number; y: number; text: string; kind?: 'pin' | 'region' | 'timecode'; timeSec?: number; endSec?: number; assetId?: string
         region?: { x: number; y: number; width: number; height: number }
         asset?: number; assetLabel?: string; viewport?: 'desktop' | 'tablet' | 'mobile'
         status?: 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'
@@ -118,7 +119,7 @@ function buildRevisionsByOrder(docs: any[]) {
       revisions.push(revision)
       revisionsByOrder.set(orderID, revisions)
     }
-    if (comment.assetLabel === 'Ghi chú chung' && comment.x === 0 && comment.y === 0) {
+    if (comment.kind !== 'timecode' && comment.assetLabel === 'Ghi chú chung' && comment.x === 0 && comment.y === 0) {
       revision.note = comment.text
       continue
     }
@@ -128,6 +129,9 @@ function buildRevisionsByOrder(docs: any[]) {
       y: comment.y,
       text: comment.text,
       kind: comment.kind,
+      timeSec: comment.timeSec,
+      endSec: comment.endSec,
+      assetId: comment.assetId,
       region: comment.region?.width != null && comment.region?.height != null
         ? { x: comment.x, y: comment.y, width: comment.region.width, height: comment.region.height }
         : undefined,
@@ -144,6 +148,9 @@ function buildRevisionsByOrder(docs: any[]) {
     })
     const capture = comment.capture
     if (capture && typeof capture === 'object' && capture.url) revision.capture = capture.url
+  }
+  for (const revisions of revisionsByOrder.values()) {
+    for (const revision of revisions) revision.annots = sortReviewTimecodes(revision.annots)
   }
   return revisionsByOrder
 }
