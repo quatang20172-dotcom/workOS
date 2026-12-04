@@ -13,6 +13,7 @@ import { CreditTransactions } from '@/workos/server/collections/CreditTransactio
 import { Conversations } from '@/workos/server/collections/Conversations'
 import { Messages } from '@/workos/server/collections/Messages'
 import { ReviewMedia } from '@/workos/server/collections/ReviewMedia'
+import { ReviewRounds } from '@/workos/server/collections/ReviewRounds'
 import { ReviewComments } from '@/workos/server/collections/ReviewComments'
 import { DigitalAssets } from '@/workos/server/collections/DigitalAssets'
 import { DigitalProducts } from '@/workos/server/collections/DigitalProducts'
@@ -26,7 +27,7 @@ let instance: Payload | null = null
 
 export async function getPayloadClient() {
   instance ??= new Payload(
-    [BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
+    [BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, ReviewRounds, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
     [StudioSettings] as never,
   )
   return instance

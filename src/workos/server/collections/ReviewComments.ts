@@ -39,6 +39,7 @@ export const ReviewComments: CollectionConfig = {
           data.order = originalDoc.order
           data.customer = originalDoc.customer
           data.version = originalDoc.version
+          data.round = originalDoc.round
           data.assetKey = originalDoc.assetKey
           data.assetLabel = originalDoc.assetLabel
           data.viewport = originalDoc.viewport
@@ -58,6 +59,7 @@ export const ReviewComments: CollectionConfig = {
     { name: 'order', type: 'relationship', relationTo: 'orders' as never, required: true, index: true },
     { name: 'customer', type: 'relationship', relationTo: 'users' as never, required: true, index: true },
     { name: 'version', type: 'number', required: true, min: 1 },
+    { name: 'round', type: 'relationship', relationTo: 'review-rounds', access: { create: () => false, update: () => false } },
     { name: 'assetKey', type: 'text', required: true },
     { name: 'assetLabel', type: 'text', required: true },
     { name: 'viewport', type: 'select', required: true, options: ['desktop', 'tablet', 'mobile'] },

@@ -8,6 +8,7 @@ import * as conversation from './actions/conversation'
 import * as payment from './actions/payment'
 import * as resources from './actions/resources'
 import * as review from './actions/review'
+import * as reviewRounds from './actions/reviewRounds'
 import * as snapshot from './actions/snapshot'
 import * as staff from './actions/staff'
 import * as catalog from './catalog'
@@ -18,4 +19,4 @@ import * as billing from './actions/billing'
 import * as workforce from './actions/workforce'
 import * as operations from './actions/operations'
 
-export const registry: Record<string, Record<string, unknown>> = { brief, brand, appAuth, aiFeedback, resourceAdmin, commerce, conversation, payment, resources, review, snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations }
+export const registry: Record<string, Record<string, unknown>> = { brief, brand, appAuth, aiFeedback, resourceAdmin, commerce, conversation, payment, resources, review, reviewRounds, snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations }
