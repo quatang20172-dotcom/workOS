@@ -19,7 +19,7 @@ const statusTone: Record<ReviewStatus, string> = {
   resolved: 'bg-idle',
 }
 
-export function ReviewThreads({ o, role, compact = false }: { o: Order; role: 'client' | 'owner'; compact?: boolean }) {
+export function ReviewThreads({ o, role, compact = false, readOnly = false }: { o: Order; role: 'client' | 'owner'; compact?: boolean; readOnly?: boolean }) {
   const { replyReview, setReviewStatus } = useStore()
   const [reply, setReply] = useState<Record<number, string>>({})
   const [voiceFor, setVoiceFor] = useState<number | null>(null)
@@ -85,7 +85,7 @@ export function ReviewThreads({ o, role, compact = false }: { o: Order; role: 'c
                         {(a.replies ?? []).map((r) => <li key={r.id} className="text-[13px]"><p><b>{r.from === 'owner' ? 'Studio' : 'Khách hàng'}</b> <span className="text-xs text-ink-3">· {when(r.t)}</span></p><p className="text-ink-2">{r.text}</p></li>)}
                       </ol>
                     )}
-                    {role === 'owner' ? (
+                    {readOnly ? null : role === 'owner' ? (
                       <div className="grid gap-2">
                         <label className="flex items-center gap-2 text-xs text-ink-3">Trạng thái
                           <select value={status} disabled={saving} onChange={(e) => changeStatus(a.id, e.target.value as ReviewStatus)} className="ml-auto h-8 border border-line rounded-r px-2 text-[13px] text-ink bg-white">
@@ -96,7 +96,7 @@ export function ReviewThreads({ o, role, compact = false }: { o: Order; role: 'c
                     ) : status === 'confirming' ? (
                       <div className="flex gap-2"><Btn size="s" kind="primary" disabled={saving} onClick={() => changeStatus(a.id, 'resolved')}><Icon name="check" size={13} /> Xác nhận đã ổn</Btn><Btn size="s" disabled={saving} onClick={() => changeStatus(a.id, 'open')}>Mở lại</Btn></div>
                     ) : null}
-                    {status !== 'resolved' && (
+                    {!readOnly && status !== 'resolved' && (
                       <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); send(a.id) }}>
                         <input value={reply[a.id] ?? ''} onFocus={() => setVoiceFor(a.id)} onChange={(e) => setReply({ ...reply, [a.id]: e.target.value })} placeholder={role === 'owner' ? 'Trả lời khách…' : 'Trao đổi thêm…'} className="min-w-0 flex-1 h-9 px-2.5 border border-line rounded-r text-[13px] outline-none focus:border-accent" />
                         <button type="button" onClick={() => { setVoiceFor(a.id); voice.toggle() }} disabled={!voice.supported} aria-label="Nói nội dung trả lời" className={`size-9 rounded-r grid place-items-center disabled:opacity-30 ${voice.listening && voiceFor === a.id ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={14} /></button>

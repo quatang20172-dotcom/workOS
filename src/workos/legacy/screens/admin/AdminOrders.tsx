@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CATALOG, findService, type ServiceCode } from '../../lib/catalog'
 import { navigate } from '../../router'
+import { jobHref } from '../../lib/job-detail'
+import { downloadOrdersCsv, ordersCsv } from '../../lib/orders-csv'
 import { customerName, orderStatusAdmin, useStore, type Order } from '../../store'
 import { Btn, Empty, Icon, Page, PageHead, day, vnd } from '../../ui'
 
@@ -26,17 +28,12 @@ export default function AdminOrders() {
     .sort((a, b) => sort === 'total' ? b.o.price.total - a.o.price.total : sort === 'margin' ? (b.margin ?? -1) - (a.margin ?? -1) : b.o.createdAt - a.o.createdAt), [db, g, svc, cust, q, sort])
   const sum = rows.reduce((s, r) => s + r.o.price.total, 0), got = rows.reduce((s, r) => s + r.o.paid, 0)
 
-  const exportCsv = () => {
-    const head = ['Mã', 'Khách', 'Dịch vụ', 'Tổng', 'Đã trả', 'Còn lại', 'Trạng thái', 'Ngày tạo']
-    const lines = rows.map(({ o }) => [o.code, customerName(db, o.customer), findService(o.service)!.name, o.price.total, o.paid, o.price.total - o.paid, orderStatusAdmin(o), new Date(o.createdAt).toISOString().slice(0, 10)])
-    const csv = '\ufeff' + [head, ...lines].map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n')
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `don-hang-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
-  }
+  const exportCsv = () => downloadOrdersCsv(ordersCsv(rows.map(row => row.o), id => customerName(db, id), code => findService(code)?.name ?? code, orderStatusAdmin))
   const sel = 'h-8 max-md:h-11 px-2 border border-line rounded-r text-[13px] bg-white'
 
   return (
     <Page max={1280}>
-      <PageHead title="Đơn hàng" sub={`${rows.length} đơn · giá trị ${vnd(sum)} · đã thu ${vnd(got)}`} end={<Btn onClick={exportCsv} disabled={!rows.length}><Icon name="file" size={14} /> Xuất CSV</Btn>} />
+      <PageHead title="Đơn & thanh toán" sub={`${rows.length} đơn · giá trị ${vnd(sum)} · đã thu ${vnd(got)}`} end={<Btn onClick={exportCsv} disabled={!rows.length}><Icon name="file" size={14} /> Xuất CSV</Btn>} />
       <div className="grid gap-3">
         <div className="flex gap-1 flex-wrap">{GROUPS.map(([l, fn], i) => <button key={l} type="button" aria-pressed={g === i} onClick={() => setG(i)} className={`h-8 max-md:h-10 px-3 rounded-r text-[13px] ${g === i ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l} <span className="text-ink-3 font-normal">{db.orders.filter(fn).length}</span></button>)}</div>
         <div className="flex gap-2 flex-wrap">
@@ -50,8 +47,8 @@ export default function AdminOrders() {
             <table className="w-full text-[13px] border-collapse min-w-[860px]">
               <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Khách</th><th>Dịch vụ</th><th className="text-right">Tổng</th><th className="text-right">Đã trả</th><th className="text-right">Còn lại</th><th>Trạng thái</th><th className="text-right">Biên lãi</th><th className="text-right">Ngày</th></tr></thead>
               <tbody>{rows.map(({ o, margin }) => (
-                <tr key={o.code} onClick={() => navigate(`/admin/viec/${o.code}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
-                  <td className="font-mono text-xs">{o.code}</td>
+                <tr key={o.code} onClick={() => navigate(jobHref(o.code, 'thanh-toan'))} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
+                  <td className="font-mono text-xs"><a href={jobHref(o.code, 'thanh-toan')} onClick={e => e.stopPropagation()} className="hover:underline">{o.code}</a></td>
                   <td><a href={`#/admin/khach-hang/${o.customer}`} onClick={(e) => e.stopPropagation()} className="hover:underline underline-offset-4">{customerName(db, o.customer)}</a></td>
                   <td>{findService(o.service)!.name}</td>
                   <td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>

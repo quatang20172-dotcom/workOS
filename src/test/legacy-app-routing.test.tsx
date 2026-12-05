@@ -37,6 +37,7 @@ vi.mock('@/workos/legacy/screens/client/Payment', () => ({ default: (props: { se
 vi.mock('@/workos/legacy/screens/client/Orders', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Orders">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/client/OrderDetail', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="OrderDetail">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/client/Revise', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Revise">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/JobDetail', () => ({ default: (props: { o: { code: string }; tab?: string }) => <div data-testid="JobDetail">{JSON.stringify({ code: props.o.code, tab: props.tab })}</div> }))
 vi.mock('@/workos/legacy/screens/admin/AdminDashboard', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="AdminDashboard">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/admin/Approvals', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Approvals">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/admin/Jobs', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Jobs">{JSON.stringify(props)}</div> }))
@@ -88,9 +89,13 @@ describe('Legacy hub routing', () => {
     expect(screen.queryByTestId('Approvals')).toBeNull()
   })
   it('keeps order and customer detail identifiers out of tab selection', async () => {
+    // B15: an order code under Sản xuất opens the canonical job detail page.
+    const orders = state.db.orders
+    state.db.orders = [{ code: 'AIS-1' }] as never
     window.history.replaceState(null, '', '/#/admin/viec/AIS-1')
     render(<App />)
-    expect(screen.getByTestId('Jobs').textContent).toContain('AIS-1')
+    expect(screen.getByTestId('JobDetail').textContent).toContain('AIS-1')
+    state.db.orders = orders
     window.location.hash = '/admin/khach-hang/customer'
     fireEvent(window, new HashChangeEvent('hashchange'))
     await waitFor(() => expect(screen.getByTestId('Customers').textContent).toContain('customer'))

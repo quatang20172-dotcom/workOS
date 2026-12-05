@@ -6,10 +6,10 @@ import { canReadOriginal, customerPreviewVisible, deliveryInput, deliveryMimeTyp
 import { APIError } from '../payload-lite'
 import type { User } from '../types'
 
-async function context(code: string) {
+async function context(code: string, receipt = false) {
   const user = await appAuth.currentUser() as User | null
   if (!user || user.active === false) throw new APIError('Vui lòng đăng nhập lại.', 401)
-  const staff = hasStaffPermission(user, 'work.read') || hasStaffPermission(user, 'work.manage') || hasStaffPermission(user, 'approvals.manage')
+  const staff = hasStaffPermission(user, 'work.read') || hasStaffPermission(user, 'work.manage') || hasStaffPermission(user, 'approvals.manage') || receipt && (hasStaffPermission(user, 'orders.read') || hasStaffPermission(user, 'finance.manage'))
   const payload = await getPayloadClient()
   const found = await payload.find({ collection: 'orders', where: { code: { equals: code } }, limit: 1, depth: 0, user, overrideAccess: false })
   const order = found.docs[0]
@@ -67,7 +67,7 @@ export async function assignOrderReviewer(input: unknown) {
   return { ok: true }
 }
 export async function getOrderReceipt(code: string) {
-  const { payload, order, user } = await context(code)
+  const { payload, order, user } = await context(code, true)
   const settings = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true })
   const payments = await payload.find({ collection: 'payments', where: { and: [{ order: { equals: order.id } }, { status: { equals: 'paid' } }] }, limit: 0, depth: 0, user, overrideAccess: false })
   return { code: order.code, brand: order.brand, business: String(settings.businessName || 'AI Studio'), total: Number(order.total), paid: Number(order.paid), payments: payments.docs.map(p => ({ reference: p.reference, amount: Number(p.amount), date: p.paidAt, kind: p.kind })) }

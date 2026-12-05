@@ -18,6 +18,7 @@ export const ADMIN_NAV: NavItem[] = [
   item('viec', 'Sản xuất', 'Vận hành', 'box', [
     tab('bang-viec', 'Bảng việc', 'Jobs', 'work.read', 'work.manage', 'approvals.manage'),
     tab('don-hang', 'Đơn & thanh toán', 'AdminOrders', 'orders.read'),
+    tab('viec-qua-chat', 'Việc qua chat', 'WorkRequests', 'work.read', 'work.manage', 'approvals.manage'),
     tab('doi-tac', 'Đối tác', 'ModulePartners', 'partners.manage'),
   ]),
   item('khach-hang', 'Khách hàng', 'Kinh doanh', 'user', [

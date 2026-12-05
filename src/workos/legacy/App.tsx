@@ -26,6 +26,8 @@ import Revise from './screens/client/Revise'
 import AdminDashboard from './screens/admin/AdminDashboard'
 import Approvals from './screens/admin/Approvals'
 import Jobs from './screens/admin/Jobs'
+import JobDetail from './screens/admin/JobDetail'
+import { WorkRequests } from './components/WorkRequests'
 import Inbox from './screens/admin/Inbox'
 import AdminOrders from './screens/admin/AdminOrders'
 import Customers from './screens/admin/Customers'
@@ -97,6 +99,11 @@ function Router() {
     if (definition && (!section || !canNav(db, ROUTE_PERMISSION[a ?? '']))) return <Shell admin active={a ?? ''}><NoAccess /></Shell>
     if (!definition) return <Shell admin active={a ?? ''}><NotFound /></Shell>
     if (!a) return <Shell admin active="">{db.session.staff === 'specialist' ? <SpecialistHome /> : <AdminDashboard />}</Shell>
+    if (a === 'viec' && id && !definition.tabs.some(t => t.slug === id)) {
+      const allowed = canStaff(db, 'work.read') || canStaff(db, 'work.manage') || canStaff(db, 'approvals.manage') || canStaff(db, 'orders.read')
+      const order = db.orders.find(o => o.code === id)
+      return <Shell admin active={a}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={r[3]} /> : <NotFound />}</Shell>
+    }
     const explicit = definition.tabs.find(t => t.slug === id)
     // Non-tab identifiers retain the legacy detail route semantics.
     const detailTab = a === 'hop-thu' ? 'hoi-thoai' : a === 'viec' ? 'bang-viec' : a === 'khach-hang' ? 'danh-sach' : null
@@ -108,7 +115,8 @@ function Router() {
     const content = key === 'PendingWork' ? <PendingWork />
       : key === 'Inbox' ? <Inbox selected={selected} selectedWork={explicit ? r[4] : r[3]} />
       : key === 'Approvals' ? <Approvals selected={selected} />
-      : key === 'Jobs' ? <Jobs selected={selected} mine={db.session.staff === 'specialist'} />
+      : key === 'Jobs' ? <Jobs mine={db.session.staff === 'specialist'} />
+      : key === 'WorkRequests' ? <WorkRequests staff selectedId={selected} />
       : key === 'AdminOrders' ? <AdminOrders />
       : key === 'ModulePartners' ? <ModulePartners selected={selected === 'viec' ? r[4] : selected} />
       : key === 'Customers' ? <Customers selected={selected} />
