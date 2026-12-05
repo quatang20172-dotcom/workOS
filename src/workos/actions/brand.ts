@@ -8,3 +8,7 @@ export const archiveBrandKit: typeof S.archiveBrandKit = (...args: unknown[]) =>
 export const brandKitDigest: typeof S.brandKitDigest = (...args: unknown[]) => rpc('brand', 'brandKitDigest', args) as never
 export const uploadBrandMedia: typeof S.uploadBrandMedia = (...args: unknown[]) => rpc('brand', 'uploadBrandMedia', args) as never
 export const getBrandMediaUrl: typeof S.getBrandMediaUrl = (...args: unknown[]) => rpc('brand', 'getBrandMediaUrl', args) as never
+
+export const getOrderBrandAssistant: typeof S.getOrderBrandAssistant = (...args: unknown[]) => rpc('brand', 'getOrderBrandAssistant', args) as never
+export const checkOrderBrandDraft: typeof S.checkOrderBrandDraft = (...args: unknown[]) => rpc('brand', 'checkOrderBrandDraft', args) as never
+export const setOrderAiCostCap: typeof S.setOrderAiCostCap = (...args: unknown[]) => rpc('brand', 'setOrderAiCostCap', args) as never

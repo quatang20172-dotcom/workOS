@@ -74,8 +74,8 @@ export async function stopExternalRuntime(runtime: RuntimeConfig, remoteAgentId:
   const result = await responseJson(await request(runtime, `/api/agents/${encodeURIComponent(remoteAgentId)}/chat/stop`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(10000) }))
   return z.object({ ok: z.literal(true) }).safeParse(result).success
 }
-export async function executeExternalRuntime(runtime: RuntimeConfig, input: { instructions: string; prompt: string; runId: string; remoteAgentId: string; onRemoteRun?: (id: string, cost?: number) => Promise<void> }, active: () => Promise<boolean>) {
-  if (runtime.kind === 'agentrun') return executeAgentRun({ base: runtime.gatewayUrl, token: runtime.hasToken ? await storedRuntimeToken(runtime.id) : undefined, agentId: input.remoteAgentId || process.env.AGENTRUN_AGENT_ID || '', instructions: input.instructions, prompt: input.prompt, active, onRun: input.onRemoteRun })
+export async function executeExternalRuntime(runtime: RuntimeConfig, input: { instructions: string; maxCostUsd?: number; prompt: string; runId: string; remoteAgentId: string; onRemoteRun?: (id: string, cost?: number) => Promise<void> }, active: () => Promise<boolean>) {
+  if (runtime.kind === 'agentrun') return executeAgentRun({ base: runtime.gatewayUrl, token: runtime.hasToken ? await storedRuntimeToken(runtime.id) : undefined, agentId: input.remoteAgentId || process.env.AGENTRUN_AGENT_ID || '', instructions: input.instructions, maxCostUsd: input.maxCostUsd, prompt: input.prompt, active, onRun: input.onRemoteRun })
   if (runtime.kind === 'openclaw') {
     const ctl = new AbortController()
     const deadline = setTimeout(() => ctl.abort(), 110000)

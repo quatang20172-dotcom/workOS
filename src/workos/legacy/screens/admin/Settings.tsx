@@ -1,82 +1,57 @@
-import { ProductionSettingsPanel } from '../../components/ProductionPlanning'
-import { useState, useTransition } from 'react'
-import { updateManagedSettings } from '@/workos/actions/staff'
-import { defaultSettings, useStore, type Settings as S } from '../../store'
-import { Btn, Icon, Page, PageHead } from '../../ui'
+import { useStore, type Settings as LegacySettings } from '../../store'
+import { useEffect, useState } from 'react'
+import { getAdminSettings, saveAdminSettings, checkPaymentSettings } from '@/workos/actions/adminSettings'
+import { settingsSections, settingsLabels, sectionValues, type SettingsSection } from '@/workos/lib/admin-settings'
+import { Btn, Page, PageHead } from '../../ui'
 import { StickySaveBar } from '../../components/SettingsLayout'
+import { ProductionSettingsPanel } from '../../components/ProductionPlanning'
+import { useUnsavedSettings } from '../../components/useUnsavedSettings'
 
-const Row = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
-  <div className="grid grid-cols-[minmax(0,1fr)_240px] max-sm:grid-cols-1 gap-x-6 gap-y-1.5 py-3 border-t border-line first:border-t-0 items-center"><div><p className="text-[13px] font-medium">{label}</p>{hint && <p className="text-xs text-ink-3">{hint}</p>}</div><div>{children}</div></div>
-)
-const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (
-  <button type="button" role="switch" aria-label={label} aria-checked={on} onClick={() => onChange(!on)} className={`w-9 h-5 rounded-full relative transition-colors ${on ? 'bg-accent' : 'bg-line'}`}><span className={`absolute top-0.5 size-4 rounded-full bg-background transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} /></button>
-)
-
+type Snapshot = Awaited<ReturnType<typeof getAdminSettings>>
+const field = 'w-full min-w-0 min-h-11 px-3 border border-line rounded-r bg-background text-sm'
 export default function Settings({ section = 'doanh-nghiep' }: { section?: string }) {
-  const { db, saveSettings } = useStore()
-  const [f, setF] = useState<S>(db.settings)
-  const [saved, setSaved] = useState(false)
-  const [saving, startSaving] = useTransition()
+  const { saveSettings } = useStore()
+  const [data, setData] = useState<Snapshot | null>(null)
+  const [draft, setDraft] = useState<Record<string, unknown>>({})
   const [error, setError] = useState('')
-  const dirty = JSON.stringify(f) !== JSON.stringify(db.settings)
-  const set = <K extends keyof S>(k: K, v: S[K]) => { setF({ ...f, [k]: v }); setSaved(false) }
-  const num = (k: keyof S, min: number, max: number) => (e: React.ChangeEvent<HTMLInputElement>) => set(k, Math.min(max, Math.max(min, Number(e.target.value.replace(/\D/g, '')) || 0)) as never)
-  const field = 'h-8 max-md:h-11 px-2.5 border border-line rounded-r text-[13px] outline-none focus:border-accent w-full'
-  return (
-    <Page max={880}>
-      <PageHead title="Cài đặt" sub="Áp dụng cho báo giá và thanh toán mới; không thay đổi đơn đã tạo." />
-
-      <section hidden={section !== 'thanh-toan'} className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Thanh toán</h2>
-        <Row label="Tỷ lệ cọc" hint="Tỷ lệ thanh toán trước để bắt đầu đơn; đề xuất 50%"><div className="flex items-center gap-2"><input type="range" min={20} max={100} step={10} value={f.depositPct} onChange={(e) => set('depositPct', Number(e.target.value))} className="flex-1 accent-accent" aria-label="Tỷ lệ cọc" /><span className="font-mono text-[13px] w-10 text-right">{f.depositPct}%</span></div></Row>
-        <Row label="Đơn nhỏ trả 100%" hint="Đơn dưới mức này thu đủ một lần"><input value={f.smallOrder.toLocaleString('vi-VN')} onChange={num('smallOrder', 0, 10_000_000)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
-        <Row label="Giá lượt sửa thêm"><input value={f.extraRevision.toLocaleString('vi-VN')} onChange={num('extraRevision', 0, 5_000_000)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
-        <Row label="Mã QR hết hạn sau" hint="phút"><input value={f.qrTtlMin} onChange={num('qrTtlMin', 5, 60)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
-        <Row label="Báo giá hiệu lực" hint="giờ"><input value={f.quoteTtlH} onChange={num('quoteTtlH', 1, 168)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
-        <Row label="Cổng thanh toán" hint="Nhà cung cấp nhận và đối soát thanh toán chuyển khoản">
-          <div role="group" className="flex p-0.5 gap-0.5 border border-line rounded-r">{(['payOS', 'SePay'] as const).map((g) => <button key={g} type="button" aria-pressed={f.gateway === g} onClick={() => set('gateway', g)} className={`flex-1 h-7 max-md:h-10 rounded text-xs ${f.gateway === g ? 'bg-hover font-medium' : 'text-ink-2'}`}>{g}</button>)}</div>
-        </Row>
-        <Row label="Ngân hàng nhận"><input value={f.bankName} onChange={(e) => set('bankName', e.target.value)} className={field} /></Row>
-        <Row label="Số tài khoản"><input value={f.bankAccount} onChange={(e) => set('bankAccount', e.target.value)} className={`${field} font-mono`} /></Row>
-        <Row label="Chủ tài khoản"><input value={f.accountName} onChange={(e) => set('accountName', e.target.value.toUpperCase())} className={field} /></Row>
-      </section>
-
-      <section hidden={section !== 'ai-chi-phi'} className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Trợ lý AI & chi phí</h2>
-        <Row label="Trợ lý AI trả lời khách" hint="Tắt: mọi tin nhắn chuyển thẳng vào hộp thư"><Toggle label="Trợ lý AI" on={f.aiEnabled} onChange={(v) => set('aiEnabled', v)} /></Row>
-        <Row label="Trần chi phí model + tool" hint="Tỷ lệ chi phí AI và công cụ trên giá đơn; cảnh báo ở Tài chính khi vượt"><div className="flex items-center gap-2"><input type="range" min={5} max={30} value={f.modelBudgetPct} onChange={(e) => set('modelBudgetPct', Number(e.target.value))} className="flex-1 accent-accent" aria-label="Trần chi phí" /><span className="font-mono text-[13px] w-10 text-right">{f.modelBudgetPct}%</span></div></Row>
-        <a href="#/admin/agent" className="text-sm text-accent inline-block py-3">Mở Studio AI</a>
-      </section>
-
-      <section hidden={section !== 'doanh-nghiep'} className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Doanh nghiệp</h2>
-        <Row label="Tên hiển thị trên hóa đơn"><input value={f.businessName} onChange={(e) => set('businessName', e.target.value)} className={field} /></Row>
-        <Row label="Mã số thuế"><input aria-label="Mã số thuế" value={f.taxId ?? ''} onChange={e => set('taxId', e.target.value)} className={field} /></Row>
-        <Row label="Liên hệ hỗ trợ (Zalo/email)" hint="Hiển thị trong hộp thoại Quên mật khẩu để khách liên hệ Studio, ví dụ: Zalo 0901 234 567 hoặc hotro@studio.vn"><input aria-label="Liên hệ hỗ trợ (Zalo/email)" placeholder="Zalo 0901 234 567 hoặc hotro@studio.vn" value={f.supportContact ?? ''} onChange={e => set('supportContact', e.target.value)} className={field} /></Row>
-        <Row label="Giờ làm việc của chuyên viên"><input value={f.hours} onChange={(e) => set('hours', e.target.value)} className={field} /></Row>
-      </section>
-
-      <section hidden={section !== 'thong-bao'} className="border border-line rounded-r2 px-5 py-2">
-        <h2 className="text-sm pt-3 pb-1">Thông báo cho khách mới</h2>
-        <p className="text-xs text-ink-3">Khách hiện tại giữ tùy chọn riêng. Bật tùy chọn không thay thế việc kết nối kênh gửi.</p>
-        {(['draft', 'payment', 'marketing'] as const).map((key, i) => <Row key={key} label={['Bản nháp cần duyệt', 'Thanh toán', 'Tin ưu đãi'][i]}><Toggle label={['Bản nháp cần duyệt', 'Thanh toán', 'Tin ưu đãi'][i]} on={(f.notificationDefaults ?? { draft: true, payment: true, marketing: false })[key]} onChange={value => set('notificationDefaults', { draft: true, payment: true, marketing: false, ...f.notificationDefaults, [key]: value })} /></Row>)}
-      </section>
-
-      {section === 'doanh-nghiep' && <ProductionSettingsPanel />}
-
-      <StickySaveBar reason={saving ? 'Đang lưu cài đặt…' : !dirty ? 'Chưa có thay đổi để lưu.' : undefined}>
-        <Btn kind="primary" disabled={!dirty || saving} onClick={() => startSaving(async () => {
-          setError('')
-          try {
-          const result = await updateManagedSettings(f)
-          if (!result.ok) { setError(result.error); return }
-          saveSettings({ ...result.settings, simSpeed: f.simSpeed })
-          setF({ ...f, ...result.settings })
-          setSaved(true)
-          } catch { setError('Không lưu được cài đặt. Vui lòng thử lại.') }
-        })}>{saving ? 'Đang lưu…' : 'Lưu cài đặt'}</Btn>
-        {dirty && <Btn kind="plain" disabled={saving} onClick={() => setF(db.settings)}>Hoàn tác</Btn>}
-        {saved && !dirty && <span role="status" className="text-[13px] text-ok inline-flex items-center gap-1"><Icon name="check" size={14} /> Đã lưu</span>}
-        <Btn kind="plain" className="ml-auto" disabled={saving} onClick={() => { if (window.confirm('Đưa tất cả cài đặt về mặc định? Bạn cần lưu để áp dụng.')) { setF(defaultSettings()); setSaved(false) } }}>Về mặc định</Btn>
-      </StickySaveBar>
-      {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
-    </Page>
-  )
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState<{ section: string; at: string } | null>(null)
+  const recorded = data?.audit.slice().reverse().find(entry => entry.section === section)
+  const savedAt = saved?.section === section ? saved.at : recorded ? new Date(recorded.at).toLocaleTimeString('vi-VN') : ''
+  const [payment, setPayment] = useState('')
+  const key = Object.hasOwn(settingsSections, section) ? section as SettingsSection : null
+  const config = key ? settingsSections[key] : null
+  const baseline = key && data ? data.sections[key] : {}
+  const dirty = Boolean(data && key && JSON.stringify(draft) !== JSON.stringify(baseline))
+  useUnsavedSettings(dirty)
+  async function load() { setError(''); try { setData(await getAdminSettings()) } catch (e) { setError(e instanceof Error ? e.message : 'Không tải được cài đặt.') } }
+  useEffect(() => { void load() }, [])
+  useEffect(() => { setDraft(key && data ? data.sections[key] : {}) }, [key, data])
+  const parsed = config?.schema.safeParse(draft)
+  const issues = parsed && !parsed.success ? parsed.error.issues : []
+  const set = (name: string, value: unknown) => setDraft(old => ({ ...old, [name]: value }))
+  async function save() {
+    if (!key || !parsed?.success || busy) return
+    setBusy(true); setError('')
+    try { const result = await saveAdminSettings({ section: key, values: draft, expected: baseline }); setData(result); saveSettings(result.sections[key] as Partial<LegacySettings>); setSaved({ section: key, at: new Date().toLocaleTimeString('vi-VN') }) }
+    catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được cài đặt.') }
+    finally { setBusy(false) }
+  }
+  return <Page max={880}><PageHead title={config?.label ?? 'Dữ liệu'} sub={config?.description ?? 'Xuất các mục cài đặt và đọc 200 thay đổi gần nhất; không chứa khóa bí mật.'} />
+    {error && <p role="alert" className="text-sm text-warn">{error} <Btn onClick={() => void load()}>Thử tải lại</Btn></p>}
+    {!data && !error && <p role="status">Đang tải cài đặt…</p>}
+    {data && config && <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void save() }}>
+      {Object.entries(draft).map(([name, value]) => <div key={name} className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,280px)] gap-2 border-b border-line py-3">
+        <label htmlFor={`setting-${name}`} className="text-sm">{settingsLabels[name] ?? 'Tùy chọn thông báo'}</label>
+        <div className="min-w-0">{name === 'notificationDefaults' ? <fieldset className="grid gap-3"><legend className="sr-only">Thông báo mặc định</legend>{Object.entries(value as Record<string, boolean>).map(([n, on]) => <label key={n} className="flex gap-2 text-sm min-h-11 items-center"><input type="checkbox" checked={on} onChange={e => set(name, { ...(value as object), [n]: e.target.checked })} />{({ draft: 'Bản nháp cần duyệt', payment: 'Thanh toán', marketing: 'Ưu đãi' } as Record<string, string>)[n]}</label>)}</fieldset> : typeof value === 'boolean' ? <input id={`setting-${name}`} type="checkbox" checked={value} onChange={e => set(name, e.target.checked)} className="size-6" /> : name === 'gateway' ? <select id={`setting-${name}`} className={field} value={String(value)} onChange={e => set(name, e.target.value)}><option>payOS</option><option>SePay</option></select> : <input id={`setting-${name}`} aria-invalid={issues.some(i => i.path[0] === name)} aria-describedby={`hint-${name}`} className={field} type={typeof value === 'number' ? 'number' : 'text'} value={String(value ?? '')} onChange={e => set(name, typeof value === 'number' ? (e.target.value === '' ? NaN : Number(e.target.value)) : e.target.value)} />}
+          <p id={`hint-${name}`} className="text-xs text-ink-3 mt-1 break-words">Mặc định: {JSON.stringify(sectionValues(key!, {})[name])}</p>
+          {issues.filter(i => i.path[0] === name).map((i, n) => <p key={n} role="alert" className="text-xs text-warn">Giá trị chưa hợp lệ: {i.message}</p>)}
+        </div></div>)}
+      {key === 'thanh-toan' && <div className="grid gap-2"><p className="text-sm">payOS: {data.configured.payOS ? 'Đã cấu hình' : 'Chưa cấu hình'} · SePay: {data.configured.SePay ? 'Đã cấu hình' : 'Chưa cấu hình'}</p><Btn type="button" disabled={busy} onClick={async () => { setBusy(true); try { const result = await checkPaymentSettings(); setData({ ...data, configured: result.configured }); setPayment(result.message) } catch (e) { setError(e instanceof Error ? e.message : 'Không kiểm tra được.') } finally { setBusy(false) } }}>Kiểm tra cấu hình</Btn><p role="status" className="text-xs text-ink-3">{payment}</p></div>}
+      {key === 'ai-chi-phi' && <a href="#/admin/agent">Cấu hình trợ lý và mặc định dịch vụ/giai đoạn →</a>}
+      <StickySaveBar><Btn type="submit" kind="primary" disabled={busy || !dirty || !parsed?.success}>{busy ? 'Đang lưu…' : 'Lưu mục này'}</Btn><Btn type="button" disabled={busy} onClick={() => { if (window.confirm('Khôi phục mặc định cho mục này? Thay đổi chỉ được áp dụng khi bạn lưu.')) setDraft(sectionValues(key!, {})) }}>Khôi phục mặc định</Btn>{dirty && <Btn type="button" onClick={() => setDraft(baseline)}>Hoàn tác</Btn>}<span role="status" className="text-xs">{dirty ? 'Có thay đổi chưa lưu' : savedAt ? `Đã lưu lúc ${savedAt}` : 'Chưa có thay đổi'}</span></StickySaveBar>
+    </form>}
+    {data && section === 'du-lieu' && <><Btn onClick={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(data.sections, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'studio-settings.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }}>Xuất cài đặt JSON</Btn><h2 className="text-sm">Nhật ký thay đổi cài đặt</h2>{!data.audit.length && <p>Chưa có thay đổi được ghi nhận.</p>}<ul className="grid gap-3">{data.audit.slice().reverse().map(a => <li key={a.id} className="border-b border-line text-sm pb-3 min-w-0"><b>{settingsSections[a.section]?.label ?? a.section}</b><p>{a.actor} · {new Date(a.at).toLocaleString('vi-VN')}</p><details><summary>Trước / sau</summary><pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify({ before: a.before, after: a.after }, null, 2)}</pre></details></li>)}</ul></>}
+    {key === 'doanh-nghiep' && <ProductionSettingsPanel />}
+  </Page>
 }

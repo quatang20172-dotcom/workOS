@@ -47,7 +47,7 @@ export async function validateBrandAssets(kit: BrandKit) {
   }
 }
 
-export async function digestForKit(kit: BrandKit, signed = true) {
+export async function digestForKit(kit: BrandKit, signed = true, full = false) {
   const parsed = brandKitInput.parse(Object.fromEntries(Object.keys(brandKitInput.shape).map(key => [key, kit[key as keyof BrandKit]])))
   const urls: string[] = []
   if (signed) {
@@ -57,7 +57,7 @@ export async function digestForKit(kit: BrandKit, signed = true) {
       if (asset.customer === kit.customer && asset.storagePath) urls.push(await payload.signedUrl(asset.storagePath, 300))
     }
   }
-  return formatBrandDigest(parsed, urls)
+  return formatBrandDigest(parsed, urls, full ? 40000 : 1500)
 }
 
 export async function quoteBrand(customer: string, requested?: string | null) {

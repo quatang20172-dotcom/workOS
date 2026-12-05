@@ -19,7 +19,7 @@ export function AgentMemoryPanel({ data }: { data: ModuleSnapshot }) {
   const [body, setBody] = useState('')
   const [correction, setCorrection] = useState('')
   const [note, setNote] = useState('')
-  const load = useCallback(async () => setMemories(await listAgentMemories()), [])
+  const load = useCallback(async () => setMemories((await listAgentMemories()).filter(m => data.agents.some(a => a.id === m.agent))), [data.agents])
   useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : 'Không tải được bộ nhớ.')) }, [load])
   async function perform(action: () => Promise<unknown>) {
     if (busy) return

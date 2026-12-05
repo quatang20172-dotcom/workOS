@@ -1,3 +1,4 @@
+import { orderAiCap } from './brand-assistant-policy'
 import { feedbackInput } from './post-completion-policy'
 import { quoteBrand, digestForKit } from './brand-service.server'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
@@ -27,6 +28,7 @@ export const Orders: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ data, operation, originalDoc, req }) => {
+        if (data.aiCostCapUsd !== undefined) data.aiCostCapUsd = orderAiCap.parse(data.aiCostCapUsd)
         const user = req.user as { collection?: string; id?: string | number; role?: string } | null
         if (operation === 'create' && user?.collection === 'users' && user.role === 'customer') {
           data.customer = user.id
@@ -131,6 +133,7 @@ export const Orders: CollectionConfig = {
     { name: 'quote', type: 'relationship', relationTo: 'quotes', access: { update: permittedField('work.manage') } },
     { name: 'service', type: 'relationship', relationTo: 'services' as never, required: true, access: { update: permittedField('work.manage') } },
     { name: 'reviewer', type: 'relationship', relationTo: 'users', access: { create: permittedField('work.manage'), update: permittedField('work.manage') } },
+    { name: 'aiCostCapUsd', type: 'number', access: { read: permittedField('work.read'), create: permittedField('work.manage'), update: permittedField('work.manage') } },
     { name: 'brandKit', type: 'relationship', relationTo: 'brand-kits', access: { update: () => false } },
     { name: 'brandDigest', type: 'textarea', access: { update: () => false } },
     { name: 'brandSnapshot', type: 'json', access: { read: () => false, update: () => false } },

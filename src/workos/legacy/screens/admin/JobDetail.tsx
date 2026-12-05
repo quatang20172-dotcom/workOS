@@ -1,3 +1,4 @@
+import { OrderBrandAssistant } from '../../components/OrderBrandAssistant'
 import { ProductionAssignment } from '../../components/ProductionPlanning'
 import { defaultJobAgent, jobAgentLabel, jobRunEstimate, vietnameseRole } from '../../lib/admin-presentation'
 import type { AgentRun } from '@/workos/lib/modules'
@@ -86,6 +87,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
         </>}
         {current === 'duyet' && <>
           {o.rejectNote && <p className="text-sm bg-warn/10 rounded-r p-3">Lần trả gần nhất: {o.rejectNote}</p>}
+          <OrderBrandAssistant key={o.code} code={o.code} customer={o.customer} canManage={canStaff(db, 'work.manage')} checkOnly />
           <ReviewRoundPanel o={o} staff />
           <VersionComparison code={o.code} version={o.version} />
           {o.service === 'video' && <SavedVideoProof o={o} />}
@@ -157,6 +159,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
   const [busy, startBusy] = useTransition()
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [costRevision, setCostRevision] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -164,7 +167,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
       if (!alive || !res?.agents) return
       const active = res.agents.filter((a) => a.enabled)
       setAgents(active)
-      setSelectedAgent(defaultJobAgent(active, o.job, o.service, { id: svc.agent, name: personas[svc.agent].name }))
+      setSelectedAgent(defaultJobAgent(active, o.job, o.service, { id: svc.agent, name: personas[svc.agent].name }, res.agentDefaults))
       setRuns(res.runs ?? [])
       setCostCaps(res.runCostCapsUsd ?? {})
     }).catch(() => undefined)
@@ -180,6 +183,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
         <Btn size="s" kind="primary" onClick={() => navigate('/admin/trung-tam-agent')}>Trung tâm trợ lý AI</Btn>
       </div>
 
+      <OrderBrandAssistant code={o.code} customer={o.customer} canManage revision={String(costRevision)} />
       {err && <p role="alert" className="text-xs text-warn bg-warn/10 rounded px-2.5 py-1.5">{err}</p>}
       {msg && <p role="status" className="text-xs text-ok bg-ok/10 rounded px-2.5 py-1.5">{msg}</p>}
 
@@ -285,13 +289,14 @@ function OrderExecutionPanel({ o }: { o: Order }) {
               const res = await runAgent({ agent: selectedAgent, input: prompt.trim(), orderCode: o.code })
               if (res.output) {
                 setAgentOutput(res.output)
+                setRuns(previous => [...previous.filter(run => run.id !== res.id), res])
                 setMsg('Trợ lý AI đã hoàn thành bản nháp.')
               } else if (res.error) {
                 setErr(res.error)
               }
             } catch (e) {
               setErr(e instanceof Error ? e.message : 'Không chạy được trợ lý AI.')
-            }
+            } finally { setCostRevision(value => value + 1) }
           })}><Icon name="spark" size={13} /> {busy ? 'Trợ lý AI đang xử lý…' : 'Chạy trợ lý AI cho đơn này'}</Btn>
           <p className="text-xs text-ink-3">{jobRunEstimate(runs, selectedAgent, costCaps[selectedAgent])}</p></div>
           {!selectedAgent && <p role="status" className="text-xs text-warn">Chưa có trợ lý phù hợp giai đoạn. Hãy chọn trợ lý hoặc cấu hình tại Trung tâm trợ lý AI.</p>}

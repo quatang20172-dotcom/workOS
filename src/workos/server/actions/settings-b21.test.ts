@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), updateGlobal: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), findGlobal: vi.fn(), updateGlobal: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 import { updateManagedSettings } from './staff'
@@ -12,11 +12,12 @@ const input = {
 beforeEach(() => {
   vi.resetAllMocks()
   m.currentUser.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin' })
+  m.findGlobal.mockResolvedValue({})
   m.updateGlobal.mockImplementation(async ({ data }) => data)
 })
 it('preserves the existing settings action payload and global access checks', async () => {
   expect(await updateManagedSettings(input)).toMatchObject({ ok: true, settings: input })
-  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ slug: 'studio-settings', data: input, overrideAccess: false }))
+  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ slug: 'studio-settings', data: expect.objectContaining(input), overrideAccess: false }))
 })
 it('persists business support and notification defaults through the same global', async () => {
   const extra = { taxId: ' 0123456789 ', supportContact: ' support@example.com ', notificationDefaults: { draft: false, payment: true, marketing: false } }

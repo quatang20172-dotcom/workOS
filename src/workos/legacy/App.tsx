@@ -115,6 +115,7 @@ export function Router() {
   if (r[0] === 'admin') {
     if (r[1] === 'dang-nhap' || !db.session.admin) return <Login admin />
     const [, a, id] = r
+    if (a === 'tro-ly') return <Shell admin active="agent">{canStaff(db, 'agents.read') ? <ModuleAgents selectedAgent={id} /> : <NoAccess />}</Shell>
     const definition = ADMIN_NAV.find(n => n.id === (a ?? ''))
     const menu = menuFor(db)
     const section = menu.find(n => n.id === (a ?? ''))

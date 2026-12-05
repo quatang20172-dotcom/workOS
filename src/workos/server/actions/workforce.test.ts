@@ -25,3 +25,14 @@ it('preserves exact arguments for authorized tool reviewers', async () => {
   mocks.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'tool-calls' ? [{ id: 'call', arguments: { amount: 100 }, createdAt: '2026-01-01' }] : [] }))
   expect((await getWorkforce()).calls[0].arguments).toEqual({ amount: 100 })
 })
+
+it('scopes an agent cost report and keeps provider USD separate from credits', async () => {
+  mocks.currentUser.mockResolvedValue({ id: 'reader', role: 'specialist', collection: 'users', permissions: ['agents.read'] })
+  mocks.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'agent-runs' ? [{ id: 'a-run', agent: 'a', remoteCostUsd: 2, tokens: 10 }, { id: 'b-run', agent: 'b', tokens: 99 }] : [] }))
+  const result = await getAgentCostReport(undefined, 'a')
+  expect(result.runs.map(r => r.id)).toEqual(['a-run'])
+  expect(result.runs[0].remoteCostUsd).toBe(2)
+  expect(result.groups[0].tokens).toBe(10)
+  mocks.currentUser.mockResolvedValue({ id: 'c', role: 'customer', collection: 'users' })
+  await expect(getAgentCostReport(undefined, 'a')).rejects.toThrow('chưa được cấp quyền')
+})

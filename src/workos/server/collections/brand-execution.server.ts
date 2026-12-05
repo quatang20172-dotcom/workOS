@@ -11,5 +11,5 @@ export async function orderExecutionBrand(orderId: string) {
   const payload = await getPayloadClient()
   const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true }) as { brandDigest?: string; brandSnapshot?: BrandKit }
   // Re-sign only the media from the immutable snapshot, never read the current kit.
-  return order.brandSnapshot ? digestForKit(order.brandSnapshot) : order.brandDigest ?? ''
+  return order.brandSnapshot ? digestForKit(order.brandSnapshot, true, true) : order.brandDigest ?? ''
 }

@@ -122,11 +122,12 @@ export async function reviewToolCall(input: unknown) {
   await compareDocument('tool-calls', call, { ...call, status: data.approve ? 'approved' : 'denied', approvedBy: u.id, updatedAt: stamp() })
   return { ok: true }
 }
-export async function getAgentCostReport(workRequest?: string) {
+export async function getAgentCostReport(workRequest?: string, agent?: string) {
   if (workRequest) { await user('agents.read'); await user('conversations.manage'); await task(workRequest) }
+  else if (agent) await user('agents.read')
   else await user('finance.read')
-  const runs = (await rows<AgentRun>('agent-runs')).filter(r => !workRequest || r.workRequest === workRequest)
-  return { groups: serviceCosts(runs), apiGroups: apiCosts(runs, await rows<ToolCall>('tool-calls')), runs: runs.map(r => ({ id: r.id, agentName: r.agentName, status: r.status, gatewayRunId: r.gatewayRunId, createdAt: r.createdAt, cost: r.cost, tokens: r.usage?.totalTokens ?? r.tokens })), balance: null, balanceMessage: 'Credit Lovable còn lại: chưa đồng bộ. Chủ workspace kiểm tra Settings → Plans & credits trước bàn giao.', moneyMessage: 'Tiền đã dùng (VND): chưa xác nhận từ chứng từ; không tự quy đổi token hoặc credit thành tiền.' }
+  const runs = (await rows<AgentRun>('agent-runs')).filter(r => (!workRequest || r.workRequest === workRequest) && (!agent || r.agent === agent))
+  return { groups: serviceCosts(runs), apiGroups: apiCosts(runs, await rows<ToolCall>('tool-calls')), runs: runs.map(r => ({ id: r.id, agentName: r.agentName, status: r.status, gatewayRunId: r.gatewayRunId, createdAt: r.createdAt, remoteCostUsd: r.remoteCostUsd, cost: r.cost, tokens: r.usage?.totalTokens ?? r.tokens })), balance: null, balanceMessage: 'Credit Lovable còn lại: chưa đồng bộ. Chủ workspace kiểm tra Settings → Plans & credits trước bàn giao.', moneyMessage: 'Tiền đã dùng (VND): chưa xác nhận từ chứng từ; không tự quy đổi token hoặc credit thành tiền.' }
 }
 export async function getWorkServices() {
   await user()

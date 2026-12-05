@@ -1,3 +1,6 @@
+import type { AgentRun } from '@/workos/lib/modules'
+import { checkBrandDraft, orderCostLedger, orderAiCap } from '../collections/brand-assistant-policy'
+import { assistantOrder } from '../collections/order-assistant.server'
 import { z } from 'zod'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { brandKitInput, type BrandKit } from '@/workos/lib/brand-kit'
@@ -63,4 +66,26 @@ export async function getBrandMediaUrl(kitId: string, mediaId: string) {
   const asset = await payload.findByID({ collection: 'brand-media', id: mediaId, overrideAccess: true, depth: 0 }) as { customer: string; storagePath: string }
   if (asset.customer !== kit.customer) throw new APIError('Không tìm thấy tệp.', 404)
   return { url: await payload.signedUrl(asset.storagePath, 300) }
+}
+
+// Order context stays behind the same RPC module as the Brand Kit editor.
+export async function getOrderBrandAssistant(code: string) {
+  const { order, payload } = await assistantOrder(code)
+  const runs = await payload.find({ collection: 'agent-runs', where: { order: { equals: order.id } }, overrideAccess: true, depth: 0, limit: 0, sort: '-createdAt' })
+  return {
+    missing: !order.brandSnapshot,
+    digest: order.brandSnapshot ? await digestForKit(order.brandSnapshot, false, true) : String(order.brandDigest || ''),
+    ledger: orderCostLedger(runs.docs as unknown as AgentRun[], order.id, order.aiCostCapUsd),
+  }
+}
+export async function checkOrderBrandDraft(code: string, draft: string) {
+  const text = z.string().trim().min(1).max(30000).parse(draft)
+  const { order } = await assistantOrder(code)
+  return { issues: checkBrandDraft(text, order.brandSnapshot), advisoryOnly: true as const }
+}
+export async function setOrderAiCostCap(code: string, capUsd: number | null) {
+  const value = orderAiCap.parse(capUsd)
+  const { order, payload, user } = await assistantOrder(code, true)
+  await payload.update({ collection: 'orders', id: order.id, data: { aiCostCapUsd: value }, user, overrideAccess: false, depth: 0 })
+  return { ok: true as const }
 }

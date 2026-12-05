@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react'
-import { HubPage } from '../ui'
+import { useState } from 'react'
 import type { NavTab } from '../nav'
 
 export function SettingsLayout({ tabs, value, children }: { tabs: NavTab[]; value: string; children: ReactNode }) {
-  return <HubPage title="Cài đặt" base="#/admin/cai-dat" tabs={tabs} value={value}>{children}</HubPage>
+  const [mobileOpen, setMobileOpen] = useState(false)
+  return <div className="grid md:grid-cols-[210px_minmax(0,1fr)] gap-5 min-w-0">
+    <nav aria-label="Mục cài đặt" className={`${mobileOpen ? 'max-md:hidden' : ''} grid content-start gap-1 p-3`}>{tabs.map(tab => <a key={tab.slug} aria-current={tab.slug === value ? 'page' : undefined} className={`min-h-11 rounded-r px-3 py-3 text-sm ${tab.slug === value ? 'bg-hover' : ''}`} href={`#/admin/cai-dat/${tab.slug}`} onClick={() => setMobileOpen(true)}>{tab.label}</a>)}</nav>
+    <div className={`${mobileOpen ? '' : 'max-md:hidden'} min-w-0`}><button type="button" className="md:hidden min-h-11 px-4 text-sm" onClick={() => setMobileOpen(false)}>← Các mục cài đặt</button>{children}</div>
+  </div>
 }
 
 export function StickySaveBar({ reason, children }: { reason?: string; children: ReactNode }) {

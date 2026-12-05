@@ -1,0 +1,67 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { checkOrderBrandDraft, getOrderBrandAssistant, setOrderAiCostCap } from '@/workos/actions/brand'
+vi.mock('@/workos/actions/brand', () => ({ getOrderBrandAssistant: vi.fn(), checkOrderBrandDraft: vi.fn(), setOrderAiCostCap: vi.fn() }))
+vi.mock('../screens/client/BrandKits', () => ({ BrandKitPanel: ({ customer }: { customer: string }) => <p>Brand Kit {customer}</p> }))
+import { OrderBrandAssistant } from './OrderBrandAssistant'
+const context = (missing = false) => ({ missing, digest: missing ? '' : 'Màu xanh, font Inter, giọng văn trang trọng', ledger: { entries: [], capUsd: 1, usedUsd: .2, confirmedCredits: 2, estimatedCredits: 3, unknown: 1 } })
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(getOrderBrandAssistant).mockResolvedValue(context())
+  vi.mocked(setOrderAiCostCap).mockResolvedValue({ ok: true })
+})
+afterEach(cleanup)
+it('previews brand context and separates cost units, saving a configurable advisory cap', async () => {
+  render(<OrderBrandAssistant code="ORD" customer="c" canManage />)
+  expect(await screen.findByText(/Đã dùng 0,2 USD \/ trần 1 USD/)).toBeTruthy()
+  expect(screen.getByText(/Màu xanh, font Inter/)).toBeTruthy()
+  expect(screen.getByText(/2 xác nhận \+ 3 ước tính/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Trần cảnh báo USD của đơn'), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu trần' }))
+  await waitFor(() => expect(setOrderAiCostCap).toHaveBeenCalledWith('ORD', 4))
+})
+it('opens the customer Brand Kit when the frozen order has no kit', async () => {
+  vi.mocked(getOrderBrandAssistant).mockResolvedValue(context(true))
+  render(<OrderBrandAssistant code="ORD" customer="customer-a" canManage />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở Brand Kit' }))
+  expect(screen.getByText('Brand Kit customer-a')).toBeTruthy()
+  expect(screen.getByText(/không tự đổi bản chốt/)).toBeTruthy()
+})
+it('checks the current draft with advisory severity labels and clears stale results on edit', async () => {
+  vi.mocked(checkOrderBrandDraft).mockResolvedValue({ advisoryOnly: true, issues: [{ kind: 'forbidden', severity: 'high', text: 'Có từ cấm: cheap.' }] })
+  render(<OrderBrandAssistant code="ORD" customer="c" canManage={false} checkOnly />)
+  await screen.findByText('Làm mới')
+  const button = screen.getByRole('button', { name: 'Kiểm tra thương hiệu' })
+  expect(button).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Bản nháp văn bản'), { target: { value: 'cheap' } })
+  fireEvent.click(button)
+  expect(await screen.findByText('Có từ cấm: cheap.')).toBeTruthy()
+  expect(checkOrderBrandDraft).toHaveBeenCalledWith('ORD', 'cheap')
+  expect(screen.getByText('Cao:')).toBeTruthy()
+  expect(button).not.toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Lưu trần' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Bản nháp văn bản'), { target: { value: 'Updated draft' } })
+  expect(screen.queryByText('Có từ cấm: cheap.')).toBeNull()
+})
+it('offers retry when context loading fails', async () => {
+  vi.mocked(getOrderBrandAssistant).mockRejectedValueOnce(new Error('Không thể tải'))
+  render(<OrderBrandAssistant code="ORD" customer="c" canManage={false} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải')
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+  expect(await screen.findByText(/Đã dùng/)).toBeTruthy()
+})
+
+it('ignores a check response when the draft changed while the request was pending', async () => {
+  let resolve!: (value: Awaited<ReturnType<typeof checkOrderBrandDraft>>) => void
+  vi.mocked(checkOrderBrandDraft).mockImplementationOnce(() => new Promise(done => { resolve = done }))
+  render(<OrderBrandAssistant code="ORD" customer="c" canManage={false} checkOnly />)
+  await screen.findByText('Làm mới')
+  const draft = screen.getByLabelText('Bản nháp văn bản')
+  fireEvent.change(draft, { target: { value: 'old draft' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra thương hiệu' }))
+  await waitFor(() => expect(checkOrderBrandDraft).toHaveBeenCalled())
+  fireEvent.change(draft, { target: { value: 'new draft' } })
+  resolve({ advisoryOnly: true, issues: [{ kind: 'tone', severity: 'warning', text: 'Stale warning' }] })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Kiểm tra thương hiệu' })).not.toBeDisabled())
+  expect(screen.queryByText('Stale warning')).toBeNull()
+})

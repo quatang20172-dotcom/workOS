@@ -32,7 +32,7 @@ export function resolveStudioAiConfig() {
 }
 
 // AI access blocks are persisted; a new process or public chat cannot bypass them.
-export async function moduleAI(input: { instructions: string; prompt: string; tools?: ToolSet }) {
+export async function moduleAI(input: { instructions: string; prompt: string; model?: string; tools?: ToolSet }) {
   const payload = await getPayloadClient()
   const settings = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true })
   if (settings.aiEnabled === false) throw new Error('AI đang tắt trong Cài đặt Studio.')
@@ -45,7 +45,8 @@ export async function moduleAI(input: { instructions: string; prompt: string; to
     return executeAgentRun({ agentId: process.env.AGENTRUN_AGENT_ID.trim(), instructions: input.instructions, prompt: input.prompt })
   }
   if (!cfg) throw new Error('Studio chưa cấu hình khóa AI (OPENAI_API_KEY / GEMINI_API_KEY).')
-  const { apiKey, isLovable, baseURL, model, useChatCompletions } = cfg
+  const { apiKey, isLovable, baseURL, useChatCompletions } = cfg
+  const model = input.model || cfg.model
   try {
     if (useChatCompletions) {
       const provider = createOpenAI({ baseURL, apiKey })

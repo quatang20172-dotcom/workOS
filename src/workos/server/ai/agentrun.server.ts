@@ -68,7 +68,7 @@ export async function cancelAgentRunRemote(base: string | undefined, token: stri
   return true
 }
 export async function executeAgentRun(input: {
-  base?: string; token?: string; agentId: string; instructions: string; prompt: string
+  base?: string; token?: string; maxCostUsd?: number; agentId: string; instructions: string; prompt: string
   active?: () => Promise<boolean>
   onRun?: (id: string, cost?: number) => Promise<void>
 }) {
@@ -78,7 +78,7 @@ export async function executeAgentRun(input: {
   const send = await agentRunConnection(input.base, input.token)
   const deadline = Date.now() + 110000
   const created = z.object({ run_id: remoteId }).safeParse(await send(`/agents/${encodeURIComponent(input.agentId)}/runs`, {
-    method: 'POST', body: JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, effort: 'low', max_cost_usd: agentRunMaxCost() }),
+    method: 'POST', body: JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, effort: 'low', max_cost_usd: Math.min(agentRunMaxCost(), input.maxCostUsd ?? Infinity) }),
   }))
   if (!created.success) throw new Error('AgentRun chưa trả run_id hợp lệ; kiểm tra bảng điều khiển trước khi thử lại.')
   const runId = created.data.run_id

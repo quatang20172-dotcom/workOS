@@ -1,3 +1,5 @@
+import { settingsChange } from '../collections/admin-settings-policy'
+import { sectionValues, type SettingsSection } from '@/workos/lib/admin-settings'
 import { SME_PACKAGES, packageBriefForm, smePackage } from '@/workos/lib/sme-packages'
 // @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
 
@@ -381,9 +383,12 @@ export async function updateManagedSettings(
     !settings.bankName || !settings.bankAccount || !settings.accountName || !settings.businessName || !settings.hours
   ) return { ok: false, error: 'Cài đặt chưa hợp lệ.' }
   const payload = await getPayloadClient()
+  const current = await payload.findGlobal({ slug: 'studio-settings', user: actor as never, overrideAccess: false, depth: 0 })
+  const sections: SettingsSection[] = ['doanh-nghiep', 'bao-gia', 'thanh-toan', 'hoa-don', 'ai-chi-phi', 'thong-bao']
+  const changes = sections.map(section => settingsChange(section, current, sectionValues(section, { ...current, ...settings }), sectionValues(section, current), actor.id)).filter(Boolean)
   const updated = await payload.updateGlobal({
     slug: 'studio-settings',
-    data: settings,
+    data: { ...settings, settingsAudit: [...(current.settingsAudit ?? []), ...changes].slice(-200) },
     depth: 0,
     user: actor as never,
     overrideAccess: false,

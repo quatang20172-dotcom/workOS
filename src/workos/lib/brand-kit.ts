@@ -17,19 +17,21 @@ export type BrandKitData = z.infer<typeof brandKitInput>
 export type BrandKit = BrandKitData & { id: string; archived?: boolean; updatedBy?: string }
 
 // Keep ordering deterministic. Signed URLs are supplied separately and never persisted here.
-export function formatBrandDigest(kit: BrandKitData, logoUrls: string[] = []): string {
+export function formatBrandDigest(kit: BrandKitData, logoUrls: string[] = [], maxLength = 1500): string {
   const lines = [kit.name,
     `Màu: ${kit.colors.map(c => `${c.role} ${c.hex}`).join(', ')}`,
     `Font: ${kit.fonts.map(f => `${f.usage}: ${f.family} (${f.fallback})`).join(', ')}`,
+    `Logo mô tả: ${kit.logos.map(l => `${l.variant}, ${l.onDark ? 'trên nền tối' : 'trên nền sáng'}`).join('; ') || 'Chưa có logo'}`,
     `Giọng văn: ${kit.voice.tone}`, `Đối tượng: ${kit.voice.audience}`,
     `Nên dùng: ${kit.voice.doWords.map(w => w.text).join(', ')}`,
     `Từ cấm: ${kit.voice.avoidWords.map(w => w.text).join(', ')}`,
+    `Câu mẫu: ${kit.voice.samplePhrases.map(w => w.text).join('; ')}`,
     ...kit.rules.map(r => `${r.kind === 'do' ? 'Nên' : 'Không'}: ${r.text}`),
   ]
   const logos = logoUrls.length ? `\nLogo: ${logoUrls.join(' ')}` : ''
   // Do not cut a signed URL in half.
   const suffix = logos.length <= 900 ? logos : ''
-  return lines.join('\n').slice(0, 1500 - suffix.length) + suffix
+  return lines.join('\n').slice(0, Math.max(0, maxLength - suffix.length)) + suffix
 }
 
 // Partner work receives only design guidance, never customer IDs or profile contacts.

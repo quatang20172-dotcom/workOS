@@ -1,3 +1,4 @@
+import { agentStage } from '@/workos/lib/agent-settings'
 import type { AgentConfig, AgentRun } from '@/workos/lib/modules'
 import type { Order, Payment } from '../store'
 
@@ -28,8 +29,11 @@ export function jobAgentLabel(agent: AgentConfig) {
 }
 
 /** Prefer the configured assignment; otherwise use stage purpose and service expertise. */
-export function defaultJobAgent(agents: AgentConfig[], job: Order['job'], service: string, assigned?: { id: string; name: string }): string {
+export function defaultJobAgent(agents: AgentConfig[], job: Order['job'], service: string, assigned?: { id: string; name: string }, defaults: Record<string, string> = {}): string {
   const active = agents.filter(a => a.enabled)
+  const stage = agentStage(job)
+  const preferred = defaults[`${service}:${stage}`] || defaults[`*:${stage}`]
+  if (preferred && active.some(a => a.id === preferred)) return preferred
   const configured = assigned && (active.find(a => a.id === assigned.id) ?? active.find(a => fold(a.name) === fold(assigned.name)))
   if (configured) return configured.id
   const quality = ['submitted', 'qc_review', 'pending_approval'].includes(job)

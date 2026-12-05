@@ -34,3 +34,5 @@ export const getShopPortal: typeof S.getShopPortal = (...args) => rpc('modules',
 export const shopUpdateLead: typeof S.shopUpdateLead = (...args) => rpc('modules', 'shopUpdateLead', args)
 export const publicSalesHistory: typeof S.publicSalesHistory = (...args) => rpc('modules', 'publicSalesHistory', args)
 export const bootstrapStudioWorkforce: typeof S.bootstrapStudioWorkforce = (...args) => rpc('modules', 'bootstrapStudioWorkforce', args)
+
+export const setDefaultAgent: typeof S.setDefaultAgent = (...args) => rpc('modules', 'setDefaultAgent', args)
