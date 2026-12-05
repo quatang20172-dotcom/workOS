@@ -1,0 +1,46 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { PendingWorkItem } from '@/workos/lib/pending-work'
+
+const mocks = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock('@/workos/actions/pendingWork', () => ({ listPendingWork: mocks.list }))
+import PendingWork from './PendingWork'
+
+const items: PendingWorkItem[] = Array.from({ length: 6 }, (_, i) => ({
+  id: `item-${i}`, kind: i === 1 ? 'tool' : 'question', title: `Việc số ${i}`,
+  customer: 'customer', customerLabel: 'Khách thử', responsible: 'staff', responsibleLabel: 'Điều phối',
+  waitingSince: null, dueAt: null, overdue: false, href: `#/admin/viec/AIS-${i}`,
+}))
+beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue({ userId: 'staff', items }) })
+afterEach(cleanup)
+
+it('limits the overview to five direct actions with a link to the full hub', async () => {
+  render(<PendingWork compact />)
+  const list = await screen.findByRole('list', { name: 'Việc chờ' })
+  expect(within(list).getAllByRole('link')).toHaveLength(5)
+  expect(screen.queryByText('Việc số 5')).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '#/admin/hop-thu')
+  expect(screen.queryByRole('button', { name: 'Làm mới' })).not.toBeInTheDocument()
+})
+
+it('opens the selected server-provided action and preserves filtering', async () => {
+  render(<PendingWork />)
+  const action = await screen.findByRole('link', { name: 'Mở xử lý' })
+  expect(action).toHaveAttribute('href', items[0].href)
+  fireEvent.click(screen.getByRole('button', { name: /Việc số 1/ }))
+  expect(screen.getByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[1].href)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Loại' }), { target: { value: 'tool' } })
+  expect(within(screen.getByRole('list', { name: 'Việc chờ' })).getAllByRole('button')).toHaveLength(1)
+})
+
+it('offers a next page for an empty queue and retry for a failed request', async () => {
+  mocks.list.mockResolvedValueOnce({ userId: 'staff', items: [] })
+  const { unmount } = render(<PendingWork />)
+  expect(await screen.findByRole('link', { name: 'Xem Sản xuất' })).toHaveAttribute('href', '#/admin/viec')
+  unmount()
+  mocks.list.mockRejectedValueOnce(new Error('Không tải được việc chờ.'))
+  render(<PendingWork />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được việc chờ.')
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+  expect(await screen.findByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[0].href)
+})

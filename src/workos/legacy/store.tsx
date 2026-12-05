@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CATALOG, hydrateCatalog, findPlan, findService, personas, QC_CHECKS, type PersonaId, type Service, type ServiceCode } from './lib/catalog'
 import { emptyIntake, nextReply, type IntakeState } from './lib/intake'
 import { price, type PriceResult } from './lib/pricing'
-import { transition, type JobEvent, type JobState } from './lib/job-machine'
+import { JOB_STAGE_LABELS, transition, type JobEvent, type JobState } from './lib/job-machine'
 import { adapterFor } from './lib/runtime'
 import { NEEDS_PLAN, proposePlan, runTest, salesReply, type AgentCfg, type AgentId, type Tier, TIERS, type ChannelId, type KItem, type Lead, type Plan, type PlanStep, type Runtime, type SalesAgent, type SalesTerms } from './lib/agents'
 import { acceptManagedQuote, persistQuote, persistStaffQuote, rejectManagedQuote } from '@/workos/actions/commerce'
@@ -152,7 +152,7 @@ export function orderLabel(o: Order): { label: string; tone: Tone } {
   return { label: 'Đang thực hiện', tone: 'run' }
 }
 export function adminLabel(j: JobState): string {
-  return ({ queued: 'Xếp hàng', offered: 'Đã offer', assigned: 'Đã nhận', running: 'Đang chạy', input_required: 'Cần input', submitted: 'Đã nộp', qc_review: 'Kiểm tra', pending_approval: 'Chờ duyệt', client_review: 'Khách duyệt', revision_requested: 'Yêu cầu sửa', accepted: 'Đã chấp nhận', completed: 'Hoàn tất', on_hold: 'Tạm dừng', stalled: 'Treo', escalated: 'Leo thang', canceled: 'Đã hủy', failed: 'Lỗi' } as Record<JobState, string>)[j]
+  return JOB_STAGE_LABELS[j]
 }
 export const orderStatusAdmin = (o: Order) => o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'awaiting_final' ? 'Chờ thanh toán cuối' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)
 

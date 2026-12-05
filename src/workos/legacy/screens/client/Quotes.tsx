@@ -24,7 +24,7 @@ export default function Quotes() {
       {creating && <CreateBriefQuote onClose={() => setCreating(false)} />}
       <div className="grid gap-0">
         <Tabs value={tab} onChange={setTab} items={TABS.map((t) => ({ id: t.id, label: <>{t.label} <span className="text-ink-3 font-normal">{db.quotes.filter((q) => t.match.includes(q.status)).length}</span></> }))} />
-        {list.length === 0 ? <Empty text={tab === 'open' ? 'Không có báo giá nào đang chờ. Chat với trợ lý để nhận báo giá mới.' : 'Chưa có báo giá nào ở mục này.'} /> : (
+        {list.length === 0 ? <Empty text={tab === 'open' ? 'Không có báo giá nào đang chờ. Chat với trợ lý để nhận báo giá mới.' : 'Chưa có báo giá nào ở mục này.'} cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : (
           <ul>
             {list.map((q) => {
               const svc = findService(q.service)!

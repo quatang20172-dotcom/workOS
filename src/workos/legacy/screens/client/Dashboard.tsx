@@ -42,7 +42,7 @@ export default function Dashboard() {
 
       <Box title="Việc cần bạn làm" count={todos.length}>
         {todos.length === 0 ? (
-          <Empty text={empty ? 'Chưa có đơn nào — chat với trợ lý để nhận báo giá trong 3 phút.' : 'Không có việc nào cần bạn lúc này.'} cta={empty && <Btn kind="primary" size="s" onClick={() => navigate('/app/chat')}>Chat với trợ lý</Btn>} />
+          <Empty text={empty ? 'Chưa có đơn nào — chat với trợ lý để nhận báo giá trong 3 phút.' : 'Không có việc nào cần bạn lúc này.'} cta={<Btn kind="primary" size="s" onClick={() => navigate('/app/chat')}>Chat với trợ lý</Btn>} />
         ) : (
           <ul>
             {todos.map((t) => (
@@ -61,13 +61,13 @@ export default function Dashboard() {
           <h2 className="text-sm">Đơn hàng</h2><span className="text-[13px] text-ink-3">{live.length}</span>
           <a href="#/app/don-hang" className="ml-auto text-[13px] font-medium text-accent hover:underline underline-offset-4">Xem tất cả</a>
         </div>
-        {live.length === 0 ? <Empty text="Đơn của bạn sẽ hiện ở đây, kèm tiến độ trực tiếp." /> : <OrderTable orders={live.slice(0, 5)} />}
+        {live.length === 0 ? <Empty text="Đơn của bạn sẽ hiện ở đây, kèm tiến độ trực tiếp." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : <OrderTable orders={live.slice(0, 5)} />}
       </section>
 
       <div className="grid grid-cols-[2fr_1fr] gap-10 max-md:grid-cols-1 max-md:gap-7">
         <section>
           <h2 className="text-sm mb-2 min-h-7">Hoạt động gần đây</h2>
-          {acts.length === 0 ? <Empty text="Chưa có hoạt động." /> : (
+          {acts.length === 0 ? <Empty text="Chưa có hoạt động." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : (
             <ol>
               {acts.map((a, i) => (
                 <li key={a.id} className="grid grid-cols-[72px_14px_1fr] gap-x-2.5 py-2">

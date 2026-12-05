@@ -7,7 +7,7 @@ import { navigate } from '../../router'
 import { canStaff, activeServices, creditOf, orderStatusAdmin, serviceOf, useStore, type Thread } from '../../store'
 import { price } from '../../lib/pricing'
 import { QuoteLines } from '../../components/QuoteLines'
-import { AIBadge, Avatar, Btn, Empty, Icon, Modal, vnd, when } from '../../ui'
+import { AIBadge, Avatar, Btn, CountBadge, Empty, Icon, Modal, vnd, when } from '../../ui'
 import { getStaffInbox } from '@/workos/actions/conversation'
 import { WorkRequests } from '../../components/WorkRequests'
 
@@ -30,7 +30,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   const last = (t: Thread) => t.messages[t.messages.length - 1]
   const threads = db.threads.slice().sort((a, b) => (last(b)?.t ?? 0) - (last(a)?.t ?? 0)).filter((t) =>
     f === 'all' ? true : f === 'waiting' ? t.handoff || t.takeover : f === 'ai' ? !t.handoff && !t.takeover : t.unread > 0)
-  const th = db.threads.find((t) => t.id === selected) ?? threads[0]
+  const th = db.threads.find((t) => t.id === selected)
   const c = th && db.customers.find((x) => x.id === th.customer)
   const orders = th ? db.orders.filter((o) => o.customer === th.customer) : []
 
@@ -39,11 +39,13 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   useEffect(() => {
     let active = true
     const refresh = async () => {
-      const result = await getStaffInbox()
-      if (!active) return
-      if (!result.ok) { setSyncError(result.error); return }
-      setSyncError('')
-      hydrateInbox(result.snapshot)
+      try {
+        const result = await getStaffInbox()
+        if (!active) return
+        if (!result.ok) { setSyncError(result.error); return }
+        setSyncError('')
+        hydrateInbox(result.snapshot)
+      } catch { if (active) setSyncError('Không tải được hội thoại. Hệ thống sẽ thử lại sau ít giây.') }
     }
     void refresh()
     const timer = setInterval(refresh, 10_000)
@@ -57,24 +59,24 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   const send = () => { if (!th || !draft.trim()) return; if (!th.takeover) setTakeover(th.id, true); ownerSend(th.id, draft.trim()); setDraft('') }
 
   return (
-    <div className="grid grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)] max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]">
-      <aside className={`border-r border-line flex flex-col min-h-0 ${selected ? 'max-md:hidden' : ''}`}>
+    <div className={`grid ${th ? 'grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1'} max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
+      <aside className={`border-r border-line flex flex-col min-h-0 ${th ? 'max-md:hidden' : ''}`}>
         <div className="px-4 pt-4 pb-2 grid gap-2.5">
-          <h1 className="text-sm">Hộp thư</h1>
+          <h2 className="text-sm flex gap-2 items-center">Hội thoại <CountBadge count={db.threads.reduce((n, t) => n + t.unread, 0)} /><span className="text-xs text-ink-3">chưa đọc</span></h2>
           {syncError && <p role="alert" className="text-xs text-warn">{syncError}</p>}
           <div className="flex gap-1 flex-wrap">
-            {([['all', 'Tất cả'], ['waiting', 'Chờ người'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (
-              <button key={id} type="button" aria-pressed={f === id} onClick={() => setF(id)} className={`h-7 max-md:h-10 px-2.5 rounded-r text-xs ${f === id ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l}</button>
+            {([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên trả lời'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (
+              <button key={id} type="button" aria-pressed={f === id} onClick={() => setF(id)} className={`min-h-11 px-2.5 rounded-r text-xs ${f === id ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l}</button>
             ))}
           </div>
         </div>
         <ul className="overflow-auto flex-1 px-2 pb-2">
-          {threads.length === 0 && <Empty text="Không có cuộc trò chuyện nào." />}
+          {threads.length === 0 && <Empty text="Không có cuộc trò chuyện nào." hint="Hội thoại xuất hiện khi khách gửi tin nhắn; thử đổi bộ lọc." />}
           {threads.map((t) => (
             <li key={t.id}><a href={`#/admin/hop-thu/${t.id}`} aria-current={t === th ? 'true' : undefined} className={`flex gap-2.5 p-2.5 rounded-r ${t === th ? 'bg-hover' : 'hover:bg-soft'}`}>
               <span className="size-8 rounded-full bg-soft grid place-items-center text-xs font-medium text-ink-2 flex-none">{name(t).split(' ').slice(-2).map((w) => w[0]).join('')}</span>
               <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-1.5 text-[13px] font-medium">{name(t)}{t.takeover ? <span className="text-[11px] text-accent font-normal">Bạn đang trả lời</span> : t.handoff ? <span className="text-[11px] text-warn font-normal">Chờ người</span> : <AIBadge />}</span>
+                <span className="flex items-center gap-1.5 text-[13px] font-medium">{name(t)}{t.takeover ? <span className="text-[11px] text-accent font-normal">Bạn đang trả lời</span> : t.handoff ? <span className="text-[11px] text-warn font-normal">Chờ nhân viên trả lời</span> : <AIBadge />}</span>
                 <span className="block text-xs text-ink-3 truncate">{last(t)?.from === 'owner' ? 'Bạn: ' : ''}{last(t)?.text}</span>
               </span>
               <span className="grid justify-items-end gap-1"><span className="text-[11px] text-ink-3 font-mono">{last(t) && when(last(t).t).replace('Hôm qua ', 'HQ ')}</span>{t.unread > 0 && <span className="min-w-[18px] h-[18px] rounded-full bg-accent text-white text-[11px] grid place-items-center px-1">{t.unread}</span>}</span>
@@ -83,10 +85,10 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
         </ul>
       </aside>
 
-      {!th ? <div className="grid place-items-center"><Empty text="Chọn một cuộc trò chuyện." /></div> : (
+      {th && (
         <section className={`flex flex-col min-h-0 min-w-0 ${!selected ? 'max-md:hidden' : ''}`}>
           <header className="flex items-center gap-2.5 px-5 py-3 border-b border-line flex-wrap">
-            <button type="button" onClick={() => navigate('/admin/hop-thu')} className="md:hidden size-10 grid place-items-center -ml-2" aria-label="Quay lại"><Icon name="back" /></button>
+            <button type="button" onClick={() => navigate('/admin/hop-thu/hoi-thoai')} className="size-11 grid place-items-center -ml-2" aria-label="Quay lại"><Icon name="back" /></button>
             <div className="min-w-0"><h2 className="text-sm">{c?.name || 'Khách mới'}</h2><p className="text-xs text-ink-3">{th.takeover ? 'Bạn đang trả lời trực tiếp — AI tạm dừng' : th.handoff ? 'Khách yêu cầu gặp người' : 'Trợ lý AI đang xử lý'}</p></div>
             <div className="ml-auto flex gap-2">
               <Btn size="s" onClick={() => setQuoting(true)}><Icon name="file" size={14} /> Gửi báo giá</Btn>

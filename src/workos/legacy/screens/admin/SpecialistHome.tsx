@@ -34,7 +34,7 @@ export default function SpecialistHome() {
       </dl>
       <section className="grid gap-2">
         <h2 className="text-sm">Hàng việc của tôi</h2>
-        {items.length === 0 ? <div className="border border-line rounded-r2"><Empty text="Không có việc nào cần bạn. Khi agent cần người duyệt hoặc khách cần người thật, việc sẽ hiện ở đây." /></div> : (
+        {items.length === 0 ? <div className="border border-line rounded-r2"><Empty text="Không có việc nào cần bạn. Khi agent cần người duyệt hoặc khách cần người thật, việc sẽ hiện ở đây." hint="Việc xuất hiện khi được phân công hoặc cần nhân viên xử lý." /></div> : (
           <ul className="border border-line rounded-r2 divide-y divide-line">
             {items.map((i) => (
               <li key={i.k} className="flex items-center gap-3 px-4 py-3 max-sm:flex-wrap">

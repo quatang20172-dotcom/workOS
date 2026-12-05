@@ -103,11 +103,14 @@ export function Bar({ pct }: { pct: number }) {
   )
 }
 
-export function Empty({ text, cta }: { text: string; cta?: ReactNode }) {
+type EmptyProps = { text: string } & ({ cta: ReactNode; hint?: string } | { cta?: never; hint: string })
+
+export function Empty({ text, cta, hint }: EmptyProps) {
   return (
     <div className="p-4 grid justify-items-start gap-2 text-[13px] text-ink-3">
       <p>{text}</p>
       {cta}
+      {hint && <p>{hint}</p>}
     </div>
   )
 }
@@ -138,7 +141,7 @@ export function PageHead({ title, sub, end, back, level }: { title: ReactNode; s
     <div className="flex items-end gap-4 flex-wrap">
       <div className="min-w-0">
         {back && (
-          <button type="button" onClick={back} className="inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink mb-1.5 -ml-1 min-h-7">
+          <button type="button" onClick={back} className="inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink mb-1.5 -ml-1 min-h-11">
             <Icon name="back" size={14} /> Quay lại
           </button>
         )}
@@ -152,14 +155,9 @@ export function PageHead({ title, sub, end, back, level }: { title: ReactNode; s
 
 export const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ'
 export function when(t: number) {
-  const d = new Date(t), now = new Date()
-  const hm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-  if (d.toDateString() === now.toDateString()) return hm
-  const y = new Date(now); y.setDate(now.getDate() - 1)
-  if (d.toDateString() === y.toDateString()) return `Hôm qua ${hm}`
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hm}`
+  return new Date(t).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
-export const day = (t: number) => { const d = new Date(t); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` }
+export const day = (t: number) => new Date(t).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' })
 export function left(ms: number) {
   if (ms <= 0) return 'đã hết hạn'
   const h = Math.floor(ms / 3600_000), m = Math.floor((ms % 3600_000) / 60_000)
@@ -224,3 +222,40 @@ export function FileInput({ onChange, className, ...rest }: Omit<InputHTMLAttrib
     <span className="text-ink-3 [overflow-wrap:anywhere]">{name || 'Chưa chọn tệp'}</span>
   </span>
 }
+
+
+export function ListToolbar({ search, filters, actions }: { search?: ReactNode; filters?: ReactNode; actions?: ReactNode }) {
+  return <div className="flex items-center flex-wrap gap-3 min-w-0"><div className="min-w-0 flex-1">{search}</div>{filters}<div className="ml-auto flex flex-wrap gap-2">{actions}</div></div>
+}
+
+export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+  return <div className="p-4 grid gap-1 min-w-0"><dt className="text-xs text-ink-3">{label}</dt><dd className="text-2xl font-medium tabular-nums">{value}</dd>{hint && <dd className="text-xs text-ink-3">{hint}</dd>}</div>
+}
+
+export function StatRow({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
+  return <dl className="grid grid-cols-4 max-lg:grid-cols-2 max-sm:grid-cols-1 border border-line rounded-r2 bg-white divide-x divide-line">{items.slice(0, 4).map(item => <StatCard key={item.label} {...item} />)}</dl>
+}
+
+export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return <section className="grid gap-3 min-w-0"><header className="flex flex-wrap items-center gap-3"><h2 className="text-sm">{title}</h2><div className="ml-auto">{action}</div></header>{children}</section>
+}
+
+export function DetailLayout({ title, back, status, tabs, aside, children, compact = false }: { title: ReactNode; back?: () => void; status?: ReactNode; tabs?: ReactNode; aside?: ReactNode; children: ReactNode; compact?: boolean }) {
+  return <div className="grid gap-4 min-w-0"><PageHead title={title} back={back} level={compact ? 2 : undefined} end={status} />{tabs}<div className={aside ? 'grid grid-cols-[minmax(0,1fr)_280px] max-lg:grid-cols-1 gap-5' : 'min-w-0'}><div className="min-w-0">{children}</div>{aside && <aside>{aside}</aside>}</div></div>
+}
+
+export function StickySaveBar({ dirty, onSave, onCancel, disabledReason, saving = false }: { dirty: boolean; onSave: () => void; onCancel?: () => void; disabledReason?: string; saving?: boolean }) {
+  if (!dirty) return null
+  return <div className="sticky bottom-0 z-10 border border-line bg-white p-3 flex flex-wrap items-center gap-3" role="region" aria-label="Lưu thay đổi"><p className="text-sm flex-1">{disabledReason || 'Bạn có thay đổi chưa lưu.'}</p>{onCancel && <Btn disabled={saving} onClick={onCancel}>Hủy thay đổi</Btn>}<Btn kind="primary" disabled={saving || Boolean(disabledReason)} title={disabledReason} onClick={onSave}>{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</Btn></div>
+}
+
+export function SettingsLayout({ items, value, onChange, children, ...save }: { items: { id: string; label: string }[]; value: string; onChange: (id: string) => void; children: ReactNode } & React.ComponentProps<typeof StickySaveBar>) {
+  return <div className="grid gap-4"><div className="grid grid-cols-[220px_minmax(0,1fr)] max-md:grid-cols-1 gap-5"><nav aria-label="Mục cài đặt" className="max-md:hidden">{items.map(item => <button type="button" key={item.id} aria-current={value === item.id ? 'page' : undefined} onClick={() => onChange(item.id)} className={`w-full min-h-11 text-left px-3 rounded-r ${value === item.id ? 'bg-hover font-medium' : ''}`}>{item.label}</button>)}</nav><select aria-label="Mục cài đặt" className="md:hidden min-h-11 border border-line rounded-r px-3" value={value} onChange={e => onChange(e.target.value)}>{items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><div className="grid gap-5 min-w-0">{children}</div></div><StickySaveBar {...save} /></div>
+}
+
+export function Stepper({ steps, current }: { steps: { id: string; label: string }[]; current: string }) {
+  const index = steps.findIndex(step => step.id === current)
+  return <ol aria-label="Tiến trình" className="flex flex-wrap gap-3">{steps.map((step, i) => <li key={step.id} aria-current={step.id === current ? 'step' : undefined} className="text-sm flex items-center gap-2 min-h-11"><span className={`rounded-full size-7 grid place-items-center ${i <= index ? 'bg-accent text-white' : 'bg-soft'}`}>{i < index ? '✓' : i + 1}</span>{step.label}</li>)}</ol>
+}
+
+export function Skeleton({ rows = 3 }: { rows?: number }) { return <SkRows n={rows} /> }

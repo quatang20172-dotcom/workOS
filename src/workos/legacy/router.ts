@@ -3,7 +3,7 @@ import { resolveAlias, routeHash } from './nav'
 
 /** Hash router: "#/app/don-hang/AIS-2610-014/ban-nhap" → ["app","don-hang","AIS-2610-014","ban-nhap"] */
 const parse = () => {
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  const parts = location.hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
   const canonical = resolveAlias(parts)
   if (canonical) location.replace(routeHash(canonical))
   return canonical ?? parts

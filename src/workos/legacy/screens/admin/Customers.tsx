@@ -31,7 +31,7 @@ export default function Customers({ selected }: { selected?: string }) {
     <Page max={1280}>
       <PageHead title="Khách hàng" sub={`${db.customers.length} khách · ${db.customers.filter((c) => c.plan).length} đang dùng gói tháng`} />
       <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm tên, người liên hệ, email…" aria-label="Tìm khách hàng" className="h-8 max-md:h-11 px-2.5 border border-line rounded-r text-[13px] outline-none w-72 max-sm:w-full" />
-      {rows.length === 0 ? <Empty text="Không tìm thấy khách hàng." /> : (
+      {rows.length === 0 ? <Empty text="Không tìm thấy khách hàng." hint="Thử đổi từ khóa hoặc bộ lọc khách hàng." /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] border-collapse min-w-[760px]">
             <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Khách hàng</th><th>Ngành</th><th>Gói</th><th className="text-right">Đơn</th><th className="text-right">Đã chi</th><th className="text-right">Credit</th><th className="text-right">Hoạt động gần nhất</th></tr></thead>

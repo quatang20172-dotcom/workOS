@@ -291,7 +291,7 @@ function Review({ o }: { o: Order }) {
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState('')
   const svc = findService(o.service)
-  if (o.version === 0) return <Empty text={`Bản nháp sẽ hiện ở đây. ${personas[svc.agent].name} đang ${o.status === 'awaiting_deposit' ? 'chờ cọc để bắt đầu' : 'thực hiện'} — bạn sẽ nhận thông báo khi có bản đầu tiên.`} />
+  if (o.version === 0) return <Empty text={`Bản nháp sẽ hiện ở đây. ${personas[svc.agent].name} đang ${o.status === 'awaiting_deposit' ? 'chờ cọc để bắt đầu' : 'thực hiện'} — bạn sẽ nhận thông báo khi có bản đầu tiên.`} cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} />
   const canAct = o.job === 'client_review'
   const total = o.includedRevisions + o.extraRevisions
   const rest = o.price.total - o.paid
@@ -342,7 +342,7 @@ function Payments({ o }: { o: Order }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 max-lg:grid-cols-1">
       <section>
-        {list.length === 0 ? <Empty text="Chưa có giao dịch." /> : (
+        {list.length === 0 ? <Empty text="Chưa có giao dịch." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : (
           <ul>
             {list.map((p) => (
               <li key={p.id} className="flex items-center gap-4 py-3 border-b border-line max-sm:flex-wrap">

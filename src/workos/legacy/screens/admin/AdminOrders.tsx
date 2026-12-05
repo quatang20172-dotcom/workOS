@@ -42,7 +42,7 @@ export default function AdminOrders() {
           <select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Khách hàng" className={sel}><option value="all">Mọi khách</option>{db.customers.map((c) => <option key={c.id} value={c.id}>{c.name || 'Khách mới'}</option>)}</select>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sắp xếp" className={`${sel} ml-auto max-sm:ml-0`}><option value="createdAt">Mới nhất</option><option value="total">Giá trị cao nhất</option><option value="margin">Biên dự kiến cao nhất</option></select>
         </div>
-        {rows.length === 0 ? <Empty text="Không có đơn nào khớp bộ lọc." /> : (
+        {rows.length === 0 ? <Empty text="Không có đơn nào khớp bộ lọc." hint="Thử đổi bộ lọc để xem đơn hàng khác." /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] border-collapse min-w-[860px]">
               <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Khách</th><th>Dịch vụ</th><th className="text-right">Tổng</th><th className="text-right">Đã trả</th><th className="text-right">Còn lại</th><th>Trạng thái</th><th className="text-right">Biên lãi</th><th className="text-right">Ngày</th></tr></thead>

@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { navigate, useRoute } from './router'
 import { canStaff, StoreProvider, useMine, useStore } from './store'
 import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
-import { HubPage, CountBadge, Icon, when } from './ui'
+import { Btn, HubPage, CountBadge, Icon, when } from './ui'
 import Landing from './screens/Landing'
 import Dashboard from './screens/client/Dashboard'
 import Chat from './screens/client/Chat'
@@ -264,8 +264,9 @@ function Bell({ admin }: { admin: boolean }) {
   const { db, readNotifs } = useStore()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const list = db.notifs.filter((n) => (admin ? n.forAdmin : !n.forAdmin && n.customer === db.me)).slice(0, 8)
-  const unread = list.filter((n) => !n.read).length
+  const notifications = db.notifs.filter((n) => (admin ? n.forAdmin : !n.forAdmin && n.customer === db.me))
+  const list = notifications.slice(0, 8)
+  const unread = notifications.filter((n) => !n.read).length
   useEffect(() => {
     if (!open) return
     const on = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
@@ -274,12 +275,12 @@ function Bell({ admin }: { admin: boolean }) {
   }, [open])
   return (
     <div className="relative" ref={box}>
-      <button type="button" onClick={() => { setOpen((o) => !o); if (unread) readNotifs(admin) }} aria-label={unread ? `Thông báo, ${unread} tin mới` : 'Thông báo'} aria-expanded={open} className="relative size-[34px] max-md:size-11 grid place-items-center rounded-r text-ink-2 hover:bg-soft">
+      <button type="button" onClick={() => { setOpen((o) => !o) }} aria-label={unread ? `Thông báo, ${unread} tin mới` : 'Thông báo'} aria-expanded={open} className="relative size-[34px] max-md:size-11 grid place-items-center rounded-r text-ink-2 hover:bg-soft">
         <Icon name="bell" />{unread > 0 && <span className="absolute top-2 right-2 size-1.5 rounded-full bg-accent" />}
       </button>
       {open && (
         <div className="absolute right-0 top-11 w-80 max-w-[calc(100vw-24px)] bg-white border border-line rounded-r2 shadow-[0_12px_32px_-12px_rgb(0_0_0/.2)] z-50 enter">
-          <p className="px-4 py-3 border-b border-line text-sm font-medium">Thông báo</p>
+          <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2 items-center"><p className="text-sm font-medium flex-1">Thông báo</p><Btn size="s" disabled={!unread} onClick={() => readNotifs(admin)}>Đánh dấu tất cả đã đọc</Btn></div>
           {list.length === 0 ? <p className="p-4 text-[13px] text-ink-3">Chưa có thông báo.</p> : (
             <ul className="max-h-96 overflow-auto">
               {list.map((n) => (
@@ -290,6 +291,7 @@ function Bell({ admin }: { admin: boolean }) {
               ))}
             </ul>
           )}
+          <a href={admin ? '#/admin/hop-thu' : '#/app'} onClick={() => setOpen(false)} className="flex items-center justify-center min-h-11 border-t border-line text-sm text-accent">Xem tất cả</a>
         </div>
       )}
     </div>

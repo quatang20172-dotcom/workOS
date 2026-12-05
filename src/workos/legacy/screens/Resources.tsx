@@ -91,7 +91,7 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
             ))}
           </div>
           {loading ? <p className="text-[13px] text-ink-3">Đang tải tài nguyên…</p> : visible.length === 0 ? (
-            <Empty text={db.session.admin ? "Chưa có tài nguyên trong nhóm này. Thêm sản phẩm trong Dịch vụ & gói › Kho." : "Chưa có tài nguyên trong nhóm này. Chọn nhóm khác để xem tài nguyên."} />
+            <Empty text={db.session.admin ? "Chưa có tài nguyên trong nhóm này. Thêm sản phẩm trong Dịch vụ & gói › Kho." : "Chưa có tài nguyên trong nhóm này. Chọn nhóm khác để xem tài nguyên."} cta={<a className="inline-flex items-center min-h-11 text-accent" href={db.session.admin ? "#/admin/dich-vu/kho" : "#/app/chat"}>{db.session.admin ? "Mở kho sản phẩm" : "Mở Trợ lý"}</a>} />
           ) : (
             <ul className="grid grid-cols-3 max-lg:grid-cols-2 max-sm:grid-cols-1 gap-4">
               {visible.map((product) => (

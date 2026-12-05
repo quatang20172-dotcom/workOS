@@ -1,3 +1,4 @@
+import { OperationsReport } from '../../components/OperationsReport'
 import { useState, useEffect } from 'react'
 import { getModules, type SalesWorkspace } from '@/workos/actions/modules'
 import { CATALOG } from '../../lib/catalog'
@@ -70,6 +71,8 @@ export default function Reports() {
       <div className="flex items-center gap-1 border border-line rounded-r p-1 self-start" role="group" aria-label="Khoảng thời gian báo cáo">
         {([7, 30, 90, 0] as const).map((d) => <button key={d} type="button" aria-pressed={period === d} onClick={() => setPeriod(d)} className={`min-h-8 px-3 rounded-r text-[13px] ${period === d ? 'bg-ink text-white font-medium' : 'text-ink-2 hover:bg-soft'}`}>{d ? `${d} ngày` : 'Toàn bộ'}</button>)}
       </div>
+      <OperationsReport />
+      <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Ngưỡng 1 tỷ/năm (HKD)</h2><p className="text-sm">{vnd(db.payments.filter(p => p.status === 'paid' && p.paidAt && new Date(p.paidAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4)).reduce((n, p) => n + p.amount, 0))} / {vnd(1_000_000_000)}</p><p className="text-xs text-ink-3">Tiền đã thu trong năm theo giờ Việt Nam; số tham khảo để theo dõi mô hình thuế.</p></section>
       <dl className="grid grid-cols-4 max-lg:grid-cols-2 border border-line rounded-r2 divide-x divide-line max-lg:divide-x-0 [&>div]:p-4">
         <div><dt className="text-xs text-ink-3">Giá trị đơn</dt><dd className="text-xl font-mono">{vnd(tot.value)}</dd></div>
         <div><dt className="text-xs text-ink-3">Chi phí agent ước tính</dt><dd className="text-xl font-mono">{vnd(tot.cost)}</dd><dd className="text-xs text-ink-3">{pct(tot.cost, tot.value)} giá trị</dd></div>

@@ -77,7 +77,7 @@ export default function Plans() {
 
       <section>
         <h2 className="text-sm mb-2">Sổ credit</h2>
-        {me.ledger.length === 0 ? <Empty text="Chưa có giao dịch credit." /> : (
+        {me.ledger.length === 0 ? <Empty text="Chưa có giao dịch credit." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : (
           <table className="w-full text-[13px] border-collapse">
             <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:pb-2"><th>Thời gian</th><th>Nội dung</th><th className="text-right">Thay đổi</th></tr></thead>
             <tbody>{me.ledger.slice().sort((a, b) => b.t - a.t).map((l) => (

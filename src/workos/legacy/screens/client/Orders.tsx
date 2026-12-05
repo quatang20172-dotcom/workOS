@@ -28,7 +28,7 @@ export default function Orders() {
           </div>
           <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm theo mã đơn" aria-label="Tìm theo mã đơn" className="h-8 max-md:h-11 px-2.5 border border-line rounded-r text-[13px] outline-none focus:border-[#d4d4d4] w-56 max-sm:w-full mb-1.5" />
         </div>
-        {list.length === 0 ? <Empty text={db.orders.length ? 'Không có đơn nào khớp bộ lọc.' : 'Chưa có đơn nào — chat với trợ lý để nhận báo giá trong 3 phút.'} /> : <OrderTable orders={list} />}
+        {list.length === 0 ? <Empty text={db.orders.length ? 'Không có đơn nào khớp bộ lọc.' : 'Chưa có đơn nào — chat với trợ lý để nhận báo giá trong 3 phút.'} cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : <OrderTable orders={list} />}
       </div>
     </Page>
   )

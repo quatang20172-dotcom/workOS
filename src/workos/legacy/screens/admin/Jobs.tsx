@@ -5,6 +5,7 @@ import { CATALOG, findService, personas } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { adminLabel, customerName, useStore, type Order } from '../../store'
 import { Avatar, Btn, Icon, Page, PageHead, day, left, vnd } from '../../ui'
+import { JOB_STAGE_LABELS } from '../../lib/job-machine'
 
 const COLS: { name: string; note: string; states: string[]; tone: string }[] = [
   { name: 'Tiếp nhận', note: 'Cọc & xếp hàng', states: ['_deposit', 'queued', 'offered', 'assigned'], tone: 'bg-idle' },
@@ -21,6 +22,8 @@ const priority = (o: Order, now: number) => (reviewLate(o, now) || o.dueAt < now
 
 export default function Jobs({ mine = false }: { mine?: boolean }) {
   const { db } = useStore()
+  const [stage, setStage] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('stage') || '')
+  useEffect(() => { const update = () => setStage(new URLSearchParams(window.location.hash.split('?')[1] || '').get('stage') || ''); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update) }, [])
   const [view, setView] = useState<'board' | 'list'>('board')
   const [filter, setFilter] = useState<Filter>(mine ? 'mine' : 'all')
   useEffect(()=>{if(window.matchMedia('(max-width: 767px)').matches)setView('list')},[])
@@ -30,7 +33,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
   const active = db.orders.filter((o) => o.status !== 'canceled')
   const late = active.filter((o) => (reviewLate(o, now) || o.dueAt < now) && !['accepted', 'completed'].includes(o.job))
   const attention = active.filter((o) => needsAttention(o, now) && !['accepted', 'completed'].includes(o.job))
-  const orders = active.filter(o => (service === 'all' || o.service === service) && (assignee === 'all' || (assignee === 'unassigned' ? !o.reviewer : o.reviewer === assignee)))
+  const orders = active.filter(o => !stage || o.job === stage).filter(o => (service === 'all' || o.service === service) && (assignee === 'all' || (assignee === 'unassigned' ? !o.reviewer : o.reviewer === assignee)))
     .filter(o => filter === 'all' || filter === 'attention' && attention.includes(o) || filter === 'late' && late.includes(o) || filter === 'mine' && o.reviewer === db.session.member)
   const filters: { id: Filter; label: string; count: number }[] = [
     { id: 'all', label: 'Tất cả', count: active.length },
@@ -44,6 +47,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
         <div role="group" className="flex p-0.5 gap-0.5 border border-line rounded-r bg-side">
           {(['board', 'list'] as const).map((v) => <Btn key={v} size="s" kind="plain" aria-pressed={view === v} onClick={() => setView(v)} className={view === v ? 'bg-white text-ink' : 'text-ink-3'}><Icon name={v === 'board' ? 'grid' : 'file'} size={14} />{v === 'board' ? 'Bảng cột' : 'Danh sách'}</Btn>)}
         </div>} />
+      {stage && <div className="flex items-center gap-3 text-sm">Trạng thái: {JOB_STAGE_LABELS[stage as keyof typeof JOB_STAGE_LABELS] || stage}<Btn onClick={() => { setStage(''); navigate('/admin/viec/bang-viec') }}>Bỏ lọc trạng thái</Btn></div>}
       <dl className="grid grid-cols-4 max-lg:grid-cols-2 border border-line rounded-r2 overflow-hidden divide-x divide-line max-lg:divide-x-0 max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
         <div className="p-4 grid gap-1 bg-white"><dt className="text-xs text-ink-3">Đang vận hành</dt><dd className="text-2xl font-medium tabular-nums">{active.filter((o) => !['accepted', 'completed'].includes(o.job)).length}</dd><dd className="text-xs text-ink-3">trên {active.length} việc đang mở</dd></div>
         <div className="p-4 grid gap-1 bg-white"><dt className="text-xs text-ink-3">Cần xử lý</dt><dd className={`text-2xl font-medium tabular-nums ${attention.length ? 'text-accent' : ''}`}>{attention.length}</dd><dd className="text-xs text-ink-3">cần người thật can thiệp</dd></div>
@@ -79,7 +83,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
           <tbody>{orders.map((o) => (
             <tr key={o.code} onClick={() => navigate(`/admin/viec/${o.code}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
               <td className="font-mono text-xs">{o.code}</td><td>{findService(o.service)!.name} · {o.brand}</td><td>{personas[findService(o.service)!.agent].name}</td>
-              <td>{o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}</td><td><ReviewRoundSummary o={o} /></td><td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
+              <td>{o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : JOB_STAGE_LABELS[o.job]}</td><td><ReviewRoundSummary o={o} /></td><td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
             </tr>
           ))}</tbody>
         </table></>
@@ -94,7 +98,7 @@ function Card({ o, now }: { o: Order; now: number }) {
   const overdue = (reviewLate(o, now) || o.dueAt < now) && !['accepted', 'completed'].includes(o.job)
   const attention = needsAttention(o, now) && !['accepted', 'completed'].includes(o.job)
   const reviewer = db.staff.find((m) => m.id === o.reviewer)
-  const status = o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'awaiting_final' ? 'Chờ thanh toán' : adminLabel(o.job)
+  const status = o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'awaiting_final' ? 'Chờ thanh toán' : JOB_STAGE_LABELS[o.job]
   return (
     <Btn kind="ghost" onClick={() => navigate(`/admin/viec/${o.code}`)} className={`enter !h-auto !w-full !p-3 !grid !gap-2 !items-stretch !justify-stretch !whitespace-normal !text-left bg-white hover:border-ink-3 ${attention ? 'border-warn/40' : ''}`}>
       <div className="flex items-center gap-2">

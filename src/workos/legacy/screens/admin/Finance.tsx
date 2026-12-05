@@ -88,7 +88,7 @@ export default function Finance() {
 
       <section className="grid gap-3">
         <div className="flex items-center gap-4 text-xs text-ink-3"><h2 className="text-sm text-ink mr-auto">Doanh thu & chi phí</h2><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-sm bg-accent" />Doanh thu</span><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-sm bg-ink-3" />Chi phí</span></div>
-        {rev === 0 ? <Empty text="Không có doanh thu trong kỳ này." /> : (
+        {rev === 0 ? <Empty text="Không có doanh thu trong kỳ này." hint="Chọn kỳ khác để xem doanh thu đã ghi nhận." /> : (
           <div className="flex items-end gap-1.5 h-48 border-b border-line" role="img" aria-label="Biểu đồ doanh thu và chi phí">
             {buckets.map((b, i) => (
               <div key={i} className="flex-1 h-full grid content-end gap-1 group relative">

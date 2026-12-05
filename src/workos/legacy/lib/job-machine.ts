@@ -146,3 +146,12 @@ export function clientLabel(state: JobState): string {
       return "Đã hủy";
   }
 }
+
+
+export const JOB_STAGE_LABELS: Record<JobState, string> = {
+  queued: 'Xếp hàng', offered: 'Đã mời nhận', assigned: 'Đã nhận', running: 'Đang chạy',
+  input_required: 'Cần bổ sung thông tin', submitted: 'Đã nộp', qc_review: 'Kiểm tra',
+  pending_approval: 'Chờ duyệt', client_review: 'Khách duyệt', revision_requested: 'Yêu cầu sửa',
+  accepted: 'Đã chấp nhận', completed: 'Hoàn tất', on_hold: 'Tạm dừng', stalled: 'Mất phản hồi',
+  escalated: 'Cần can thiệp', canceled: 'Đã hủy', failed: 'Lỗi',
+}
