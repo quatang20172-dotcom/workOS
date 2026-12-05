@@ -23,7 +23,8 @@ describe('Portal sign-in', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`Đăng nhập ${title}`)
     const details = container.querySelector('details')!
     expect(details.open).toBe(false)
-    expect(details.textContent).toContain('Đăng nhập cổng khác ▾')
+    expect(details.querySelector('summary')!.textContent).toBe('Đăng nhập cổng khác')
+    expect(details.textContent).not.toMatch(/[▶▾]/)
     expect(details.querySelector(`a[href="${href}"]`)).toBeNull()
     expect(details.querySelectorAll('a')).toHaveLength(5)
     expect(screen.getByRole('button', { name: 'Quên mật khẩu?' })).toBeTruthy()
@@ -64,4 +65,70 @@ it('takes an existing customer directly to ordering after sign-in', async () => 
   fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
   fireEvent.click(within(document.querySelector('form')!).getByRole('button', { name: 'Đăng nhập' }))
   await waitFor(() => expect(m.navigate).toHaveBeenCalledWith('/app/dat-viec'))
+})
+
+describe('Customer sign-up form (B24)', () => {
+  it('uses one column with placeholders, autocomplete and real legal links', () => {
+    const { container } = render(<Login initialMode="register" />)
+    const name = screen.getByLabelText('Tên của bạn') as HTMLInputElement
+    const business = screen.getByLabelText(/Doanh nghiệp/) as HTMLInputElement
+    expect(name.placeholder).toMatch(/^VD:/)
+    expect(business.placeholder).toMatch(/^VD:/)
+    expect(name.autocomplete).toBe('name')
+    expect(business.autocomplete).toBe('organization')
+    expect((screen.getByLabelText('Email') as HTMLInputElement).autocomplete).toBe('email')
+    expect((screen.getByLabelText('Mật khẩu') as HTMLInputElement).autocomplete).toBe('new-password')
+    expect(container.querySelector('.grid-cols-2 input')).toBeNull()
+    expect(screen.getByRole('link', { name: 'điều khoản dịch vụ' }).getAttribute('href')).toBe('#/dieu-khoan')
+    expect(screen.getByRole('link', { name: 'chính sách quyền riêng tư' }).getAttribute('href')).toBe('#/quyen-rieng-tu')
+  })
+  it('keeps submit enabled and shows inline, aria-linked errors instead of a silent disabled button', () => {
+    render(<Login initialMode="register" />)
+    const submit = screen.getByRole('button', { name: 'Tạo tài khoản' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'not-an-email' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'short' } })
+    fireEvent.click(submit)
+    expect(m.register).not.toHaveBeenCalled()
+    const name = screen.getByLabelText('Tên của bạn')
+    expect(name.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toContain('Vui lòng nhập tên')
+    expect(screen.getByText(/Email chưa đúng định dạng/)).toBeTruthy()
+    expect(screen.getByText('Mật khẩu cần ít nhất 8 ký tự.')).toBeTruthy()
+    expect(document.activeElement).toBe(name)
+  })
+  it('toggles password visibility and shows the requirement hint', () => {
+    render(<Login initialMode="register" />)
+    const password = screen.getByLabelText('Mật khẩu') as HTMLInputElement
+    expect(password.type).toBe('password')
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }))
+    expect(password.type).toBe('text')
+    expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.change(password, { target: { value: 'abcdefgh12' } })
+    expect(screen.getByText(/Độ mạnh: Khá mạnh/)).toBeTruthy()
+  })
+  it('shows a loading state, blocks double submit and maps duplicate-email errors', async () => {
+    let resolve!: (value: unknown) => void
+    m.register.mockReturnValue(new Promise(r => { resolve = r }))
+    render(<Login initialMode="register" />)
+    fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    const busy = await screen.findByRole('button', { name: 'Đang tạo tài khoản…' }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    fireEvent.submit(document.querySelector('form')!)
+    expect(m.register).toHaveBeenCalledTimes(1)
+    resolve({ ok: false, error: 'Email này đã có tài khoản.' })
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('chuyển sang “Đăng nhập”'))
+  })
+  it('turns a thrown network error into a Vietnamese message', async () => {
+    m.register.mockRejectedValue(new TypeError('Failed to fetch'))
+    render(<Login initialMode="register" />)
+    fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Không kết nối được máy chủ')
+  })
 })

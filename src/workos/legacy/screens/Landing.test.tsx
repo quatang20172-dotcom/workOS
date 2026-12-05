@@ -14,28 +14,40 @@ afterEach(cleanup)
 it('hides packages and resource links when the public catalogs are empty', async () => {
   const { container } = render(<Landing />)
   await waitFor(() => expect(m.storefront).toHaveBeenCalled())
-  expect(screen.queryByRole('heading', { name: 'Gói trọn gói' })).toBeNull()
+  expect(screen.queryByRole('tab', { name: 'Gói trọn gói' })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Kho tài nguyên' })).toBeNull()
-  expect(container.querySelectorAll('main > section')).toHaveLength(5)
+  expect(container.querySelectorAll('main > section')).toHaveLength(7)
+  expect(screen.getByText(/Bảng giá đang được cập nhật/)).toBeTruthy()
   expect(container.querySelector('.landing-marquee')).toBeNull()
   expect(container.querySelectorAll('h1')).toHaveLength(1)
   fireEvent.click(screen.getAllByRole('button', { name: 'Đặt việc' })[0])
   expect(m.navigate).toHaveBeenCalledWith('/dang-nhap/dat-viec')
+  // hero: primary order CTA, secondary pricing link and trust line
+  expect(screen.getAllByRole('button', { name: 'Đặt việc ngay' }).length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByRole('button', { name: 'Xem bảng giá' })).toBeTruthy()
+  expect(container.textContent).toContain('Thanh toán VietQR')
 })
-it('uses only active package rows and their current prices in six ordered blocks', () => {
+it('shows one pricing section with package/service tabs using only active rows', () => {
   m.store.mockReturnValue({ db: { catalog: [
     { code: 'sme-weekly', name: 'Gói đang bán', desc: 'Nội dung gói hiện hành', basePrice: 2345678, active: true, includedRevisions: 4, slaDays: 6 },
     { code: 'sme-sales', name: 'Gói đã tắt', active: false },
+    { code: 'logo', name: 'Logo tối giản', desc: 'Logo vector', basePrice: 990000, active: true, includedRevisions: 3, slaDays: 3 },
   ], session: { client: { loggedIn: true } } } })
   const { container } = render(<Landing />)
   expect(screen.getByRole('heading', { name: 'Gói đang bán' })).toBeTruthy()
   expect(screen.queryByText('Gói đã tắt')).toBeNull()
   expect(screen.getByText('Nội dung gói hiện hành')).toBeTruthy()
   expect(container.textContent).toContain('2.345.678')
-  expect(container.querySelectorAll('main > section')).toHaveLength(6)
+  expect(container.querySelectorAll('main > section')).toHaveLength(7)
   expect(Array.from(container.querySelectorAll('main > section h2')).map(h => h.textContent)).toEqual([
-    'Từ một tin nhắn đến tệp hoàn chỉnh.', 'Gói trọn gói', 'Duyệt bởi người trước khi giao.', 'Bảng giá dịch vụ', 'Hãy biến nó thành thứ có thể dùng được.',
+    'Bạn sẽ nhận được gì.', 'Từ một tin nhắn đến tệp hoàn chỉnh.', 'Duyệt bởi người trước khi giao.', 'Giá rõ từ đầu.', 'Rõ trước khi bắt đầu.', 'Hãy biến nó thành thứ có thể dùng được.',
   ])
+  expect(container.querySelectorAll('h1')).toHaveLength(1)
+  expect(screen.getByRole('tab', { name: 'Gói trọn gói' }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.queryByText('Logo tối giản')).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Dịch vụ lẻ' }))
+  expect(screen.getByRole('heading', { name: 'Logo tối giản' })).toBeTruthy()
+  expect(screen.queryByText('Gói đang bán')).toBeNull()
   fireEvent.click(screen.getAllByRole('button', { name: 'Đặt việc' })[0])
   expect(m.navigate).toHaveBeenCalledWith('/app/dat-viec')
 })
@@ -44,4 +56,17 @@ it('keeps the resource link hidden when the storefront fails', async () => {
   render(<Landing />)
   await waitFor(() => expect(m.storefront).toHaveBeenCalled())
   expect(screen.queryByRole('link', { name: 'Kho tài nguyên' })).toBeNull()
+})
+
+it('labels sample work honestly, lazy-loads below-the-fold images and lists the new FAQs', () => {
+  const { container } = render(<Landing />)
+  expect(screen.getAllByText('MẪU MINH HỌA')).toHaveLength(4)
+  expect(container.textContent).toContain('không phải dự án của khách hàng')
+  const imgs = Array.from(container.querySelectorAll('img'))
+  expect(imgs[0].getAttribute('loading')).toBeNull()
+  for (const img of imgs.slice(1)) expect(img.getAttribute('loading')).toBe('lazy')
+  for (const img of imgs) { expect(img.getAttribute('width')).toBeTruthy(); expect(img.getAttribute('height')).toBeTruthy() }
+  for (const q of ['Bao lâu thì tôi nhận được sản phẩm?', 'Tôi được sửa bao nhiêu lần?', 'Nếu tôi không hài lòng thì sao?']) expect(container.textContent).toContain(q)
+  expect(container.querySelector('[data-testid="landing-sticky-cta"]')).toBeTruthy()
+  expect(container.querySelector('a[href="#/dieu-khoan"]')).toBeTruthy()
 })
