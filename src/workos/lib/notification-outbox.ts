@@ -1,10 +1,11 @@
 import { z } from 'zod'
 
-export const notificationEvents = ['quote_sent', 'deposit_reminder', 'draft_pending', 'approval_reminder', 'order_completed', 'final_payment_reminder'] as const
+export const notificationEvents = ['quote_sent', 'deposit_reminder', 'draft_pending', 'approval_reminder', 'order_completed', 'final_payment_reminder', 'workflow_waiting', 'workflow_overdue'] as const
 export const notificationChannels = ['in_app', 'email', 'zns'] as const
 export type NotificationEvent = typeof notificationEvents[number]
 export type NotificationChannel = typeof notificationChannels[number]
 export const eventLabels: Record<NotificationEvent, string> = {
+  workflow_waiting: 'Bước quy trình chờ duyệt', workflow_overdue: 'Bước quy trình quá hạn',
   quote_sent: 'Báo giá đã gửi', deposit_reminder: 'Nhắc cọc (24 giờ)', draft_pending: 'Bản nháp chờ duyệt',
   approval_reminder: 'Nhắc duyệt (48 giờ)', order_completed: 'Đơn hoàn tất', final_payment_reminder: 'Nhắc thanh toán cuối',
 }
@@ -21,6 +22,7 @@ export type OutboxEntry = {
 export const statusLabels: Record<OutboxEntry['status'], string> = { pending: 'Chờ gửi', sending: 'Đang gửi', sent: 'Đã tiếp nhận', failed: 'Lỗi gửi', unconfigured: 'Chưa cấu hình', disabled: 'Đã tắt', uncertain: 'Cần đối soát', canceled: 'Không còn phù hợp' }
 export function notificationContent(event: NotificationEvent, code: string, quote = false): NotificationPayload {
   const messages: Record<NotificationEvent, string> = {
+    workflow_waiting: `Đơn ${code} có bước quy trình đang chờ duyệt.`, workflow_overdue: `Đơn ${code} có bước quy trình đã quá hạn.`,
     quote_sent: `Báo giá ${code} đã sẵn sàng.`, deposit_reminder: `Đơn ${code} đang chờ bạn thanh toán cọc.`,
     draft_pending: `Bản nháp đơn ${code} đang chờ bạn duyệt.`, approval_reminder: `Bạn chưa duyệt bản nháp đơn ${code} sau 48 giờ.`,
     order_completed: `Đơn ${code} đã hoàn tất. Cảm ơn bạn!`, final_payment_reminder: `Vui lòng thanh toán phần còn lại của đơn ${code} để nhận tệp gốc.`,

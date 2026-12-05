@@ -28,6 +28,7 @@ export const ADMIN_NAV: NavItem[] = [
   ]),
   item('dich-vu', 'Dịch vụ & gói', 'Kinh doanh', 'spark', [
     tab('dich-vu', 'Dịch vụ', 'Services', 'services.manage'),
+    tab('quy-trinh', 'Quy trình', 'Workflows', 'settings.manage'),
     tab('goi-sme', 'Gói SME', 'Services', 'services.manage'),
     tab('kho', 'Kho tài nguyên', 'ResourceProducts', 'services.manage'),
   ]),

@@ -7,7 +7,7 @@ const round = { id: 'r', order: 'o', version: 2, stage: 'client', status: 'pendi
 describe('notification event projection', () => {
   it('enqueues all six business events at their time boundaries', () => {
     const rows = notificationCandidates([{ ...source, status: 'sent' }], [source, { ...source, id: 'deposit', status: 'awaiting_deposit' }, { ...source, id: 'done', status: 'completed' }, { ...source, id: 'final', status: 'awaiting_final' }], [round], now)
-    expect(new Set(rows.map(r => r.event))).toEqual(new Set(notificationEvents))
+    expect(new Set(rows.map(r => r.event))).toEqual(new Set(notificationEvents.filter(event => !event.startsWith('workflow_'))))
     expect(rows.find(r => r.event === 'draft_pending')?.job).toBe('round:r')
   })
   it('does not remind early, notify canceled orders or old/decided/internal rounds', () => {

@@ -1,3 +1,4 @@
+import { workflowNotificationCandidates } from './collections/workflow-notification-policy'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { getBackendAdmin, isLocalBackendMode } from './local-backend.server'
 import { notificationChannels, outboxSettingsSchema, type OutboxEntry, type OutboxSettings } from '@/workos/lib/notification-outbox'
@@ -16,7 +17,9 @@ async function readSources() {
   const payload = await getPayloadClient()
   const rows = async (slug: string) => (await payload.find({ collection: slug, overrideAccess: true, depth: 0, limit: 0 })).docs
   const [quotes, orders, rounds] = await Promise.all([rows('quotes'), rows('orders'), rows('review-rounds')])
-  return notificationCandidates(quotes, orders, rounds, Date.now())
+  const [workflows, users] = await Promise.all([rows('workflows'), rows('users')])
+  const now = Date.now()
+  return [...notificationCandidates(quotes, orders, rounds, now), ...workflowNotificationCandidates(workflows, orders, users, now)]
 }
 export async function outboxSettings(): Promise<OutboxSettings> {
   const global = await (await getPayloadClient()).findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })

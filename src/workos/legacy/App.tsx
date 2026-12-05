@@ -1,3 +1,4 @@
+import Workflows from './screens/admin/Workflows'
 import Profile from './screens/Profile'
 import ProfileMenu from './components/ProfileMenu'
 import PublicReview from './screens/PublicReview'
@@ -153,6 +154,7 @@ export function Router() {
       : key === 'ModulePartners' ? <ModulePartners selected={selected === 'viec' ? r[4] : selected} />
       : key === 'Customers' ? <Customers selected={selected} tab={explicit ? r[4] : r[3]} />
       : key === 'ModuleSales' ? <ModuleSales staff customer={selected} />
+      : key === 'Workflows' ? <Workflows />
       : key === 'Services' ? <Services packages={selectedTab.slug === 'goi-sme'} selected={selected} tab={r[4]} />
       : key === 'ResourceProducts' ? <ResourceProducts />
       : key === 'Finance' ? <Finance key="overview" />

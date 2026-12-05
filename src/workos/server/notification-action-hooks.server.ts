@@ -1,6 +1,7 @@
 import { reconcileOutbox, serializeOutbox } from './notification-outbox.server'
 
 const actions: Record<string, Set<string>> = {
+  workflow: new Set(['initializeOrderWorkflow', 'commandOrderWorkflow']),
   commerce: new Set(['persistQuote', 'persistStaffQuote', 'requoteManagedQuote', 'acceptManagedQuote']),
   reviewRounds: new Set(['openReviewRound', 'decideReviewRound']),
   payment: new Set(['approveManagedDraft', 'payManagedFinalWithCredit', 'settleManagedPayment', 'confirmManualDeposit']),

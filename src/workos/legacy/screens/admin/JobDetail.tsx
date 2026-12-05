@@ -1,3 +1,4 @@
+import { WorkflowTimeline } from '../../components/WorkflowTimeline'
 import { OrderBrandAssistant } from '../../components/OrderBrandAssistant'
 import { ProductionAssignment } from '../../components/ProductionPlanning'
 import { defaultJobAgent, jobAgentLabel, jobRunEstimate, vietnameseRole } from '../../lib/admin-presentation'
@@ -55,6 +56,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
       </nav>
       <section aria-label={tabs.find(t => t.slug === current)?.label} className="grid gap-3 min-w-0 content-start">
         {current === 'tong-quan' && <>
+          {canReadWork && <WorkflowTimeline key={'workflow:' + o.code} code={o.code} />}
           {canReadWork && <ProductionAssignment key={o.code} code={o.code} onSaved={syncApp} />}
           <ol aria-label="Tiến độ việc" className="flex gap-3 overflow-x-auto text-xs">{STEPS.map((label, i) => <li key={label} aria-current={o.status !== 'canceled' && stepIndex(o) === i ? 'step' : undefined} className={`p-2 whitespace-nowrap rounded-r ${o.status !== 'canceled' && i <= stepIndex(o) ? 'bg-accent/10 text-accent' : 'bg-side text-ink-3'}`}>{i + 1}. {label}</li>)}</ol>
           <dl className="grid grid-cols-2 max-sm:grid-cols-1 gap-3 text-sm">

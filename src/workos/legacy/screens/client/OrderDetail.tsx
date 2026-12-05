@@ -1,3 +1,4 @@
+import { WorkflowTimeline } from '../../components/WorkflowTimeline'
 import PostCompletion from '../../components/PostCompletion'
 import { LifecycleStepper, lifecycleState } from '../../components/LifecycleStepper'
 import Revise from './Revise'
@@ -59,7 +60,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
           { id: 'tep', label: 'Tệp' },
           { id: 'thanh-toan', label: 'Thanh toán' },
         ]} />
-        {t === 'tien-do' && <Progress o={o} />}
+        {t === 'tien-do' && <><WorkflowTimeline key={o.code} code={o.code} /><Progress o={o} /></>}
         {t === 'duyet' && <Revise key={`${o.code}:${o.version}`} code={o.code} embedded />}
         {t === 'thanh-toan' && <Payments o={o} />}
         {t === 'tep' && <Files o={o} />}
