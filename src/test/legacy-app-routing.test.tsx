@@ -103,6 +103,16 @@ describe('Legacy hub routing', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
     await waitFor(() => expect(screen.getByTestId('Customers').textContent).toContain('customer'))
   })
+  it('passes customer detail tabs through the hash route while keeping sidebar links', async () => {
+    window.history.replaceState(null, '', '/#/admin/khach-hang/customer/credit')
+    render(<App />)
+    expect(screen.getByTestId('Customers').textContent).toContain('"tab":"credit"')
+    expect(screen.getByTestId('Customers').textContent).toContain('"selected":"customer"')
+    expect(document.querySelector('a[href="#/admin/viec"]')).toBeTruthy()
+    window.location.hash = '/admin/khach-hang/customer/thuong-hieu'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.getByTestId('Customers').textContent).toContain('"tab":"thuong-hieu"'))
+  })
   it('opens a permitted default tab for finance', async () => {
     state.db.session.staff = 'finance'
     window.history.replaceState(null, '', '/#/admin/viec')
