@@ -33,7 +33,7 @@ export function AiFeedbackPanel({ context, onApply }: { context: string; onApply
   return (
     <section className="border border-line rounded-r2 p-3 grid gap-2.5">
       <h2 className="text-sm">Góp ý nhanh bằng AI</h2>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Viết thoải mái điều anh/chị muốn đổi…" className="w-full border border-line rounded-r2 p-2.5 text-[13px] outline-none resize-none placeholder:text-ink-3" />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Viết thoải mái điều bạn muốn đổi…" className="w-full border border-line rounded-r2 p-2.5 text-[13px] outline-none resize-none placeholder:text-ink-3" />
       <div className="flex flex-wrap gap-2 items-center">
         {images.map((src, i) => (
           <button key={i} type="button" onClick={() => setImages((p) => p.filter((_, j) => j !== i))} title="Bỏ ảnh" className="relative"><img src={src} alt={`Ảnh chụp ${i + 1}`} className="size-12 object-cover rounded-r border border-line" /><span className="absolute -top-1.5 -right-1.5 size-4 rounded-full bg-ink text-white text-[10px] grid place-items-center">×</span></button>

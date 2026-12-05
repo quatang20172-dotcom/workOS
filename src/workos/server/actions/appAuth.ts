@@ -67,7 +67,7 @@ export async function loginAppUser(input: { staff?: boolean; portal?: 'agent' | 
   if (input.portal === 'agent') return { ok: false, error: 'Tài khoản chưa được gắn với agent.' }
   if (input.portal === 'shop') {
     const own = await payload.find({ collection: 'sales-workspaces', where: { customer: { equals: user.id } }, overrideAccess: true, depth: 0, limit: 1 })
-    if (user.role !== 'customer' || !own.docs.length) return { ok: false, error: 'Tài khoản chưa có cửa hàng riêng.' }
+    if (user.role !== 'customer' || !own.docs.length) return { ok: false, error: 'Tài khoản này chưa có cửa hàng (Trợ lý bán hàng cho shop). Khách hàng vui lòng đăng nhập ở trang Đăng nhập khách hàng.' }
     return { ok: true, email: user.email ?? '', name: user.name ?? '', role: 'shop_owner' }
   }
   const memberships = await payload.find({ collection: 'partner-memberships', where: { and: [{ userId: { equals: (user as unknown as { id: string }).id } }, { active: { equals: true } }] }, overrideAccess: true, depth: 0, limit: 1 })

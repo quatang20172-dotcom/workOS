@@ -96,7 +96,7 @@ export function resolveAlias(parts: readonly string[]): string[] | null {
     duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'doi-tac': ['viec', 'doi-tac'],
     'trung-tam-agent': ['agent', 'agent'], 'bao-cao': ['tai-chinh', 'bao-cao'],
     'kho-tai-nguyen': ['dich-vu', 'kho'], 'agent-khach': ['khach-hang', 'tro-ly-ban-hang'], 'nhan-su': ['cai-dat', 'nhan-su'],
-  } : portal === 'app' ? { 'goi-dich-vu': ['dat-viec'], goi: ['tai-khoan', 'goi-thang'], ...(!tail.length ? { 'bao-gia': ['don-hang', 'bao-gia'] } : {}) } : {}
+  } : portal === 'app' ? { 'goi-dich-vu': ['dat-viec'], goi: ['tai-khoan', 'goi-thang'], 'viec-cua-toi': ['don-hang'], ...(!tail.length ? { 'bao-gia': ['don-hang', 'bao-gia'] } : {}) } : {}
   return aliases[section] ? [portal, ...aliases[section], ...tail] : null
 }
 export const routeHash = (parts: readonly string[]) => '#/' + parts.map(encodeURIComponent).join('/')

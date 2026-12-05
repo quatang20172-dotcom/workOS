@@ -22,4 +22,4 @@ export function useModules() {
 export function ModuleState({ error, busy, loading }: { error: string; busy: boolean; loading: boolean }) {
   return <>{error && <p role="alert" className="text-[13px] text-warn bg-warn/10 p-3 rounded-r">{error}</p>}{(busy || loading) && <p role="status" className="text-xs text-ink-3">{busy ? 'Đang xử lý…' : 'Đang tải…'}</p>}</>
 }
-export function RefreshModules({ reload }: { reload: () => Promise<unknown> }) { return <Btn title="Tải lại" aria-label="Tải lại" onClick={() => void reload().catch(() => undefined)}><Icon name="pulse" /></Btn> }
+export function RefreshModules({ reload }: { reload: () => Promise<unknown> }) { return <Btn title="Làm mới" aria-label="Làm mới" onClick={() => void reload().catch(() => undefined)}><Icon name="pulse" /></Btn> }

@@ -27,12 +27,12 @@ export default function Settings() {
       <PageHead title="Cài đặt" sub="Áp dụng cho báo giá và thanh toán mới; không thay đổi đơn đã tạo." end={<Btn kind="plain" onClick={async () => { await logoutAppUser(); adminLogout(); navigate('/admin/dang-nhap') }}>Đăng xuất</Btn>} />
 
       <section className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Thanh toán</h2>
-        <Row label="Tỷ lệ cọc" hint="D2 · đề xuất 50%"><div className="flex items-center gap-2"><input type="range" min={20} max={100} step={10} value={f.depositPct} onChange={(e) => set('depositPct', Number(e.target.value))} className="flex-1 accent-accent" aria-label="Tỷ lệ cọc" /><span className="font-mono text-[13px] w-10 text-right">{f.depositPct}%</span></div></Row>
+        <Row label="Tỷ lệ cọc" hint="Tỷ lệ thanh toán trước để bắt đầu đơn; đề xuất 50%"><div className="flex items-center gap-2"><input type="range" min={20} max={100} step={10} value={f.depositPct} onChange={(e) => set('depositPct', Number(e.target.value))} className="flex-1 accent-accent" aria-label="Tỷ lệ cọc" /><span className="font-mono text-[13px] w-10 text-right">{f.depositPct}%</span></div></Row>
         <Row label="Đơn nhỏ trả 100%" hint="Đơn dưới mức này thu đủ một lần"><input value={f.smallOrder.toLocaleString('vi-VN')} onChange={num('smallOrder', 0, 10_000_000)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
         <Row label="Giá lượt sửa thêm"><input value={f.extraRevision.toLocaleString('vi-VN')} onChange={num('extraRevision', 0, 5_000_000)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
         <Row label="Mã QR hết hạn sau" hint="phút"><input value={f.qrTtlMin} onChange={num('qrTtlMin', 5, 60)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
         <Row label="Báo giá hiệu lực" hint="giờ"><input value={f.quoteTtlH} onChange={num('quoteTtlH', 1, 168)} inputMode="numeric" className={`${field} font-mono text-right`} /></Row>
-        <Row label="Cổng thanh toán" hint="D1 · payOS miễn phí; SePay ~300đ/giao dịch">
+        <Row label="Cổng thanh toán" hint="Nhà cung cấp nhận và đối soát thanh toán chuyển khoản">
           <div role="group" className="flex p-0.5 gap-0.5 border border-line rounded-r">{(['payOS', 'SePay'] as const).map((g) => <button key={g} type="button" aria-pressed={f.gateway === g} onClick={() => set('gateway', g)} className={`flex-1 h-7 max-md:h-10 rounded text-xs ${f.gateway === g ? 'bg-hover font-medium' : 'text-ink-2'}`}>{g}</button>)}</div>
         </Row>
         <Row label="Ngân hàng nhận"><input value={f.bankName} onChange={(e) => set('bankName', e.target.value)} className={field} /></Row>
@@ -42,7 +42,7 @@ export default function Settings() {
 
       <section className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Trợ lý AI & chi phí</h2>
         <Row label="Trợ lý AI trả lời khách" hint="Tắt: mọi tin nhắn chuyển thẳng vào hộp thư"><Toggle label="Trợ lý AI" on={f.aiEnabled} onChange={(v) => set('aiEnabled', v)} /></Row>
-        <Row label="Trần chi phí model + tool" hint="D10 · % giá job; cảnh báo ở Tài chính khi vượt"><div className="flex items-center gap-2"><input type="range" min={5} max={30} value={f.modelBudgetPct} onChange={(e) => set('modelBudgetPct', Number(e.target.value))} className="flex-1 accent-accent" aria-label="Trần chi phí" /><span className="font-mono text-[13px] w-10 text-right">{f.modelBudgetPct}%</span></div></Row>
+        <Row label="Trần chi phí model + tool" hint="Tỷ lệ chi phí AI và công cụ trên giá đơn; cảnh báo ở Tài chính khi vượt"><div className="flex items-center gap-2"><input type="range" min={5} max={30} value={f.modelBudgetPct} onChange={(e) => set('modelBudgetPct', Number(e.target.value))} className="flex-1 accent-accent" aria-label="Trần chi phí" /><span className="font-mono text-[13px] w-10 text-right">{f.modelBudgetPct}%</span></div></Row>
       </section>
 
       <section className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Doanh nghiệp</h2>

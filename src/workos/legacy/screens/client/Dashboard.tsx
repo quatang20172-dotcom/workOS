@@ -35,10 +35,10 @@ export default function Dashboard() {
     <Page>
       <PageHead
         title={`Chào ${db.customer.contact || db.customer.name || "bạn"}`}
-        sub={empty ? `${db.customer.name || 'Bạn'} chưa có đơn nào` : todos.length ? `${todos.length} việc cần chị xử lý` : 'Mọi việc đang chạy đúng tiến độ'}
+        sub={empty ? 'Bạn chưa có đơn nào' : todos.length ? `${todos.length} việc cần bạn xử lý` : 'Mọi việc đang chạy đúng tiến độ'}
         end={<Btn kind="primary" onClick={() => navigate('/app/dat-viec')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>}
       />
-      <PendingWork />
+      <PendingWork customer />
 
       <Box title="Việc cần bạn làm" count={todos.length}>
         {todos.length === 0 ? (
@@ -84,14 +84,14 @@ export default function Dashboard() {
         </section>
         <section className="grid gap-6 content-start">
           <div hidden>
-          <div className="flex items-baseline gap-2 mb-2 min-h-7"><h2 className="text-sm">Agent bán hàng</h2><a href="#/app/agent" className="ml-auto text-[13px] font-medium text-accent hover:underline underline-offset-4">{sa ? 'Mở' : 'Tìm hiểu'}</a></div>
+          <div className="flex items-baseline gap-2 mb-2 min-h-7"><h2 className="text-sm">Trợ lý bán hàng cho shop</h2><a href="#/app/agent" className="ml-auto text-[13px] font-medium text-accent hover:underline underline-offset-4">{sa ? 'Mở' : 'Tìm hiểu'}</a></div>
           {sa ? (
             <ul className="text-[13px] text-ink-2">
-              {[['Trạng thái', sa.status === 'live' ? 'Đang chạy' : sa.status === 'paused' ? 'Tạm dừng' : 'Đang thiết lập'], ['Hội thoại', sa.conv.toLocaleString('vi-VN')], ['Lead mới', String(sa.leads.filter((l) => l.status === 'new').length)]].map(([k, v], i) => (
+              {[['Trạng thái', sa.status === 'live' ? 'Đang chạy' : sa.status === 'paused' ? 'Tạm dừng' : 'Đang thiết lập'], ['Hội thoại', sa.conv.toLocaleString('vi-VN')], ['Khách quan tâm mới', String(sa.leads.filter((l) => l.status === 'new').length)]].map(([k, v], i) => (
                 <li key={k} className={`flex items-baseline justify-between gap-3 py-2.5 ${i ? 'border-t border-line' : 'pt-1'}`}>{k}<b className="text-sm text-ink tabular-nums">{v}</b></li>
               ))}
             </ul>
-          ) : <p className="text-[13px] text-ink-3">Trợ lý trả lời người mua 24/7 trên website, Zalo, Messenger và chuyển lead cho nhân viên của bạn.</p>}
+          ) : <p className="text-[13px] text-ink-3">Trợ lý trả lời người mua 24/7 trên website, Zalo, Messenger và chuyển khách quan tâm cho nhân viên của bạn.</p>}
           </div>
           <div>
           <h2 className="text-sm mb-2 min-h-7">Tổng kết</h2>

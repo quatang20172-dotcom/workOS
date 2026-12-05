@@ -8,10 +8,16 @@ import { QuoteLines } from '../../components/QuoteLines'
 import { AIBadge, Avatar, Btn, Icon, left, when } from '../../ui'
 import { WorkRequests } from '../../components/WorkRequests'
 
-export default function Chat() {
+const requestDraft = (request?: string) => request === 'xuat-du-lieu'
+  ? 'Tôi muốn yêu cầu xuất toàn bộ dữ liệu cá nhân của mình. Studio hướng dẫn giúp tôi các bước xác nhận.'
+  : request === 'xoa-du-lieu'
+    ? 'Tôi muốn yêu cầu xóa dữ liệu cá nhân và tài khoản của mình. Studio hướng dẫn giúp tôi các bước xác nhận.'
+    : ''
+
+export default function Chat({ request }: { request?: string }) {
   const db = useMine()
   const { typing, send, newIntake } = useStore()
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(() => requestDraft(request))
   const [attachment, setAttachment] = useState<File | null>(null)
   const [fileError, setFileError] = useState('')
   const end = useRef<HTMLDivElement>(null)
@@ -26,6 +32,8 @@ export default function Chat() {
   const live = db.thread.takeover
   const svc = s.service ? findService(s.service) : undefined
   const lastChips = [...db.thread.messages].reverse().find((m) => m.from === 'ai')?.chips
+
+  useEffect(() => { if (requestDraft(request)) { setDraft(requestDraft(request)); ta.current?.focus() } }, [request])
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [db.thread.messages.length, typing])
 
@@ -64,7 +72,7 @@ export default function Chat() {
         <header className="flex items-center gap-2.5 px-6 py-3 border-b border-line max-md:px-4 flex-wrap">
           <Avatar size={28} />
           <div>
-            <h1 className="text-sm flex items-center gap-1.5">Trợ lý AI Studio <AIBadge /></h1>
+            <h1 className="text-sm flex items-center gap-1.5">Trợ lý <AIBadge /></h1>
             <p className="text-xs text-ink-3">{live ? 'Chuyên viên studio đang trả lời trực tiếp' : paused ? 'Đã chuyển cho chuyên viên' : 'Trả lời tự động · giá lấy từ bảng giá, không do AI tự đặt'}</p>
           </div>
           <div className="ml-auto flex gap-2">
@@ -124,7 +132,7 @@ export default function Chat() {
       </section>
 
       <aside className="border-l border-line px-5 py-4 grid gap-2.5 content-start self-start sticky top-[53px] max-xl:hidden">
-        <div className="flex items-baseline gap-2"><h2 className="text-sm">Brief đang ghi</h2><span className="ml-auto font-mono text-xs text-ink-3">{filled}/{brief.length}</span></div>
+        <div className="flex items-baseline gap-2"><h2 className="text-sm">Yêu cầu chi tiết (brief)</h2><span className="ml-auto font-mono text-xs text-ink-3">{filled}/{brief.length}</span></div>
         <div className="flex gap-1">{brief.map(([k, v]) => <span key={k} className={`h-1 flex-1 rounded-sm ${v ? 'bg-accent' : 'bg-hover'}`} />)}</div>
         <dl>
           {brief.map(([k, v], i) => (
@@ -134,7 +142,7 @@ export default function Chat() {
             </div>
           ))}
         </dl>
-        <p className="text-xs text-ink-3 leading-relaxed">Brief được chuẩn hóa thành JSON gửi cho đội sản xuất sau khi chị thanh toán cọc.</p>
+        <p className="text-xs text-ink-3 leading-relaxed">Yêu cầu chi tiết (brief) được gửi cho đội sản xuất sau khi bạn thanh toán cọc.</p>
       </aside>
     </div>
   )

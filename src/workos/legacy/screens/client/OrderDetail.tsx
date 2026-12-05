@@ -63,7 +63,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
 
       {cancel && (
         <Modal title="Hủy đơn này?" onClose={() => setCancel(false)}>
-          <p className="text-[13px] text-ink-2">Đơn chưa thanh toán cọc nên chị không mất phí. Báo giá {o.quoteCode} sẽ không dùng được nữa.</p>
+          <p className="text-[13px] text-ink-2">Đơn chưa thanh toán cọc nên bạn không mất phí. Báo giá {o.quoteCode} sẽ không dùng được nữa.</p>
           {cancelError && <p role="alert" className="text-xs text-warn">{cancelError}</p>}
           <div className="flex gap-2 justify-end"><Btn onClick={() => setCancel(false)} disabled={canceling}>Giữ đơn</Btn><Btn kind="primary" disabled={canceling} onClick={() => startCanceling(async () => {
             setCancelError('')
@@ -81,9 +81,9 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
 function Banner({ o, onPay, onCancel }: { o: Order; onPay: () => void; onCancel: () => void }) {
   const base = 'flex items-center gap-3 px-4 py-3 rounded-r2 text-[13px] max-sm:flex-wrap'
   if (o.status === 'awaiting_deposit') return <div className={`${base} bg-warn/10 text-ink`}><Icon name="card" className="text-warn" /><p className="flex-1">Đơn sẽ bắt đầu ngay khi studio nhận cọc <b>{vnd(o.price.depositAmount)}</b>.</p><Btn size="s" onClick={onCancel}>Hủy đơn</Btn><Btn size="s" kind="primary" onClick={onPay}>Thanh toán cọc</Btn></div>
-  if (o.status === 'awaiting_final') return <div className={`${base} bg-warn/10`}><Icon name="card" className="text-warn" /><p className="flex-1">Chị đã duyệt bản v{o.version}. Thanh toán phần còn lại <b>{vnd(o.price.total - o.paid)}</b> để mở tệp gốc.</p><Btn size="s" kind="primary" onClick={onPay}>Thanh toán</Btn></div>
+  if (o.status === 'awaiting_final') return <div className={`${base} bg-warn/10`}><Icon name="card" className="text-warn" /><p className="flex-1">Bạn đã duyệt bản v{o.version}. Thanh toán phần còn lại <b>{vnd(o.price.total - o.paid)}</b> để mở tệp gốc.</p><Btn size="s" kind="primary" onClick={onPay}>Thanh toán</Btn></div>
   if (o.job === 'input_required' && o.input) return <AskBox o={o} />
-  if (o.job === 'on_hold') return <div className={`${base} bg-soft`}><Icon name="clock" /><p className="flex-1">Studio tạm dừng đơn này. Chuyên viên sẽ liên hệ với chị.</p></div>
+  if (o.job === 'on_hold') return <div className={`${base} bg-soft`}><Icon name="clock" /><p className="flex-1">Studio tạm dừng đơn này. Chuyên viên sẽ liên hệ với bạn.</p></div>
   if (o.status === 'canceled') return <div className={`${base} bg-soft text-ink-2`}><Icon name="x" /><p className="flex-1">Đơn đã hủy — {o.cancelReason}</p></div>
   return null
 }
@@ -116,7 +116,7 @@ function AskBox({ o }: { o: Order }) {
       <p className="flex gap-2">
         <Icon name="chat" className="text-accent flex-none mt-0.5" />
         <span>
-          <b>Agent cần thêm thông tin</b> · {when(o.input!.t)}
+          <b>Trợ lý cần thêm thông tin</b> · {when(o.input!.t)}
           <span className="block text-ink-2 mt-1 font-medium">{o.input!.q}</span>
         </span>
       </p>
@@ -125,7 +125,7 @@ function AskBox({ o }: { o: Order }) {
           <span className="text-xs text-ink-3 block">Câu trả lời của bạn:</span>
           <p className="font-medium text-ink">{o.input!.a || ans}</p>
           <span className="text-xs text-ok mt-1 inline-flex items-center gap-1">
-            <Icon name="check" size={12} /> Đã chuyển thông tin tới agent. Agent đang tiếp tục công việc.
+            <Icon name="check" size={12} /> Đã chuyển thông tin tới Trợ lý. Trợ lý đang tiếp tục công việc.
           </span>
         </div>
       ) : (
@@ -136,7 +136,7 @@ function AskBox({ o }: { o: Order }) {
             value={ans}
             onChange={(e) => setAns(e.target.value)}
             rows={2}
-            placeholder="Ví dụ: Chị muốn dùng ảnh thật của quán đã gửi qua Zalo / dùng phong cách tối giản..."
+            placeholder="Ví dụ: Bạn muốn dùng ảnh thật của quán đã gửi qua Zalo / dùng phong cách tối giản..."
             className="w-full border border-line rounded-r p-2 text-[13px] bg-white outline-none focus:border-accent resize-none"
           />
           {err && <p role="alert" className="text-xs text-warn">{err}</p>}
@@ -253,7 +253,7 @@ function Progress({ o }: { o: Order }) {
             </ul>
           </section>
           <section>
-            <h2 className="text-sm mb-2">Brief</h2>
+            <h2 className="text-sm mb-2">Yêu cầu chi tiết (brief)</h2>
             <BriefSummary form={o.briefFormSnapshot} answers={o.briefAnswers} fallback={o.style} orderCode={o.code} />
           </section>
         </aside>
@@ -291,7 +291,7 @@ function Review({ o }: { o: Order }) {
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState('')
   const svc = findService(o.service)
-  if (o.version === 0) return <Empty text={`Bản nháp sẽ hiện ở đây. ${personas[svc.agent].name} đang ${o.status === 'awaiting_deposit' ? 'chờ cọc để bắt đầu' : 'thực hiện'} — chị sẽ nhận thông báo khi có bản đầu tiên.`} />
+  if (o.version === 0) return <Empty text={`Bản nháp sẽ hiện ở đây. ${personas[svc.agent].name} đang ${o.status === 'awaiting_deposit' ? 'chờ cọc để bắt đầu' : 'thực hiện'} — bạn sẽ nhận thông báo khi có bản đầu tiên.`} />
   const canAct = o.job === 'client_review'
   const total = o.includedRevisions + o.extraRevisions
   const rest = o.price.total - o.paid
@@ -307,7 +307,7 @@ function Review({ o }: { o: Order }) {
             <div className="grid gap-2 pt-1">
               <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/sua`)}><Icon name="pin" size={15} /> Ghim góp ý chi tiết</Btn>
             </div>
-          ) : <p className="text-[13px] text-ink-3">{o.status === 'completed' ? 'Đơn đã hoàn tất.' : o.status === 'awaiting_final' ? 'Chị đã duyệt bản này.' : 'Chế độ chỉ xem — đội đang thực hiện bản tiếp theo.'}</p>}
+          ) : <p className="text-[13px] text-ink-3">{o.status === 'completed' ? 'Đơn đã hoàn tất.' : o.status === 'awaiting_final' ? 'Bạn đã duyệt bản này.' : 'Chế độ chỉ xem — đội đang thực hiện bản tiếp theo.'}</p>}
         </section>
         <section>
           <h2 className="text-sm mb-2 flex items-center gap-1.5">Báo cáo kiểm tra · v{o.version} <AIBadge /></h2>
@@ -318,7 +318,7 @@ function Review({ o }: { o: Order }) {
       </aside>
       {confirm && (
         <Modal title={`Duyệt bản v${o.version}?`} onClose={() => setConfirm(false)}>
-          <p className="text-[13px] text-ink-2">{rest > 0 ? <>Sau khi duyệt, chị thanh toán phần còn lại <b className="text-ink">{vnd(rest)}</b> để mở tệp gốc. </> : 'Studio sẽ đóng gói tệp gốc ngay. '}Bản này sẽ không dùng thêm lượt sửa.</p>
+          <p className="text-[13px] text-ink-2">{rest > 0 ? <>Sau khi duyệt, bạn thanh toán phần còn lại <b className="text-ink">{vnd(rest)}</b> để mở tệp gốc. </> : 'Studio sẽ đóng gói tệp gốc ngay. '}Bản này sẽ không dùng thêm lượt sửa.</p>
           {error && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
           <div className="flex gap-2 justify-end max-sm:flex-col-reverse"><Btn onClick={() => setConfirm(false)}>Để sau</Btn><Btn kind="primary" disabled={saving} onClick={() => startSaving(async () => {
             setError('')
@@ -374,7 +374,7 @@ function Files({ o }: { o: Order }) {
       <div className="border border-line rounded-r2 p-6 grid gap-2 justify-items-start max-w-[560px]">
         <Icon name="shield" size={20} className="text-ink-3" />
         <p className="text-sm font-medium">Tệp gốc mở sau khi duyệt bản cuối và thanh toán đủ</p>
-        <p className="text-[13px] text-ink-3">{o.status === 'awaiting_final' ? `Còn ${vnd(o.price.total - o.paid)} — thanh toán để mở ngay.` : o.job === 'accepted' ? 'Studio đang đóng gói tệp…' : 'Trong lúc chờ, chị có thể xem bản nháp có watermark ở tab Bản nháp.'}</p>
+        <p className="text-[13px] text-ink-3">{o.status === 'awaiting_final' ? `Còn ${vnd(o.price.total - o.paid)} — thanh toán để mở ngay.` : o.job === 'accepted' ? 'Studio đang đóng gói tệp…' : 'Trong lúc chờ, bạn có thể xem bản nháp có watermark ở tab Bản nháp.'}</p>
       </div>
     )
   }

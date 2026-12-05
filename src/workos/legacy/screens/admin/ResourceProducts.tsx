@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { addCouponCodes, deleteAdminProduct, listAdminProducts, saveAdminProduct, type AdminProduct, type ProductInput } from '@/workos/actions/resourceAdmin'
-import { Btn, Empty, Modal, Page, PageHead, SkRows, vnd } from '../../ui'
+import { Btn, Empty, FileInput, Modal, Page, PageHead, SkRows, vnd } from '../../ui'
 
 type Upload = { name: string; type: string; dataUrl: string }
 const typeLabel = { file: 'Tệp tải xuống', coupon: 'Coupon / mã ưu đãi', deal: 'Deal / liên kết' } as const
@@ -74,9 +74,9 @@ function Editor({ value, services, onClose, onSaved }: { value: ProductInput & {
           <L t="Hết hạn (tuỳ chọn)"><input type="date" className={input} value={(f.validUntil ?? '').slice(0, 10)} onChange={(e) => set({ validUntil: e.target.value })} /></L>
         </div>
         <L t="Ảnh bìa">
-          <div className="flex items-center gap-3">{(cover?.dataUrl || f.coverUrl) && <img src={cover?.dataUrl || f.coverUrl} alt="" className="size-14 rounded-r object-cover border border-line" />}<input type="file" accept="image/*" onChange={async (e) => { const x = e.target.files?.[0]; if (x) setCover(await read(x)) }} className="text-[13px]" /></div>
+          <div className="flex items-center gap-3">{(cover?.dataUrl || f.coverUrl) && <img src={cover?.dataUrl || f.coverUrl} alt="" className="size-14 rounded-r object-cover border border-line" />}<FileInput accept="image/*" onChange={async (e) => { const x = e.target.files?.[0]; if (x) setCover(await read(x)) }} className="text-[13px]" /></div>
         </L>
-        {f.type === 'file' && <L t={`Tệp giao cho khách${f.fileName && !file ? ` · hiện tại: ${f.fileName}` : ''}`}><input type="file" onChange={async (e) => { const x = e.target.files?.[0]; if (!x) return; if (x.size > 20 * 1024 * 1024) { setErr('Tệp tối đa 20MB.'); return } setFile(await read(x)) }} className="text-[13px]" /></L>}
+        {f.type === 'file' && <L t={`Tệp giao cho khách${f.fileName && !file ? ` · hiện tại: ${f.fileName}` : ''}`}><FileInput onChange={async (e) => { const x = e.target.files?.[0]; if (!x) return; if (x.size > 20 * 1024 * 1024) { setErr('Tệp tối đa 20MB.'); return } setFile(await read(x)) }} className="text-[13px]" /></L>}
         {f.type === 'deal' && <L t="Liên kết nhận ưu đãi (https://…)"><input className={input} value={f.redemptionUrl ?? ''} onChange={(e) => set({ redemptionUrl: e.target.value })} /></L>}
         {f.type === 'coupon' && (
           <div className="grid gap-3 border border-line rounded-r2 p-3">

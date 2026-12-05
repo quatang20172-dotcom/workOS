@@ -34,8 +34,8 @@ export default function Team() {
             <div className="flex-1 min-w-0"><p className="text-[13px] font-medium">{m.name} {!m.active && <span className="text-xs text-red-600">· đã khóa</span>}</p><p className="text-xs text-ink-3">{m.email} · tham gia {when(m.createdAt)}</p></div>
             <span className={`text-xs rounded px-2 py-0.5 ${m.role === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{ROLE_LABELS[m.role]}</span>
             <span className="text-xs text-ink-3 w-44">{m.skills.map((s) => CATALOG.find((c) => c.code === s)?.short).join(', ')}</span>
-            <span className="text-xs font-mono w-24 text-right">{permissionsFor(m.role, m.permissions).length} quyền</span>
-            <span className="text-xs font-mono w-20 text-right">{load(m)}/{m.maxQueue} việc</span>
+            <span className="text-xs w-24 text-right">{permissionsFor(m.role, m.permissions).length} quyền</span>
+            <span className="text-xs w-20 text-right">{load(m)} việc đang xử lý / tối đa {m.maxQueue}</span>
             <Btn size="s" onClick={() => setEdit(m)}>Sửa</Btn>
           </li>
         ))}
@@ -48,7 +48,7 @@ export default function Team() {
             <thead><tr className="text-xs text-ink-3 bg-side [&>th]:font-normal [&>th]:p-2.5 [&>th]:text-left"><th>Nhóm / quyền</th>{STAFF_ROLES.map((role) => <th key={role} className="w-28 text-center">{ROLE_LABELS[role]}</th>)}</tr></thead>
             <tbody>{PERMISSION_GROUPS.flatMap((group) => [
               <tr key={group.label} className="bg-soft"><td colSpan={5} className="px-2.5 py-1.5 text-xs font-medium text-ink-2 border-t border-line">{group.label}</td></tr>,
-              ...group.permissions.map((permission) => <tr key={permission.id} className="[&>td]:p-2.5 [&>td]:border-t [&>td]:border-line"><td>{permission.label}<span className="block font-mono text-[11px] text-ink-3">{permission.id}</span></td>{STAFF_ROLES.map((role) => { const allowed = ROLE_PERMISSIONS[role].includes(permission.id); return <td key={role} className={`text-center ${allowed ? 'text-ok' : 'text-ink-3'}`}>{allowed ? <Icon name="check" size={15} className="mx-auto" /> : '—'}</td> })}</tr>),
+              ...group.permissions.map((permission) => <tr key={permission.id} className="[&>td]:p-2.5 [&>td]:border-t [&>td]:border-line"><td title={permission.id}>{permission.label}</td>{STAFF_ROLES.map((role) => { const allowed = ROLE_PERMISSIONS[role].includes(permission.id); return <td key={role} className={`text-center ${allowed ? 'text-ok' : 'text-ink-3'}`}>{allowed ? <Icon name="check" size={15} className="mx-auto" /> : '—'}</td> })}</tr>),
             ])}</tbody>
           </table>
         </div>
@@ -89,7 +89,7 @@ function Editor({ m, onClose, onSave, isLast }: { m: Member; onClose: () => void
       <label className="grid gap-1.5 text-[13px]"><span className="text-ink-3">Tối đa việc chờ duyệt cùng lúc</span><input type="number" min={1} value={f.maxQueue} onChange={(e) => setF({ ...f, maxQueue: Math.max(1, Number(e.target.value)) })} className="h-9 px-2.5 border border-line rounded-r w-28 font-mono" /></label>
       {f.role !== 'admin' && <section className="grid gap-2 border border-line rounded-r2 p-3">
         <div className="flex items-center gap-2"><div className="flex-1"><p className="text-[13px] font-medium">Quyền riêng thành viên</p><p className="text-xs text-ink-3">{custom ? `${effective.length}/${ALL_PERMISSIONS.length} quyền đang bật` : `Đang dùng quyền mặc định của ${ROLE_LABELS[f.role]}`}</p></div><Btn size="s" onClick={() => setF({ ...f, permissions: custom ? undefined : [...permissionsFor(f.role)] })}>{custom ? 'Dùng mặc định' : 'Tùy chỉnh'}</Btn></div>
-        {custom && <div className="grid gap-3 max-h-64 overflow-auto border-t border-line pt-2">{PERMISSION_GROUPS.map((group) => <fieldset key={group.label} className="grid gap-1"><legend className="text-xs font-medium mb-1">{group.label}</legend>{group.permissions.map((permission) => <label key={permission.id} className="flex gap-2 items-start text-xs py-1"><input type="checkbox" checked={effective.includes(permission.id)} onChange={() => togglePermission(permission.id)} className="mt-0.5 accent-accent" /><span>{permission.label}<span className="block font-mono text-[11px] text-ink-3">{permission.id}</span></span></label>)}</fieldset>)}</div>}
+        {custom && <div className="grid gap-3 max-h-64 overflow-auto border-t border-line pt-2">{PERMISSION_GROUPS.map((group) => <fieldset key={group.label} className="grid gap-1"><legend className="text-xs font-medium mb-1">{group.label}</legend>{group.permissions.map((permission) => <label key={permission.id} className="flex gap-2 items-start text-xs py-1"><input type="checkbox" checked={effective.includes(permission.id)} onChange={() => togglePermission(permission.id)} className="mt-0.5 accent-accent" /><span title={permission.id}>{permission.label}</span></label>)}</fieldset>)}</div>}
       </section>}
       <label className="flex gap-2 items-center text-[13px]"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="accent-accent" />Đang hoạt động</label>
       {isLast && <p className="text-xs text-warn">Đây là admin cuối cùng — không thể hạ quyền hoặc khóa.</p>}

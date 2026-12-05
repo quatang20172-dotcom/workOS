@@ -1,4 +1,5 @@
-import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavTab } from './nav'
+import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavItem as NavMenuItem, type NavTab } from './nav'
+import { findService } from './lib/catalog'
 import { getResourceStorefront } from '@/workos/actions/resources'
 import { getModules } from '@/workos/actions/modules'
 import Packages from './screens/client/Packages'
@@ -129,7 +130,7 @@ function Router() {
   const [, a, id, tab] = r
   if (!db.session.client.onboarded || a === 'bat-dau') return <Shell active="">{<Onboarding />}</Shell>
   const v = !a ? <Dashboard />
-    : a === 'chat' ? <Chat />
+    : a === 'chat' ? <Chat request={id} />
     : a === 'bao-gia' ? (id ? <QuoteDetail code={id} /> : <Quotes />)
     : a === 'thanh-toan' && id ? <Payment id={id} />
     : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : <Orders />}</HubPage> : tab === 'sua' ? <Revise code={id} /> : <OrderDetail code={id} tab={tab} />)
@@ -152,7 +153,7 @@ function AttentionHub({ tabs, value, children }: { tabs: NavTab[]; value: string
     'hoi-thoai': db.threads.reduce((sum, thread) => sum + thread.unread, 0),
     duyet: db.orders.filter(order => order.job === 'pending_approval' || order.status === 'active' && order.plan?.status === 'pending').length,
   }
-  return <HubPage title="Cần xử lý" base="#/admin/hop-thu" tabs={tabs.map(tab => ({ ...tab, count: counts[tab.slug] }))} value={value} hasPageHeading={value !== 'viec-cho'}>{children}</HubPage>
+  return <HubPage title="Cần xử lý" base="#/admin/hop-thu" tabs={tabs.map(tab => ({ ...tab, count: counts[tab.slug] }))} value={value}>{children}</HubPage>
 }
 
 type NavItem = { id: string; href: string; label: string; short: string; icon: string; count?: number; hot?: boolean }
@@ -219,7 +220,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
       <div className="min-w-0 flex flex-col">
         <header className="flex items-center gap-3 h-[53px] max-md:h-14 px-6 max-md:px-4 border-b border-line bg-white sticky top-0 z-30">
           <a href="#/" className="md:hidden size-7 rounded-r bg-ink text-white grid place-items-center" aria-label="Trang chủ"><Icon name="spark" size={15} /></a>
-          <Search admin={admin} />
+          <Search admin={admin} pages={flat} />
           {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
           <div className="ml-auto flex items-center gap-1">
             
@@ -287,7 +288,10 @@ function Bell({ admin }: { admin: boolean }) {
   )
 }
 
-function Search({ admin }: { admin: boolean }) {
+// Extra words customers use for a page (old "Việc của tôi" menu, pending quotes).
+const SEARCH_KEYWORDS: Record<string, string> = { 'nav:don-hang': 'viec cua toi', 'nav:don-hang/bao-gia': 'viec cua toi cho duyet' }
+const fold = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+function Search({ admin, pages }: { admin: boolean; pages: NavMenuItem[] }) {
   const { db } = useStore()
   const [q, setQ] = useState('')
   const [focus, setFocus] = useState(false)
@@ -299,17 +303,22 @@ function Search({ admin }: { admin: boolean }) {
     addEventListener('keydown', on)
     return () => removeEventListener('keydown', on)
   }, [])
-  const term = q.trim().toLowerCase()
+  const term = fold(q.trim())
+  const has = (...parts: (string | undefined)[]) => fold(parts.filter(Boolean).join(' ')).includes(term)
+  const svc = (id: string) => findService(id)?.short ?? id
   const hits = term ? [
-    ...db.orders.filter((o) => admin || o.customer === db.me).filter((o) => (o.code + o.brand + o.service).toLowerCase().includes(term)).map((o) => ({ k: o.code, label: `${o.code} · ${o.brand}`, href: admin ? `#/admin/viec/${o.code}` : `#/app/don-hang/${o.code}` })),
-    ...(admin ? db.customers.filter((c) => (c.name + c.contact).toLowerCase().includes(term)).map((c) => ({ k: c.id, label: `Khách · ${c.name}`, href: `#/admin/khach-hang/${c.id}` })) : db.quotes.filter((x) => x.customer === db.me).filter((x) => (x.code + x.brand).toLowerCase().includes(term)).map((x) => ({ k: x.code, label: `${x.code} · Báo giá ${x.brand}`, href: `#/app/bao-gia/${x.code}` }))),
+    // Menu pages and hub tabs first, so words like "Việc" or "Báo giá" find the page even without a matching code.
+    ...pages.flatMap((n) => [{ k: 'nav:' + n.id, label: `Trang · ${n.label}`, href: n.href, text: n.label }, ...n.tabs.map((t) => ({ k: `nav:${n.id}/${t.slug}`, label: `Trang · ${n.label} › ${t.label}`, href: `${n.href}/${t.slug}`, text: `${n.label} ${t.label}` }))])
+      .filter((p) => has(p.text, SEARCH_KEYWORDS[p.k])).slice(0, 4).map(({ k, label, href }) => ({ k, label, href })),
+    ...db.orders.filter((o) => admin || o.customer === db.me).filter((o) => has(o.code, o.brand, o.service, svc(o.service))).map((o) => ({ k: o.code, label: `${o.code} · ${o.brand}`, href: admin ? `#/admin/viec/${o.code}` : `#/app/don-hang/${o.code}` })),
+    ...(admin ? db.customers.filter((c) => has(c.name, c.contact)).map((c) => ({ k: c.id, label: `Khách · ${c.name}`, href: `#/admin/khach-hang/${c.id}` })) : db.quotes.filter((x) => x.customer === db.me).filter((x) => has(x.code, x.brand, svc(x.service), 'bao gia')).map((x) => ({ k: x.code, label: `${x.code} · Báo giá ${x.brand}`, href: `#/app/bao-gia/${x.code}` }))),
   ].slice(0, 6) : []
   return (
     <div className="relative flex-1 max-w-[380px]">
       <label className="flex items-center gap-2 h-[34px] max-md:h-11 pl-2.5 pr-2 border border-line rounded-r text-ink-3 focus-within:border-[#d4d4d4]">
         <Icon name="search" />
         <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)} type="search" placeholder="Tìm mã đơn, báo giá…" aria-label="Tìm kiếm" className="flex-1 min-w-0 outline-none bg-transparent text-[13px] text-ink placeholder:text-ink-3" />
-        <kbd className="font-mono text-xs px-1.5 rounded border border-line max-sm:hidden">⌘K</kbd>
+        <kbd className="font-mono text-xs px-1.5 rounded border border-line max-sm:hidden">{typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
       </label>
       {focus && term && (
         <ul className="absolute left-0 right-0 top-10 bg-white border border-line rounded-r2 p-1 shadow-[0_12px_32px_-12px_rgb(0_0_0/.2)] z-50">

@@ -47,7 +47,7 @@ export default function Jobs({ selected, mine = false }: { selected?: string; mi
     <Page max={1600}>
       <PageHead title="Bảng việc" sub="Theo dõi toàn bộ tiến độ sản xuất và điểm nghẽn của studio" end={
         <div role="group" className="flex p-0.5 gap-0.5 border border-line rounded-r bg-side">
-          {(['board', 'list'] as const).map((v) => <Btn key={v} size="s" kind="plain" aria-pressed={view === v} onClick={() => setView(v)} className={view === v ? 'bg-white text-ink' : 'text-ink-3'}><Icon name={v === 'board' ? 'grid' : 'file'} size={14} />{v === 'board' ? 'Kanban' : 'Danh sách'}</Btn>)}
+          {(['board', 'list'] as const).map((v) => <Btn key={v} size="s" kind="plain" aria-pressed={view === v} onClick={() => setView(v)} className={view === v ? 'bg-white text-ink' : 'text-ink-3'}><Icon name={v === 'board' ? 'grid' : 'file'} size={14} />{v === 'board' ? 'Bảng cột' : 'Danh sách'}</Btn>)}
         </div>} />
       <WorkRequests staff />
       <dl className="grid grid-cols-4 max-lg:grid-cols-2 border border-line rounded-r2 overflow-hidden divide-x divide-line max-lg:divide-x-0 max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
@@ -179,7 +179,7 @@ function Detail({ o }: { o: Order }) {
             ))}
           </ol>
         </section>
-        <section className="grid gap-1.5"><h3 className="text-sm">Brief (JSON gửi worker)</h3>
+        <section className="grid gap-1.5"><h3 className="text-sm">Brief</h3>
           <BriefSummary form={o.briefFormSnapshot} answers={o.briefAnswers} fallback={o.style} orderCode={o.code} />
           <pre className="font-mono text-xs bg-side border border-line rounded-r2 p-3 overflow-auto">{JSON.stringify({ service: o.service, brand: o.brand, brief: o.style, briefAnswers: o.briefAnswers, briefFormVersion: o.briefFormVersion, items: o.price.items.map((i) => i.label), due: new Date(o.dueAt).toISOString().slice(0, 10), revisions: o.revisions.map((r) => ({ v: r.version, notes: [...r.annots.map((a) => a.text), r.note].filter(Boolean) })) }, null, 2)}</pre>
         </section>
@@ -278,7 +278,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
               })
             }}>
               <label className="text-xs text-ink-3 font-medium">Câu hỏi cần khách bổ sung thông tin:</label>
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="VD: Chị muốn dùng tông màu ấm hay tối giản hiện đại ạ?" className="h-8 px-2 border border-line rounded-r bg-white outline-none focus:border-accent" />
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="VD: Bạn muốn dùng tông màu ấm hay tối giản hiện đại ạ?" className="h-8 px-2 border border-line rounded-r bg-white outline-none focus:border-accent" />
               <div className="flex gap-2 justify-end">
                 <Btn size="s" kind="plain" type="button" onClick={() => setAskOpen(false)}>Hủy</Btn>
                 <Btn size="s" kind="primary" type="submit" disabled={!question.trim() || busy}>Gửi câu hỏi</Btn>

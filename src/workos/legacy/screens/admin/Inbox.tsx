@@ -51,9 +51,9 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   }, [])
 
   const lastClient = th && [...th.messages].reverse().find((m) => m.from === 'me')
-  const suggestion = !lastClient ? '' : /lịch|google|tích hợp/i.test(lastClient.text) ? 'Dạ được chị ạ. Form đặt lịch có thể đồng bộ Google Calendar, em thêm vào phạm vi mà không tính phí.'
+  const suggestion = !lastClient ? '' : /lịch|google|tích hợp/i.test(lastClient.text) ? 'Studio hỗ trợ bạn. Form đặt lịch có thể đồng bộ Google Calendar, Studio thêm vào phạm vi mà không tính phí.'
     : /hộp|bao bì/i.test(lastClient.text) ? 'Dạ có ạ, em đã nhắn Mai làm thêm bản áp lên hộp bánh trong bộ nhận diện.'
-    : 'Dạ em đã nhận, em kiểm tra và phản hồi chị trong vài phút nhé.'
+    : 'Studio đã nhận, Studio sẽ kiểm tra và phản hồi bạn.'
   const send = () => { if (!th || !draft.trim()) return; if (!th.takeover) setTakeover(th.id, true); ownerSend(th.id, draft.trim()); setDraft('') }
 
   return (

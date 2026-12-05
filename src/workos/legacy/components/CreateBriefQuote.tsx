@@ -47,7 +47,7 @@ export default function CreateBriefQuote({ onClose, serviceCode }: { onClose: ()
     catch { setError('Trình duyệt không cho lưu nháp.') }
   }, [ready, readyKey, draft, storageKey, form?.version, brand, answers, legacy])
   return <section className="border border-line rounded-r2 p-5 grid gap-4" aria-label="Tạo yêu cầu mới">
-    <h2 className="text-lg">{review ? 'Xem lại yêu cầu' : 'Brief theo dịch vụ'}</h2>
+    <h2 className="text-lg">{review ? 'Xem lại yêu cầu' : 'Yêu cầu chi tiết (brief)'}</h2>
     {!review ? <>
       <label className="grid gap-1 text-sm">Dịch vụ<select disabled={Boolean(serviceCode) || uploading || busy} className="border border-line rounded-r p-2" value={code} onChange={e => setCode(e.target.value)}>{CATALOG.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
       <label className="grid gap-1 text-sm">Tên thương hiệu<input className="border border-line rounded-r p-2" maxLength={160} value={brand} onChange={e => setBrand(e.target.value)} /></label>

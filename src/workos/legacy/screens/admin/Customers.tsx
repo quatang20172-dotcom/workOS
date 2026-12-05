@@ -111,7 +111,7 @@ function CustomerPanel({ id, workspaces }: { id: string; workspaces: SalesWorksp
         </div>
         <div className="flex gap-2 flex-wrap"><Btn kind="primary" onClick={() => navigate(`/admin/hop-thu/${c.id}`)}><Icon name="chat" size={14} /> Mở hội thoại</Btn>{canStaff(db, 'customers.credit') && <Btn onClick={() => setCredit(true)}>Điều chỉnh credit</Btn>}</div>
         <div role="tablist" aria-label="Chi tiết khách"><Btn role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Thông tin</Btn><Btn role="tab" aria-selected={tab === 'brand'} onClick={() => setTab('brand')}>Thương hiệu</Btn></div>
-        {tab === 'brand' && <BrandKitPanel key={id} customer={id} readOnly={!canStaff(db, 'work.manage')} />}
+        {tab === 'brand' && <BrandKitPanel key={id} customer={id} staff readOnly={!canStaff(db, 'work.manage')} />}
         {tab === 'info' && <div className="grid gap-5">
         <dl className="grid grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden text-[13px]">
           {[['Email', c.email || '—'], ['Điện thoại', c.phone || '—'], ['Kênh ưa thích', { zalo: 'Zalo', phone: 'Điện thoại', email: 'Email' }[c.channel]], ['MST', c.taxId || '—'], ['Gói', c.plan ? `${findPlan(c.plan.code)?.name} · gia hạn ${day(c.plan.renewAt)}` : 'Không'], ['Credit', vnd(Math.max(0, creditOf(db, id)))]].map(([k, v]) => <div key={k} className="bg-white p-2.5 min-w-0"><dt className="text-xs text-ink-3">{k}</dt><dd className="truncate">{v}</dd></div>)}

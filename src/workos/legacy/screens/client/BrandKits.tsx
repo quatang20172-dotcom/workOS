@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { brandKitInput, type BrandKit, type BrandKitData } from '@/workos/lib/brand-kit'
 import { archiveBrandKit, getBrandMediaUrl, listBrandKits, saveBrandKit, setDefaultBrandKit, uploadBrandMedia } from '@/workos/actions/brand'
 import { useMine } from '../../store'
-import { Btn, Page, PageHead } from '../../ui'
+import { Btn, FileInput, Page, PageHead } from '../../ui'
 
 const field = 'w-full rounded-r border border-line bg-white px-3 py-2 text-sm'
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Không thể lưu thương hiệu.'
@@ -17,7 +17,7 @@ export default function BrandKits() {
   const { customer } = useMine()
   return <Page max={900}><PageHead title="Thương hiệu" sub="Logo, màu sắc và giọng văn dùng cho các đơn hàng mới" /><BrandKitPanel customer={customer.id} /></Page>
 }
-export function BrandKitPanel({ customer, readOnly = false }: { customer: string; readOnly?: boolean }) {
+export function BrandKitPanel({ customer, readOnly = false, staff = false }: { customer: string; readOnly?: boolean; staff?: boolean }) {
   const [kits, setKits] = useState<BrandKit[]>([])
   const [editing, setEditing] = useState<BrandKitData | null>(null)
   const [id, setId] = useState<string>()
@@ -55,7 +55,7 @@ export function BrandKitPanel({ customer, readOnly = false }: { customer: string
     {loading && <p role="status">Đang tải thương hiệu…</p>}
     {error && <div role="alert" className="text-warn text-sm whitespace-pre-wrap">{error}<Btn onClick={() => setRevision(v => v + 1)}>Tải lại</Btn></div>}
     {message && <p role="status" className="text-ok">{message}</p>}
-    {!loading && !kits.length && <p className="text-sm text-ink-3">Bạn chưa có thương hiệu. Tạo bộ nhận diện đầu tiên.</p>}
+    {!loading && !kits.length && <p className="text-sm text-ink-3">{staff ? 'Khách chưa tạo bộ nhận diện.' : 'Chưa có bộ nhận diện. Tạo bộ nhận diện đầu tiên.'}</p>}
     {kits.map(kit => <article key={kit.id} className="border border-line rounded-r2 p-3 grid gap-2">
       <div className="flex gap-2 flex-wrap"><strong>{kit.name}</strong><span>{kit.status === 'active' ? 'Hoạt động' : 'Bản nháp'}{kit.isDefault ? ' · Mặc định' : ''}</span></div>
       <div className="flex gap-2 flex-wrap"><Btn disabled={busy} onClick={() => edit(kit)}>{readOnly ? 'Xem' : 'Sửa'}</Btn>{!readOnly && <><Btn disabled={busy || kit.isDefault || kit.status !== 'active'} onClick={() => void run(() => setDefaultBrandKit(kit.id))}>Đặt mặc định</Btn><Btn disabled={busy} onClick={() => { if (window.confirm('Lưu trữ thương hiệu này? Đơn cũ vẫn giữ bản đã chốt.')) void run(() => archiveBrandKit(kit.id)) }}>Lưu trữ</Btn></>}</div>
@@ -66,7 +66,7 @@ export function BrandKitPanel({ customer, readOnly = false }: { customer: string
         <Label text="Tên thương hiệu"><input className={field} required maxLength={160} value={editing.name} onChange={e => update('name', e.target.value)} /></Label>
         <Label text="Trạng thái"><select className={field} value={editing.status} onChange={e => update('status', e.target.value as BrandKitData['status'])}><option value="draft">Bản nháp</option><option value="active">Hoạt động</option></select></Label>
         <label className="text-sm"><input type="checkbox" checked={editing.isDefault} onChange={e => update('isDefault', e.target.checked)} /> Dùng làm mặc định khi hoạt động</label>
-        <Label text="Logo (PNG, JPEG, WebP, tối đa 2 MB)"><input type="file" accept="image/png,image/jpeg,image/webp" disabled={editing.logos.length >= 12} onChange={e => { void upload(e.target.files?.[0]); e.target.value = '' }} /></Label>
+        <Label text="Logo (PNG, JPEG, WebP, tối đa 2 MB)"><FileInput accept="image/png,image/jpeg,image/webp" disabled={editing.logos.length >= 12} onChange={e => { void upload(e.target.files?.[0]); e.target.value = '' }} /></Label>
         {editing.logos.map((logo, i) => <div key={logo.media} className="grid gap-2 border border-line p-2 rounded-r">
           {id && <Logo kit={id} media={logo.media} />}
           <Label text="Biến thể logo"><select className={field} value={logo.variant} onChange={e => update('logos', editing.logos.map((l, j) => j === i ? { ...l, variant: e.target.value as typeof l.variant } : l))}>{[['primary','Chính'],['secondary','Phụ'],['icon','Biểu tượng'],['mono','Đơn sắc']].map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></Label>
@@ -101,7 +101,7 @@ export function BrandKitPanel({ customer, readOnly = false }: { customer: string
         </div>)}
         <Btn disabled={editing.rules.length >= 30} onClick={() => update('rules', [...editing.rules, { kind: 'do', text: '' }])}>Thêm quy tắc</Btn>
         <h3>Tham khảo</h3>
-        <Label text="Tải ảnh tham khảo (tối đa 2 MB)"><input type="file" accept="image/png,image/jpeg,image/webp" disabled={editing.references.length >= 20} onChange={e => { void upload(e.target.files?.[0], 'reference'); e.target.value = '' }} /></Label>
+        <Label text="Tải ảnh tham khảo (tối đa 2 MB)"><FileInput accept="image/png,image/jpeg,image/webp" disabled={editing.references.length >= 20} onChange={e => { void upload(e.target.files?.[0], 'reference'); e.target.value = '' }} /></Label>
         {editing.references.map((ref,i) => <div key={i} className="grid gap-2">
           {ref.media && (id ? <Logo kit={id} media={ref.media} /> : <p className="text-xs">Ảnh tham khảo đã tải lên</p>)}
           <Label text="Link HTTPS"><input className={field} type="url" value={ref.url ?? ''} onChange={e => update('references', editing.references.map((r,j) => j === i ? { ...r, url: e.target.value || undefined } : r))} /></Label>

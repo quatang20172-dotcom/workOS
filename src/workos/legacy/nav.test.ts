@@ -61,6 +61,7 @@ describe('Legacy aliases', () => {
     ['app/goi-dich-vu', 'app/dat-viec'],
     ['app/bao-gia', 'app/don-hang/bao-gia'],
     ['app/goi', 'app/tai-khoan/goi-thang'],
+    ['app/viec-cua-toi', 'app/don-hang'],
   ])('%s resolves to %s without losing identifiers', (before, after) => {
     expect(resolveAlias(before.split('/'))?.join('/')).toBe(after)
   })

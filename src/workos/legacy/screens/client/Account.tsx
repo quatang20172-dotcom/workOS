@@ -9,7 +9,6 @@ export default function Account() {
   const { db, saveProfile, logout, syncApp } = useStore()
   const [f, setF] = useState<Partial<Customer>>(me.customer)
   const [saved, setSaved] = useState(false)
-  const [req, setReq] = useState('')
   const [prefs, setPrefs] = useState({ draft: true, pay: true, marketing: false })
   const [error, setError] = useState('')
   const [saving, startSaving] = useTransition()
@@ -53,9 +52,8 @@ export default function Account() {
       </section>
       <section className="grid gap-3 border border-line rounded-r2 p-5">
         <h2 className="text-sm">Dữ liệu & quyền riêng tư</h2>
-        <p className="text-[13px] text-ink-3">Chị có thể yêu cầu xuất hoặc xóa toàn bộ dữ liệu theo Nghị định 13/2023. Studio xử lý trong 72 giờ.</p>
-        {req && <p role="status" className="text-[13px] text-ok">{req}</p>}
-        <div className="flex gap-2 flex-wrap"><Btn onClick={() => setReq('Đã ghi nhận yêu cầu xuất dữ liệu — studio gửi tệp qua email trong 72 giờ.')}>Xuất dữ liệu</Btn><Btn onClick={() => setReq('Đã ghi nhận yêu cầu xóa tài khoản — chuyên viên sẽ liên hệ xác nhận.')}>Yêu cầu xóa tài khoản</Btn><Btn kind="plain" className="ml-auto" onClick={async () => { await logoutAppUser(); logout(); navigate('/dang-nhap') }}>Đăng xuất</Btn></div>
+        <p className="text-[13px] text-ink-3">Bạn có thể yêu cầu xuất hoặc xóa toàn bộ dữ liệu theo Luật Bảo vệ dữ liệu cá nhân 2025 và Nghị định 356/2025/NĐ-CP. Mở Trợ lý để soạn và gửi yêu cầu tới Studio.</p>
+        <div className="flex gap-2 flex-wrap"><Btn aria-label="Gửi yêu cầu xuất dữ liệu qua Trợ lý" onClick={() => navigate('/app/chat/xuat-du-lieu')}>Gửi yêu cầu qua Trợ lý</Btn><Btn aria-label="Gửi yêu cầu xóa dữ liệu qua Trợ lý" onClick={() => navigate('/app/chat/xoa-du-lieu')}>Gửi yêu cầu qua Trợ lý</Btn><Btn kind="plain" className="ml-auto" onClick={async () => { await logoutAppUser(); logout(); navigate('/dang-nhap') }}>Đăng xuất</Btn></div>
       </section>
     </Page>
   )

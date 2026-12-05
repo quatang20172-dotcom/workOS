@@ -63,6 +63,7 @@ export interface Msg { id: string; from: 'ai' | 'me' | 'owner'; text: string; t:
 export interface Thread { id: string; customer: string; messages: Msg[]; intake: IntakeState; handoff: boolean; takeover: boolean; unread: number; note: string }
 export interface Notif { id: string; t: number; text: string; href: string; read: boolean; forAdmin?: boolean; customer?: string; provider?: string }
 export interface Customer {
+  businessName?: string
   goal7Days?: string
   id: string; name: string; contact: string; email: string; phone: string; industry: string; taxId: string
   channel: 'zalo' | 'email' | 'phone'; createdAt: number; plan?: { code: string; renewAt: number }; tags: string[]; note: string
@@ -99,7 +100,7 @@ const KEY = 'ais-db-v5'
 const STEP_MS = 2600
 const HOUR = 3600_000, DAY = 24 * HOUR
 const uid = () => Math.random().toString(36).slice(2, 10)
-const GREETING = 'Chào chị, em là trợ lý AI của AI Studio. Em giúp chị lên brief, báo giá theo bảng giá và theo dõi đơn. Chị cần làm gì hôm nay ạ?'
+const GREETING = 'Chào bạn, đây là Trợ lý của Studio. Studio giúp bạn lên yêu cầu chi tiết (brief), báo giá theo bảng giá và theo dõi đơn. Bạn cần làm gì hôm nay?'
 
 export const defaultSettings = (): Settings => ({
   depositPct: 50, smallOrder: 500_000, extraRevision: 200_000, qrTtlMin: 15, quoteTtlH: 24, modelBudgetPct: 12,
@@ -210,7 +211,7 @@ function addLead(d: DB, a: SalesAgent, lead: Omit<Lead, 'id' | 't' | 'status' | 
   const l: Lead = { ...lead, id: uid(), t: Date.now(), status: 'new', assignee: assignLead(a) }
   a.leads.unshift(l)
   const who = a.team?.find((m) => m.id === l.assignee)
-  notify(d, `Lead mới${who ? ` giao ${who.name}` : ''}: ${l.name} · ${l.need.slice(0, 40)}`, '#/app/agent/lead', { customer: a.customer })
+  notify(d, `Khách quan tâm mới${who ? ` giao ${who.name}` : ''}: ${l.name} · ${l.need.slice(0, 40)}`, '#/app/agent/lead', { customer: a.customer })
   return l
 }
 function audit(d: DB, actor: Audit['actor'], scope: Audit['scope'], text: string, customer?: string) {
@@ -304,7 +305,7 @@ export function tick(d: DB, now: number): boolean {
       }
       // Thiếu thông tin brief: agent hỏi lại khách thay vì đoán.
       if (!o.input && o.progress >= 25 && o.style.trim().length < 6) {
-        move(o, 'needs_input'); o.input = { q: `Em cần thêm thông tin để làm đúng ý: chị mô tả phong cách mong muốn (màu, cảm giác, thương hiệu tham khảo) cho ${o.brand} giúp em nhé?`, t: now }
+        move(o, 'needs_input'); o.input = { q: `Studio cần thêm thông tin để làm đúng ý: bạn mô tả phong cách mong muốn (màu, cảm giác, thương hiệu tham khảo) cho ${o.brand} giúp Studio nhé?`, t: now }
         o.events.push(ev(now, svc.agent, 'Cần thêm thông tin từ khách — đã gửi câu hỏi'))
         notify(d, `${o.brand}: agent cần thêm thông tin`, `#/app/don-hang/${o.code}`, { customer: o.customer })
         o.lastStep = now; changed = true; continue
@@ -480,7 +481,7 @@ export function seed(empty = false): DB {
   d.orders.forEach((o) => { if (o.job === 'pending_approval' || o.plan?.status === 'pending') o.reviewer = pickReviewer(d, o.service) })
   const ask = d.orders.find((o) => o.customer === me && o.status === 'active' && o.job === 'running')
   if (ask) { ask.job = 'input_required'; ask.input = { q: `Em cần thêm thông tin: ${ask.brand} muốn dùng ảnh thật của quán hay ảnh minh họa ạ?`, t: now - 40 * 60_000 }; ask.events.push(ev(now - 40 * 60_000, findService(ask.service)!.agent, 'Cần thêm thông tin từ khách — đã gửi câu hỏi')) }
-  d.sales.push({ ...seedSales(me, 'Quán Mộc An', 'live', now, 12), help: [{ id: uid(), t: now - 26 * HOUR, text: 'Em muốn agent trả lời thêm về menu bánh ngọt mới, nhờ studio soạn giúp.', status: 'done', reply: 'Studio đã thêm 3 mục bánh ngọt vào Kiến thức ở trạng thái đề xuất, chị duyệt giúp nhé.', by: 'Thảo' }] })
+  d.sales.push({ ...seedSales(me, 'Quán Mộc An', 'live', now, 12), help: [{ id: uid(), t: now - 26 * HOUR, text: 'Em muốn agent trả lời thêm về menu bánh ngọt mới, nhờ studio soạn giúp.', status: 'done', reply: 'Studio đã thêm 3 mục bánh ngọt vào Kiến thức ở trạng thái đề xuất, bạn duyệt giúp nhé.', by: 'Thảo' }] })
   d.orders.sort((a, b) => b.createdAt - a.createdAt)
   return d
 }
@@ -655,8 +656,8 @@ function useStoreImpl() {
       d.session.client = { loggedIn: true, email: snapshot.user.email, onboarded: Boolean(snapshot.user.name) }
       d.settings = { ...d.settings, ...snapshot.settings }
       const customerIndex = d.customers.findIndex((customer) => customer.id === id || customer.email === snapshot.user.email)
-      if (customerIndex >= 0) d.customers[customerIndex] = { ...d.customers[customerIndex], ...snapshot.customer }
-      else d.customers.push(snapshot.customer)
+      if (customerIndex >= 0) d.customers[customerIndex] = { ...d.customers[customerIndex], ...snapshot.customer, businessName: snapshot.user.businessName }
+      else d.customers.push({ ...snapshot.customer, businessName: snapshot.user.businessName })
       const quoteCodes = new Set(snapshot.quotes.map((quote) => quote.code))
       const orderCodes = new Set(snapshot.orders.map((order) => order.code))
       const paymentIDs = new Set(snapshot.payments.map((payment) => payment.id))
@@ -697,7 +698,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         const id = 'MK-' + (110 + d.offers.length)
         d.offers.unshift({ ...o, id, status: 'open', createdAt: Date.now(), bids: [], msgs: [], revisions: 0 })
         d.providers.filter((p) => p.status === 'active' && p.skills.includes(o.service)).forEach((p) => notify(d, `Việc mới phù hợp: ${o.title}`, `#/doi-tac/viec/${id}`, { provider: p.id }))
-        audit(d, 'admin', 'runtime', `Đăng việc ${id} lên marketplace · ${vndS(o.budget)}${o.orderCode ? ` (từ đơn ${o.orderCode})` : ''}`)
+        audit(d, 'admin', 'runtime', `Đăng việc ${id} lên Thuê đối tác · ${vndS(o.budget)}${o.orderCode ? ` (từ đơn ${o.orderCode})` : ''}`)
         return id
       })
     },
@@ -708,9 +709,9 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         const id = 'MK-' + (110 + d.offers.length)
         d.offers.unshift({ id, orderCode: code, service: o.service, title: `${findService(o.service)!.name} · ${o.brand}`, brief: `${o.style}. Thương hiệu: ${o.brand}. Thông tin liên hệ khách được ẩn.`, budget, dueAt: Date.now() + days * DAY, status: 'open', createdAt: Date.now(), bids: [], msgs: [], revisions: 0 })
         o.prevJob = o.job; o.job = 'on_hold'; o.offerId = id
-        o.events.push(ev(Date.now(), 'owner', `Chuyển cho đối tác qua marketplace (${id})`, { internal: true }))
+        o.events.push(ev(Date.now(), 'owner', `Chuyển cho đối tác qua Thuê đối tác (${id})`, { internal: true }))
         d.providers.filter((p) => p.status === 'active' && p.skills.includes(o.service)).forEach((p) => notify(d, `Việc mới phù hợp: ${o.brand}`, `#/doi-tac/viec/${id}`, { provider: p.id }))
-        audit(d, 'admin', 'runtime', `Chuyển ${code} cho marketplace ${id} · ${vndS(budget)}`, o.customer)
+        audit(d, 'admin', 'runtime', `Chuyển ${code} cho Thuê đối tác ${id} · ${vndS(budget)}`, o.customer)
       })
     },
     providerApply(id: string, note: string, days: number) { commit((d) => { const o = d.offers.find((x) => x.id === id)!; o.bids = o.bids.filter((b) => b.provider !== d.session.provider).concat({ provider: d.session.provider, note, days, t: Date.now() }); notify(d, `${providerName(d, d.session.provider)} ứng tuyển ${id}`, `#/admin/doi-tac/${id}`, { forAdmin: true }) }) },
@@ -728,7 +729,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
       })
     },
     reviseOffer(id: string, note: string) { commit((d) => { const o = d.offers.find((x) => x.id === id)!; o.status = 'accepted'; o.revisions++; o.msgs.push({ from: 'studio', text: `Yêu cầu sửa: ${note}`, t: Date.now() }); notify(d, `Studio yêu cầu sửa ${id}`, `#/doi-tac/viec/${id}`, { provider: o.provider }) }) },
-    cancelOffer(id: string) { commit((d) => { const o = d.offers.find((x) => x.id === id)!; o.status = 'canceled'; if (o.orderCode) { const ord = order(d, o.orderCode); if (ord.job === 'on_hold') { ord.job = ord.prevJob ?? 'queued'; ord.prevJob = undefined; ord.lastStep = 0; ord.events.push(ev(Date.now(), 'owner', 'Rút khỏi marketplace, agent tiếp tục làm', { internal: true })) } } }) },
+    cancelOffer(id: string) { commit((d) => { const o = d.offers.find((x) => x.id === id)!; o.status = 'canceled'; if (o.orderCode) { const ord = order(d, o.orderCode); if (ord.job === 'on_hold') { ord.job = ord.prevJob ?? 'queued'; ord.prevJob = undefined; ord.lastStep = 0; ord.events.push(ev(Date.now(), 'owner', 'Rút khỏi Thuê đối tác, agent tiếp tục làm', { internal: true })) } } }) },
     payOut(id: string) { commit((d) => { const o = d.offers.find((x) => x.id === id)!; o.payout = { ...o.payout!, status: 'paid', paidAt: Date.now() }; notify(d, `Đã chi trả ${vndS(o.payout.amount)} cho ${id}`, '#/doi-tac/thu-nhap', { provider: o.provider }); audit(d, 'admin', 'runtime', `Chi trả ${vndS(o.payout.amount)} cho ${providerName(d, o.provider)} (${id})`) }) },
     providerSignup(p: { name: string; contact: string; email: string; skills: ServiceCode[]; bio: string; portfolio: string[] }) { return commit((d) => { const id = 'p-' + uid().slice(0, 5); d.providers.push({ ...p, id, status: 'pending', share: 0.65, bank: '', joinedAt: Date.now() }); d.session.provider = id; notify(d, `Đối tác mới đăng ký: ${p.name}`, '#/admin/doi-tac', { forAdmin: true }); return id }) },
     updateProvider(id: string, patch: Partial<Provider>) { commit((d) => { const p = d.providers.find((x) => x.id === id)!; if (patch.bank && !patch.bank.includes('••••')) { const m = patch.bank.match(/^(\D*?)\s*(\d+)\s*$/); patch.bank = m ? `${m[1].trim() || 'TK'} ••••${m[2].slice(-4)}` : patch.bank } Object.assign(p, patch); if (patch.status) { audit(d, 'admin', 'runtime', `Đối tác ${p.name} → ${patch.status}`); notify(d, patch.status === 'active' ? 'Hồ sơ đối tác đã được duyệt' : patch.status === 'suspended' ? 'Tài khoản đối tác bị tạm khóa' : 'Hồ sơ đối tác cập nhật', '#/doi-tac', { provider: id }) } }) },
@@ -796,7 +797,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
       commit((d) => {
         const th = thread(d, d.me)
         th.intake = emptyIntake(); th.handoff = false
-        th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Dạ, mình bắt đầu yêu cầu mới nhé. Chị cần làm gì ạ?', chips: activeServices(d).map((c) => c.short) })
+        th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Dạ, mình bắt đầu yêu cầu mới nhé. Bạn cần làm gì ạ?', chips: activeServices(d).map((c) => c.short) })
       })
     },
     ownerSend(threadId: string, text: string, quoteCode?: string) {
@@ -816,7 +817,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         const th = thread(d, threadId)
         customerID = th.customer
         th.takeover = on
-        if (!on) { th.handoff = false; th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Em là trợ lý AI, em tiếp tục hỗ trợ chị ạ. Chị cần gì thêm cứ nhắn em nhé.' }) }
+        if (!on) { th.handoff = false; th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Studio tiếp tục hỗ trợ bạn. Bạn cần gì thêm cứ nhắn Studio nhé.' }) }
       })
       void updateStaffConversation(customerID, { takeover: on })
     },
@@ -1015,7 +1016,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         k.comments.push({ from: 'client', text, t: Date.now() })
         const fix = text.match(/(?:sửa|đổi|thành|là)\s*[:"“]?\s*(.+)$/i)?.[1]
         if (fix) k.body = fix.replace(/["”]$/, '')
-        k.comments.push({ from: 'ai', t: Date.now() + 1, text: fix ? `Dạ em đã cập nhật nội dung thành: “${k.body}”. Chị xem lại và bấm Duyệt nếu đúng ạ.` : 'Dạ em ghi nhận. Chị cho em nội dung chính xác (ví dụ: "sửa thành …") để em cập nhật nhé.' })
+        k.comments.push({ from: 'ai', t: Date.now() + 1, text: fix ? `Studio đã cập nhật nội dung thành: “${k.body}”. Bạn xem lại và bấm Duyệt nếu đúng ạ.` : 'Studio đã nhận tin nhắn. Bạn cho Studio nội dung chính xác (ví dụ: "sửa thành …") để Studio cập nhật nhé.' })
       })
     },
     runResearch() {
@@ -1036,7 +1037,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
       return commit((d) => {
         const a = d.sales.find((x) => x.customer === d.me)!
         const r = salesReply(msg, a, history)
-        if (r.unknown && !a.knowledge.some((k) => k.title === msg.slice(0, 60))) a.knowledge.unshift({ id: uid(), kind: 'faq', title: msg.slice(0, 60), body: '', source: 'learned', status: 'proposed', comments: [{ from: 'ai', t: Date.now(), text: 'Người mua hỏi câu này nhưng em chưa có câu trả lời. Chị bổ sung nội dung giúp em nhé.' }], t: Date.now() })
+        if (r.unknown && !a.knowledge.some((k) => k.title === msg.slice(0, 60))) a.knowledge.unshift({ id: uid(), kind: 'faq', title: msg.slice(0, 60), body: '', source: 'learned', status: 'proposed', comments: [{ from: 'ai', t: Date.now(), text: 'Người mua hỏi câu này nhưng Studio chưa có câu trả lời. Bạn bổ sung nội dung giúp em nhé.' }], t: Date.now() })
         if (r.lead) addLead(d, a, { ...r.lead, channel: 'web', note: 'Từ phòng thử' })
         return r
       })
@@ -1055,7 +1056,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         return r
       })
     },
-    saveTeam(team: NonNullable<SalesAgent['team']>) { commit((d) => { d.sales.find((x) => x.customer === d.me)!.team = team; audit(d, 'client', 'sales', `Cập nhật đội nhận lead: ${team.filter((m) => m.active).map((m) => m.name).join(', ')}`, d.me) }) },
+    saveTeam(team: NonNullable<SalesAgent['team']>) { commit((d) => { d.sales.find((x) => x.customer === d.me)!.team = team; audit(d, 'client', 'sales', `Cập nhật đội nhận khách quan tâm: ${team.filter((m) => m.active).map((m) => m.name).join(', ')}`, d.me) }) },
     shopLogin(customer: string, id: string) { commit((d) => { d.session.shop = { customer, id } }) },
     shopLogout() { commit((d) => { d.session.shop = undefined }) },
     shopUpdateLead(id: string, patch: Partial<Lead>) { commit((d) => { const s = d.session.shop!; const a = d.sales.find((x) => x.customer === s.customer)!; const l = a.leads.find((x) => x.id === id)!; Object.assign(l, patch); if (patch.status && patch.status !== 'new') notify(d, `${a.team?.find((m) => m.id === s.id)?.name}: lead ${l.name} → ${patch.status === 'sent' ? 'đã liên hệ' : patch.status === 'won' ? 'chốt được' : 'không thành'}`, '#/app/agent/lead', { customer: s.customer }) }) },

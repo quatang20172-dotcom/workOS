@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { personas } from './lib/catalog'
 import type { Tone } from './store'
 
@@ -128,7 +128,12 @@ export function SkRows({ n = 3 }: { n?: number }) {
   )
 }
 
-export function PageHead({ title, sub, end, back, level = 1 }: { title: ReactNode; sub?: ReactNode; end?: ReactNode; back?: () => void; level?: 1 | 2 }) {
+// Inside a HubPage the hub name is the page h1, so screen titles render as h2 (same visual size).
+const HubHeadingContext = createContext(false)
+
+export function PageHead({ title, sub, end, back, level }: { title: ReactNode; sub?: ReactNode; end?: ReactNode; back?: () => void; level?: 1 | 2 }) {
+  const inHub = useContext(HubHeadingContext)
+  const heading = level === 2 ? <h2 className="text-sm font-medium">{title}</h2> : level === 1 || !inHub ? <h1 className="text-xl">{title}</h1> : <h2 className="text-xl">{title}</h2>
   return (
     <div className="flex items-end gap-4 flex-wrap">
       <div className="min-w-0">
@@ -137,7 +142,7 @@ export function PageHead({ title, sub, end, back, level = 1 }: { title: ReactNod
             <Icon name="back" size={14} /> Quay lại
           </button>
         )}
-        {level === 1 ? <h1 className="text-xl">{title}</h1> : <h2 className="text-sm font-medium">{title}</h2>}
+        {heading}
         {sub && <p className="text-[13px] text-ink-3 mt-0.5">{sub}</p>}
       </div>
       {end && <div className="ml-auto max-sm:ml-0 max-sm:w-full flex gap-2 max-sm:[&>*]:flex-1">{end}</div>}
@@ -200,10 +205,22 @@ export function SectionTabs({ base, tabs, value }: { base: string; tabs: { slug:
   </nav>
 }
 
-export function HubPage({ title, base, tabs, value, children, hasPageHeading = true }: { title: string; base: string; tabs: { slug: string; label: string; count?: number }[]; value: string; children: ReactNode; hasPageHeading?: boolean }) {
+export function HubPage({ title, base, tabs, value, children }: { title: string; base: string; tabs: { slug: string; label: string; count?: number }[]; value: string; children: ReactNode; hasPageHeading?: boolean }) {
   return <div className="min-w-0">
-    <div className="px-4 pt-4 pb-2"><PageHead title={title} level={hasPageHeading ? 2 : 1} /></div>
+    <div className="px-4 pt-4 pb-2"><h1 className="text-sm font-medium">{title}</h1></div>
     <SectionTabs base={base} tabs={tabs} value={value} />
-    {children}
+    <HubHeadingContext.Provider value={true}>{children}</HubHeadingContext.Provider>
   </div>
+}
+
+/** Native file inputs show browser-language text ("Choose File / No file chosen"); this wraps one with Vietnamese labels. */
+export function FileInput({ onChange, className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [name, setName] = useState('')
+  const change = (e: ChangeEvent<HTMLInputElement>) => { const files = e.target.files; setName(files && files.length ? Array.from(files).map(f => f.name).join(', ') : ''); onChange?.(e) }
+  return <span className={`inline-flex items-center gap-2 flex-wrap text-[13px] min-w-0 ${className ?? ''}`}>
+    <input ref={ref} type="file" className="sr-only peer" onChange={change} {...rest} />
+    <button type="button" tabIndex={-1} aria-hidden="true" disabled={rest.disabled} onClick={() => ref.current?.click()} className="inline-flex items-center min-h-10 px-3 border border-line rounded-r bg-white enabled:hover:bg-soft disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-accent">Chọn tệp</button>
+    <span className="text-ink-3 [overflow-wrap:anywhere]">{name || 'Chưa chọn tệp'}</span>
+  </span>
 }

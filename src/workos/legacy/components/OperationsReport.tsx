@@ -14,7 +14,7 @@ export function OperationsReport() {
     void load(); const timer = setInterval(() => void load(), 15000)
     return () => { active = false; clearInterval(timer) }
   }, [])
-  return <section className="grid gap-3" aria-label="Hoạt động trực tiếp">
+  return <section className="grid gap-3" aria-label="Hoạt động thực tế">
     <div className="flex flex-wrap gap-2 items-baseline"><h2 className="text-sm">Hoạt động thực tế</h2><span className="ml-auto text-xs text-ink-3">{data ? `Cập nhật ${when(Date.parse(data.updatedAt))} · giờ Việt Nam` : 'Đang tải…'}</span></div>
     {error && <p role="alert" className="text-xs text-warn">{error}</p>}
     <dl className="grid grid-cols-3 max-md:grid-cols-1 border-y border-line">{[

@@ -91,7 +91,7 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
             ))}
           </div>
           {loading ? <p className="text-[13px] text-ink-3">Đang tải tài nguyên…</p> : visible.length === 0 ? (
-            <Empty text="Chưa có tài nguyên trong nhóm này. Anh có thể thêm sản phẩm trong phần quản trị." />
+            <Empty text={db.session.admin ? "Chưa có tài nguyên trong nhóm này. Thêm sản phẩm trong Dịch vụ & gói › Kho." : "Chưa có tài nguyên trong nhóm này. Chọn nhóm khác để xem tài nguyên."} />
           ) : (
             <ul className="grid grid-cols-3 max-lg:grid-cols-2 max-sm:grid-cols-1 gap-4">
               {visible.map((product) => (

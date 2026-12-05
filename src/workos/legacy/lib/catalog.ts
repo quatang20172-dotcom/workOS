@@ -34,7 +34,7 @@ export const CATALOG: Service[] = [
     basePrice: 990_000, rushSurcharge: 300_000, includedRevisions: 3, slaDays: 3, agent: 'mai',
     options: [{ code: 'mini', label: 'Bộ nhận diện mini (danh thiếp, ly)', price: 300_000 }],
     keywords: /logo|nhận diện|nhan dien|thương hiệu mới/i,
-    styleQuestion: 'Chị muốn phong cách thế nào ạ? Ví dụ: tối giản, mộc mạc, hiện đại, sang trọng.',
+    styleQuestion: 'Bạn muốn phong cách thế nào ạ? Ví dụ: tối giản, mộc mạc, hiện đại, sang trọng.',
   },
   {
     code: 'post', name: 'Bộ 6 post mạng xã hội', short: 'Thiết kế post',
@@ -43,11 +43,11 @@ export const CATALOG: Service[] = [
     basePrice: 690_000, rushSurcharge: 200_000, includedRevisions: 2, slaDays: 2, agent: 'mai',
     options: [{ code: 'more3', label: 'Thêm 3 post', price: 290_000 }],
     keywords: /post|bài đăng|banner|facebook|instagram|khai trương/i,
-    styleQuestion: 'Bộ post cho dịp gì, và chị muốn tông màu nào ạ?',
+    styleQuestion: 'Bộ post cho dịp gì, và bạn muốn tông màu nào ạ?',
   },
   {
     code: 'video', name: 'Video AI 15 giây', short: 'Video AI',
-    desc: 'Video dọc 9:16 cho TikTok/Reels, dựng bằng AI từ ảnh và ý tưởng của chị.',
+    desc: 'Video dọc 9:16 cho TikTok/Reels, dựng bằng AI từ ảnh và ý tưởng của bạn.',
     deliverables: ['Video MP4 9:16', 'Bản không chữ', 'Ảnh bìa'],
     basePrice: 990_000, rushSurcharge: 300_000, includedRevisions: 2, slaDays: 3, agent: 'khoa',
     options: [
@@ -55,19 +55,19 @@ export const CATALOG: Service[] = [
       { code: 'music', label: 'Nhạc nền bản quyền', price: 150_000 },
     ],
     keywords: /video|tiktok|reels|clip|quảng cáo/i,
-    styleQuestion: 'Video giới thiệu gì ạ, và chị muốn không khí ra sao (ấm cúng, năng động, sang)?',
+    styleQuestion: 'Video giới thiệu gì ạ, và bạn muốn không khí ra sao (ấm cúng, năng động, sang)?',
   },
   {
     code: 'landing', name: 'Landing page', short: 'Landing page',
     desc: 'Trang đích một trang trên WordPress/Flatsome, tối ưu điện thoại.',
-    deliverables: ['Trang hoàn chỉnh trên tên miền của chị', 'Tài khoản quản trị', 'Hướng dẫn chỉnh nội dung'],
+    deliverables: ['Trang hoàn chỉnh trên tên miền của bạn', 'Tài khoản quản trị', 'Hướng dẫn chỉnh nội dung'],
     basePrice: 2_900_000, rushSurcharge: 800_000, includedRevisions: 2, slaDays: 5, agent: 'minh',
     options: [
       { code: 'form', label: 'Form đặt bàn / đặt hàng', price: 400_000 },
       { code: 'host', label: 'Tên miền + hosting 1 năm', price: 900_000 },
     ],
     keywords: /landing|website|web|trang|wordpress|flatsome/i,
-    styleQuestion: 'Trang dùng để làm gì ạ (đặt bàn, bán hàng, giới thiệu)? Chị có trang tham khảo nào không?',
+    styleQuestion: 'Trang dùng để làm gì ạ (đặt bàn, bán hàng, giới thiệu)? Bạn có trang tham khảo nào không?',
   },
 ]
 
@@ -83,7 +83,7 @@ export function hydrateCatalog(managed: ManagedService[]) {
       includedRevisions: value.includedRevisions, slaDays: value.slaDays,
       deliverables: value.deliverables.map(item => item.label), options: value.options ?? [],
       agent: base?.agent ?? 'mai', keywords: base?.keywords ?? new RegExp(escaped, 'i'),
-      styleQuestion: base?.styleQuestion ?? 'Chị cho em yêu cầu cụ thể và tài liệu tham khảo nhé?',
+      styleQuestion: base?.styleQuestion ?? 'Bạn cho Studio yêu cầu cụ thể và tài liệu tham khảo nhé?',
     }
   })
   CATALOG.splice(0, CATALOG.length, ...next)

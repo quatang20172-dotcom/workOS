@@ -36,7 +36,7 @@ export default function Login({ admin = false, portal }: { admin?: boolean; port
     <main className="min-h-dvh grid lg:grid-cols-[1.05fr_.95fr] bg-white">
       <section className="hidden lg:flex bg-ink text-white p-12 flex-col justify-between">
         <a href="#/" className="inline-flex items-center gap-2.5 text-sm font-medium"><span className="size-7 rounded-r bg-white text-ink grid place-items-center"><Icon name="spark" size={15} /></span>AI Studio</a>
-        <div className="max-w-lg grid gap-4"><p className="text-xs text-white/50 font-mono">WORKSPACE SÁNG TẠO AI</p><h1 className="text-4xl leading-tight">Đặt việc, review trực quan và theo dõi đến từng bước.</h1><p className="text-sm text-white/60">Dữ liệu tài khoản được bảo vệ bằng phiên đăng nhập riêng, độc lập với hệ thống quản trị nội dung.</p></div>
+        <div className="max-w-lg grid gap-4"><p className="text-xs text-white/50 font-mono">WORKSPACE SÁNG TẠO AI</p><h2 className="text-4xl leading-tight">Đặt việc, review trực quan và theo dõi đến từng bước.</h2><p className="text-sm text-white/60">Dữ liệu tài khoản được bảo vệ bằng phiên đăng nhập riêng, độc lập với hệ thống quản trị nội dung.</p></div>
         <p className="text-xs text-white/40">AI Studio</p>
       </section>
       <section className="grid place-items-center p-6">

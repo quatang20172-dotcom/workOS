@@ -31,17 +31,17 @@ export default function Plans() {
 
   return (
     <Page>
-      <PageHead title="Gói & credit" sub="Trả trước theo tháng, nhận credit nhiều hơn số tiền trả — dùng cho mọi dịch vụ." />
+      <PageHead title="Gói tháng" sub="Trả trước theo tháng, nhận credit nhiều hơn số tiền trả — dùng cho mọi dịch vụ." />
       {error && <p role="alert" className="text-[13px] text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
 
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-6 max-lg:grid-cols-1">
         <section className="border border-line rounded-r2 p-5 grid gap-4 content-start">
-          <div className="flex items-baseline gap-2"><p className="text-xs text-ink-3">Số dư credit</p>{cur && <span className="ml-auto text-xs text-ink-3">Gói {cur.name} · gia hạn {day(me.customer.plan!.renewAt)}</span>}</div>
+          <div className="flex items-baseline gap-2"><p className="text-xs text-ink-3">Số dư trả trước (credit)</p>{cur && <span className="ml-auto text-xs text-ink-3">Gói {cur.name} · gia hạn {day(me.customer.plan!.renewAt)}</span>}</div>
           <p className="text-3xl font-medium tabular-nums">{vnd(Math.max(0, me.credit))}</p>
           <div className="h-1.5 rounded-sm bg-hover overflow-hidden"><i className="block h-full bg-accent" style={{ width: `${added ? Math.min(100, (Math.max(0, me.credit) / added) * 100) : 0}%` }} /></div>
           <p className="text-xs text-ink-3">Đã dùng {vnd(spent)} trên tổng {vnd(added)} đã nạp</p>
-          {me.credit <= 0 && <p className="text-[13px] bg-warn/10 rounded-r px-3 py-2">Credit đã hết — đơn mới sẽ thanh toán bằng VietQR.</p>}
-          {cur ? <div className="flex gap-2"><Btn kind="primary" disabled={pending} onClick={() => purchase(cur.code)}>Gia hạn sớm</Btn><Btn kind="plain" onClick={() => setStop(true)}>Hủy gia hạn</Btn></div> : <p className="text-[13px] text-ink-3">Chị chưa có gói tháng. Chọn một gói bên dưới để tiết kiệm đến 17%.</p>}
+          {me.credit <= 0 && <p className="text-[13px] bg-warn/10 rounded-r px-3 py-2">{added === 0 ? 'Chưa có credit' : 'Đã dùng hết credit'}. Đơn mới sẽ thanh toán bằng VietQR.</p>}
+          {cur ? <div className="flex gap-2"><Btn kind="primary" disabled={pending} onClick={() => purchase(cur.code)}>Gia hạn sớm</Btn><Btn kind="plain" onClick={() => setStop(true)}>Hủy gia hạn</Btn></div> : <p className="text-[13px] text-ink-3">Bạn chưa có gói tháng. Chọn một gói bên dưới để tiết kiệm đến 17%.</p>}
         </section>
         <section className="border border-line rounded-r2 p-5 grid gap-3">
           <h2 className="text-sm">Credit đã dùng theo tuần</h2>

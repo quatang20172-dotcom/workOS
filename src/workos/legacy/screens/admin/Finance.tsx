@@ -58,7 +58,7 @@ export default function Finance() {
       <AgentCostReport />
       <BillingPanel canManage={canManageBilling} />
       <dl className="grid grid-cols-5 max-lg:grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden">
-        {[['Doanh thu', vnd(rev), `${pays.length} giao dịch`], ['Model ước tính', vnd(Math.round(model)), 'LLM theo tầng'], ['Tool ước tính', vnd(Math.round(tool)), 'Seedance, hosting'], ['Phí cổng ước tính', vnd(fees), db.settings.gateway], ['Chênh lệch dự kiến', vnd(Math.round(net)), rev ? `${Math.round((net / rev) * 100)}% doanh thu` : '—']].map(([k, v, s]) => (
+        {[['Doanh thu', vnd(rev), `${pays.length} giao dịch`], ['Model ước tính', vnd(Math.round(model)), 'Chi phí AI theo dịch vụ'], ['Tool ước tính', vnd(Math.round(tool)), 'Công cụ và hạ tầng'], ['Phí cổng ước tính', vnd(fees), db.settings.gateway], ['Chênh lệch dự kiến', vnd(Math.round(net)), rev ? `${Math.round((net / rev) * 100)}% doanh thu` : '—']].map(([k, v, s]) => (
           <div key={k} className="bg-white p-4 grid gap-1"><dt className="text-xs text-ink-3">{k}</dt><dd className="text-xl font-medium tabular-nums">{v}</dd><dd className="text-xs text-ink-3">{s}</dd></div>
         ))}
       </dl>

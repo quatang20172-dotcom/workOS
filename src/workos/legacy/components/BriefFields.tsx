@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { visibleFields, type BriefForm, type BriefAnswers } from '@/workos/lib/brief-form'
 import { uploadBriefMedia, getBriefMediaUrl } from '@/workos/actions/brief'
-import { Btn } from '../ui'
+import { Btn, FileInput } from '../ui'
 
 const control = 'w-full border border-line rounded-r px-3 py-2 bg-white text-sm'
 export function BriefFields({ form, answers, onChange, errors = {}, customer, kits = [], preview = false, onBusy }: {
@@ -22,7 +22,7 @@ export function BriefFields({ form, answers, onChange, errors = {}, customer, ki
       {field.type === 'long_text' ? <textarea id={id} className={control} value={String(value ?? '')} onChange={e => set(field.key, e.target.value)} aria-describedby={`${id}-help ${id}-error`} />
         : field.type === 'multi_choice' ? <fieldset id={id} aria-label={field.label} className="grid gap-2">{field.options?.map(option => <label key={option.value} className="flex gap-2 text-sm"><input type="checkbox" checked={Array.isArray(value) && value.includes(option.value)} onChange={e => set(field.key, e.target.checked ? [...(Array.isArray(value) ? value : []), option.value] : (Array.isArray(value) ? value : []).filter(v => v !== option.value))} />{option.label}</label>)}</fieldset>
           : field.type === 'single_choice' || field.type === 'brand_kit' ? <select id={id} className={control} value={String(value ?? '')} onChange={e => set(field.key, e.target.value)}><option value="">Chọn…</option>{(field.type === 'brand_kit' ? kits.map(k => ({ value: k.id, label: k.name })) : field.options ?? []).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-            : field.type === 'file' ? <><input id={id} type="file" accept={field.accept} disabled={Boolean(uploading) || preview} onChange={async e => {
+            : field.type === 'file' ? <><FileInput id={id} accept={field.accept} disabled={Boolean(uploading) || preview} onChange={async e => {
               const file = e.target.files?.[0]
               if (!file) return
               setUploading(field.key); setUploadError(''); onBusy?.(true)

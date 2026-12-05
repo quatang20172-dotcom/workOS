@@ -31,7 +31,7 @@ export function usePendingWork() {
   return { data, error, reload: () => setRevision(v => v + 1) }
 }
 
-export default function PendingWork() {
+export default function PendingWork({ customer = false }: { customer?: boolean }) {
   const { data, error, reload } = usePendingWork()
   const [kind, setKind] = useState('')
   const [mine, setMine] = useState(false)
@@ -40,6 +40,17 @@ export default function PendingWork() {
     if (!since) return 'Chưa có thời điểm'
     const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 60_000))
     return minutes >= 1440 ? `${Math.floor(minutes / 1440)} ngày` : minutes >= 60 ? `${Math.floor(minutes / 60)} giờ` : `${minutes} phút`
+  }
+  if (customer) {
+    // Customer dashboard: the page subtitle and "Việc cần bạn làm" own the to-do count; this list only appears when the assistant is waiting on the customer.
+    if (error || !data || !data.items.length) return null
+    return <section aria-label="Trợ lý đang chờ bạn trả lời" className="grid gap-2 min-w-0">
+      <h2 className="text-sm">Trợ lý đang chờ bạn trả lời</h2>
+      <ul className="grid gap-2">{data.items.map(item => <li key={item.id} className="border border-line rounded-r p-3 grid gap-1 min-w-0 text-[13px] [overflow-wrap:anywhere]">
+        <p>{item.title}{item.orderCode ? <span className="text-ink-3"> · Đơn {item.orderCode}</span> : null}</p>
+        <a className="text-accent underline min-h-10 inline-flex items-center" href={item.href}>Mở</a>
+      </li>)}</ul>
+    </section>
   }
   return <section aria-label="Cần bạn xử lý" className="grid gap-3 p-4 border-b border-line min-w-0">
     <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm flex-1">Cần bạn xử lý{data ? ` (${data.items.length})` : ''}</h2><Btn size="s" onClick={reload}>Làm mới</Btn></div>

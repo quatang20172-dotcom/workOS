@@ -29,7 +29,7 @@ export default function QuoteDetail({ code }: { code: string }) {
   const canMix = credit > 0 && credit < dep
   const methods = [
     { id: 'qr' as const, label: 'VietQR', sub: 'Quét mã bằng app ngân hàng', ok: true },
-    { id: 'credit' as const, label: 'Credit', sub: canCredit ? `Có ${vnd(credit)} · đủ trừ cọc` : credit > 0 ? `Có ${vnd(credit)} (thiếu ${vnd(dep - credit)})` : 'Chưa có credit', ok: canCredit },
+    { id: 'credit' as const, label: 'Số dư trả trước (credit)', sub: canCredit ? `Có ${vnd(credit)} · đủ trừ cọc` : credit > 0 ? `Có ${vnd(credit)} (thiếu ${vnd(dep - credit)})` : 'Chưa có credit', ok: canCredit },
     { id: 'mix' as const, label: 'Kết hợp Credit + VietQR', sub: canMix ? `Trừ ${vnd(credit)} credit + chuyển khoản ${vnd(dep - credit)}` : canCredit ? 'Số dư credit đã đủ thanh toán toàn bộ cọc' : 'Cần có số dư credit nhỏ hơn tiền cọc', ok: canMix },
   ]
   const accept = () => startSaving(async () => {
@@ -76,7 +76,7 @@ export default function QuoteDetail({ code }: { code: string }) {
           </section>
 
           <section className="border border-line rounded-r2">
-            <button type="button" onClick={() => setBriefOpen((b) => !b)} aria-expanded={briefOpen} className="flex w-full items-center gap-2 px-5 py-3.5 text-sm font-medium">Tóm tắt brief<Icon name="down" size={14} className={`ml-auto transition-transform ${briefOpen ? 'rotate-180' : ''}`} /></button>
+            <button type="button" onClick={() => setBriefOpen((b) => !b)} aria-expanded={briefOpen} className="flex w-full items-center gap-2 px-5 py-3.5 text-sm font-medium">Yêu cầu chi tiết (brief)<Icon name="down" size={14} className={`ml-auto transition-transform ${briefOpen ? 'rotate-180' : ''}`} /></button>
             {briefOpen && (
               <dl className="px-5 pb-4 text-[13px]">
                 {[['Thương hiệu', q.brand], ['Mô tả', q.style], ['Giao hàng', q.rush ? 'Gấp trong 24 giờ' : `Tiêu chuẩn ${svc.slaDays} ngày`], ['Bàn giao', svc.deliverables.join(' · ')]].map(([k, v]) => (
@@ -92,7 +92,7 @@ export default function QuoteDetail({ code }: { code: string }) {
               <li>{svc.includedRevisions} lượt sửa miễn phí; lượt thêm tính theo bảng giá.</li>
               <li>Cọc {q.price.depositPct}% để bắt đầu; phần còn lại thanh toán khi duyệt bản cuối, trước khi mở tệp gốc.</li>
               <li>Sản phẩm được tạo với sự hỗ trợ của AI và có nhãn nội dung AI theo quy định.</li>
-              <li>Chị nhận toàn quyền sử dụng thương mại sau khi thanh toán đủ.</li>
+              <li>Bạn nhận toàn quyền sử dụng thương mại sau khi thanh toán đủ.</li>
             </ul>
           </section>
         </div>
@@ -131,7 +131,7 @@ export default function QuoteDetail({ code }: { code: string }) {
             await syncApp()
             navigate(`/app/bao-gia/${result.code}`)
           })}>{saving ? 'Đang tạo…' : 'Yêu cầu báo giá lại'}</Btn></>}
-          {q.status === 'rejected' && <p className="text-[13px] text-ink-3">Chị đã từ chối: {q.rejectReason}</p>}
+          {q.status === 'rejected' && <p className="text-[13px] text-ink-3">Bạn đã từ chối: {q.rejectReason}</p>}
           <p className="text-xs text-ink-3 flex gap-1.5 items-center"><Icon name="shield" size={13} /> Thanh toán VietQR qua payOS</p>
         </aside>
       </div>

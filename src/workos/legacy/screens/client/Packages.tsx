@@ -11,7 +11,7 @@ export default function Packages() {
   const packages = db.catalog.filter(s => s.active && smePackage(s.code))
   const recommended = recommendPackage(customer.industry, customer.goal7Days)
   return <Page max={1180}>
-    <PageHead title="Gói dịch vụ" sub="Đầu ra rõ ràng, giá trọn gói. Thời gian mục tiêu tính từ khi đủ brief và cọc; không cam kết doanh số." />
+    <PageHead title="Gói trọn gói" sub="Đầu ra rõ ràng, giá trọn gói. Thời gian mục tiêu tính từ khi đủ yêu cầu chi tiết (brief) và cọc; không cam kết doanh số." />
     {!packages.length && <p role="status">Chưa có gói đang bán. Vui lòng liên hệ Studio qua Chat.</p>}
     <div className="grid md:grid-cols-3 gap-4">
       {packages.map(service => {

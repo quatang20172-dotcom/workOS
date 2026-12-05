@@ -43,7 +43,7 @@ export default function AdminDashboard() {
       <dl className="grid grid-cols-4 max-lg:grid-cols-2 border border-line rounded-r2 bg-white divide-x divide-line max-lg:divide-x-0 max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
         {[
           ['Doanh thu hôm nay', vnd(today), `Tổng đã thu ${vnd(revenue)}`],
-          ['Chờ duyệt', String(pending.length), pending.length ? 'Cần xử lý trong SLA 2 giờ' : 'Không có gì tồn'],
+          ['Chờ duyệt', String(pending.length), pending.length ? 'Cần xử lý trong SLA 2 giờ' : 'Không có việc chờ'],
           ['Biên lãi gộp ước tính', `${margin}%`, `Chi phí model ~${vnd(Math.round(cost))}`],
           ['Ngưỡng 1 tỷ/năm (HKD)', `${((revenue / ANNUAL_CAP) * 100).toFixed(2)}%`, 'Theo dõi để chuyển mô hình thuế'],
         ].map(([k, v, s]) => (

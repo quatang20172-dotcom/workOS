@@ -61,13 +61,13 @@ export default function Payment({ id }: { id: string }) {
   }
 
   if (p.status === 'paid') {
-    const next = p.kind === 'resource' ? 'Tài nguyên đã được giao vào Kho của tôi.' : p.kind === 'plan' ? `Gói ${plan?.name} đã kích hoạt, credit đã vào tài khoản.` : p.kind === 'deposit' ? `Đơn ${o!.code} đã vào hàng chờ và sẽ bắt đầu ngay.` : p.kind === 'final' ? 'Studio đang đóng gói tệp gốc cho chị — chỉ mất vài giây.' : 'Chị đã có thêm 1 lượt sửa. Quay lại để gửi góp ý.'
+    const next = p.kind === 'resource' ? 'Tài nguyên đã được giao vào Kho của tôi.' : p.kind === 'plan' ? `Gói ${plan?.name} đã kích hoạt, credit đã vào tài khoản.` : p.kind === 'deposit' ? `Đơn ${o!.code} đã vào hàng chờ và sẽ bắt đầu ngay.` : p.kind === 'final' ? 'Studio đang đóng gói tệp gốc cho bạn — chỉ mất vài giây.' : 'Bạn đã có thêm 1 lượt sửa. Quay lại để gửi góp ý.'
     return (
       <div className="px-8 py-16 max-md:px-4 max-w-[520px] mx-auto w-full grid gap-5 text-center justify-items-center enter">
         <span className="size-12 rounded-full bg-ok/10 text-ok grid place-items-center"><Icon name="check" size={22} /></span>
         <div className="grid gap-1.5"><h1 className="text-xl">Đã nhận {vnd(p.amount)}</h1><p className="text-[13px] text-ink-3">{next}</p></div>
         <div className="flex gap-2 max-sm:flex-col max-sm:w-full">
-          <Btn kind="primary" size="l" onClick={() => navigate(p.kind === 'resource' ? '/app/tai-nguyen/cua-toi' : p.kind === 'final' ? `/app/don-hang/${o!.code}/tep` : back)}>{p.kind === 'resource' ? 'Mở Kho của tôi' : p.kind === 'plan' ? 'Xem gói & credit' : p.kind === 'final' ? 'Đến mục tệp' : p.kind === 'revision' ? 'Gửi góp ý' : 'Xem tiến độ đơn'}</Btn>
+          <Btn kind="primary" size="l" onClick={() => navigate(p.kind === 'resource' ? '/app/tai-nguyen/cua-toi' : p.kind === 'final' ? `/app/don-hang/${o!.code}/tep` : back)}>{p.kind === 'resource' ? 'Mở Kho của tôi' : p.kind === 'plan' ? 'Xem gói tháng' : p.kind === 'final' ? 'Đến mục tệp' : p.kind === 'revision' ? 'Gửi góp ý' : 'Xem tiến độ đơn'}</Btn>
           {o && <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/thanh-toan`)}>Xem hóa đơn</Btn>}
         </div>
       </div>
@@ -79,7 +79,7 @@ export default function Payment({ id }: { id: string }) {
     <Page max={920}>
       <PageHead back={() => navigate(back)} title={KIND[p.kind]} sub={subtitle} />
       {(p.kind === 'final' || p.kind === 'deposit') && db.credit >= p.amount && p.status === 'pending' && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-r2 bg-soft text-[13px] max-sm:flex-wrap"><Icon name="card" /><p className="flex-1">Chị có <b>{vnd(db.credit)}</b> credit — đủ để trả khoản này.</p><Btn size="s" kind="primary" disabled={payingCredit} onClick={() => startPayingCredit(async () => {
+        <div className="flex items-center gap-3 px-4 py-3 rounded-r2 bg-soft text-[13px] max-sm:flex-wrap"><Icon name="card" /><p className="flex-1">Bạn có <b>{vnd(db.credit)}</b> credit — đủ để trả khoản này.</p><Btn size="s" kind="primary" disabled={payingCredit} onClick={() => startPayingCredit(async () => {
           setError('')
           if (!o) return
           const result = p.kind === 'deposit' ? await payManagedDepositWithCredit(o.code) : await payManagedFinalWithCredit(o.code)

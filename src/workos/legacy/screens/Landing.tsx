@@ -68,13 +68,13 @@ const COPY = {
     agentKicker: 'AI AGENT CHO BÁN HÀNG',
     agentTitle: 'Không chỉ tạo nội dung. Studio còn giúp bạn bán hàng.',
     agentBody:
-      'Agent học đúng sản phẩm, giá và chính sách của shop; trả lời đa kênh 24/7 và chuyển lead nóng cho nhân viên — luôn xin phép trước khi lưu thông tin.',
+      'Agent học đúng sản phẩm, giá và chính sách của shop; trả lời đa kênh 24/7 và chuyển khách quan tâm cho nhân viên — luôn xin phép trước khi lưu thông tin.',
     agentCta: 'Tìm hiểu agent bán hàng',
     customer: 'Khách hàng',
     customerMessage: 'Bên mình nhận đơn 30 ly cho thứ sáu không?',
     agentMessage:
-      'Dạ có. Đơn từ 20 ly được giảm 10%. Em có thể chuyển chị Hân tư vấn chi tiết nhé?',
-    hotLead: 'LEAD NÓNG · ĐÃ CHUYỂN NHÂN VIÊN',
+      'Dạ có. Đơn từ 20 ly được giảm 10%. Em có thể chuyển nhân viên Hân tư vấn chi tiết nhé?',
+    hotLead: 'KHÁCH QUAN TÂM · ĐÃ CHUYỂN NHÂN VIÊN',
     faqKicker: 'HỎI ĐÁP',
     faqTitle: 'Rõ trước khi bắt đầu.',
     faqs: [
