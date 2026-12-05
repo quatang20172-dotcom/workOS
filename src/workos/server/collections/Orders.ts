@@ -1,3 +1,4 @@
+import { feedbackInput } from './post-completion-policy'
 import { quoteBrand, digestForKit } from './brand-service.server'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
 import { customerOrPermitted, ownerOrAnyPermitted, ownerOrPermitted, permitted, permittedField } from '@/workos/server/appAccess'
@@ -99,7 +100,17 @@ export const Orders: CollectionConfig = {
           data.brandDigest = kit ? await digestForKit(kit, false) : ''
           data.brandSnapshot = kit ?? null
         }
+        if (operation === 'create') data.feedback = null
         if (operation === 'update') {
+          if (req.context?.trustedOrderFeedback) {
+            if (originalDoc?.status !== 'completed' || user?.role !== 'customer' || String(originalDoc.customer) !== String(user.id)) {
+              throw new APIError('Chỉ khách hàng của đơn hoàn tất được đánh giá.', 403)
+            }
+            data.feedback = { ...feedbackInput.parse(data.feedback), submittedAt: new Date().toISOString() }
+          } else if (req.context?.trustedFeedbackResolution && permittedField('work.manage')({ req } as never)) {
+            if (!originalDoc?.feedback) throw new APIError('Chưa có đánh giá.', 409)
+            data.feedback = { ...originalDoc.feedback, resolvedAt: new Date().toISOString(), resolvedBy: String(user?.id) }
+          } else data.feedback = originalDoc?.feedback ?? null
           data.packageSnapshot = originalDoc?.packageSnapshot ?? null
           data.briefAnswers = originalDoc?.briefAnswers ?? null
           data.briefFormVersion = originalDoc?.briefFormVersion ?? null
@@ -113,6 +124,7 @@ export const Orders: CollectionConfig = {
     ],
   },
   fields: [
+    { name: 'feedback', type: 'json', access: { create: () => false, update: ({ req }) => Boolean(req.context?.trustedOrderFeedback || req.context?.trustedFeedbackResolution) } },
     { name: 'packageSnapshot', type: 'json', access: { update: () => false } },
     { name: 'code', type: 'text', required: true, unique: true, index: true, access: { update: permittedField('work.manage') } },
     { name: 'customer', type: 'relationship', relationTo: 'users' as never, required: true, index: true, access: { update: permittedField('work.manage') } },

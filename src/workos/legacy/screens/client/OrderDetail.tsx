@@ -1,3 +1,4 @@
+import PostCompletion from '../../components/PostCompletion'
 import { LifecycleStepper, lifecycleState } from '../../components/LifecycleStepper'
 import Revise from './Revise'
 import { VersionComparison } from '../../components/VersionComparison'
@@ -42,6 +43,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
       </div>
 
       <LifecycleStepper order={o} />
+      {o.status === 'completed' && <PostCompletion key={o.code} code={o.code} />}
 
       {o.packageSnapshot && <section className="border border-line rounded-r2 p-4 mb-4 text-sm grid gap-2" aria-label="Gói đã chốt">
         <h2>{o.packageSnapshot.name} · {vnd(o.packageSnapshot.price)}</h2>

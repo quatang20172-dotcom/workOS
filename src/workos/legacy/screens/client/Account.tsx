@@ -1,3 +1,4 @@
+import DeliveryLibrary from '../../components/DeliveryLibrary'
 import ProfileForm from '../../components/ProfileForm'
 import { useState, useTransition } from 'react'
 import AccountData from '../../components/AccountData'
@@ -44,6 +45,7 @@ export default function Account() {
           </label>
         ))}
       </section>
+      <DeliveryLibrary />
       <AccountData />
     </Page>
   )

@@ -1,3 +1,4 @@
+import FeedbackReport from '../../components/FeedbackReport'
 import { OperationsReport } from '../../components/OperationsReport'
 import { useState } from 'react'
 import { reportsCsv } from '../../lib/finance-report'
@@ -44,6 +45,7 @@ export default function Reports() {
         {([7, 30, 90, 0] as const).map((d) => <button key={d} type="button" aria-pressed={period === d} onClick={() => setPeriod(d)} className={`min-h-8 px-3 rounded-r text-[13px] ${period === d ? 'bg-ink text-white font-medium' : 'text-ink-2 hover:bg-soft'}`}>{d ? `${d} ngày` : 'Toàn bộ'}</button>)}
       </div>
       <OperationsReport />
+      <FeedbackReport since={since} />
       <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Ngưỡng 1 tỷ/năm (HKD)</h2><p className="text-sm">{vnd(db.payments.filter(p => p.status === 'paid' && p.paidAt && new Date(p.paidAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4)).reduce((n, p) => n + p.amount, 0))} / {vnd(1_000_000_000)}</p><p className="text-xs text-ink-3">Tiền đã thu trong năm theo giờ Việt Nam; số tham khảo để theo dõi mô hình thuế.</p></section>
       <dl className="grid grid-cols-3 max-lg:grid-cols-2 border border-line rounded-r2 divide-x divide-line max-lg:divide-x-0 [&>div]:p-4">
         <div><dt className="text-xs text-ink-3">Giá trị đơn</dt><dd className="text-xl font-mono">{vnd(tot.value)}</dd></div>

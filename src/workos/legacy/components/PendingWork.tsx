@@ -1,3 +1,4 @@
+import FeedbackReport from './FeedbackReport'
 import { useEffect, useState } from 'react'
 import { handleDataRequest } from '@/workos/actions/dataRequests'
 import { listPendingWork } from '@/workos/actions/pendingWork'
@@ -86,6 +87,7 @@ export default function PendingWork({ customer = false, compact = false }: { cus
             <p>Phụ trách: {current.responsibleLabel}</p>
             <p>Chờ {age(current.waitingSince)}</p>
             <p className={current.overdue ? 'text-warn' : 'text-ink-3'}>{current.dueAt ? `${current.overdue ? 'Quá hạn' : 'Hạn'}: ${new Date(current.dueAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : 'Chưa đặt hạn'}</p>
+            {current.id.startsWith('feedback:') && <FeedbackReport orderCode={current.orderCode} onResolved={reload} />}
             {current.kind === 'data-request' && <DataRequestControls id={current.id.slice('data-request:'.length)} onDone={reload} />}
             <a className="text-accent underline min-h-11 inline-flex items-center" href={current.href}>Mở xử lý</a>
           </div>

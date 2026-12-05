@@ -1,3 +1,4 @@
+import { needsFeedbackAttention, type OrderFeedback } from '../collections/post-completion-policy'
 import { unassignedDepositSince } from '../collections/production-planning-policy'
 import { canHandleDataRequests } from '../collections/DataRequests'
 import { appAuth } from '@/workos/lib/app-auth'
@@ -38,6 +39,12 @@ export async function listPendingWork(): Promise<PendingWorkResult> {
   const orderLink = (o: Row, review = false) => customer ? `#/app/don-hang/${encodeURIComponent(str(o.code))}${review ? '/sua' : ''}` : `#/admin/${review && hasStaffPermission(user, 'approvals.manage') ? 'duyet' : 'viec'}/${encodeURIComponent(str(o.code))}`
   const depositPayments = canOrders && orders.length ? await rows('payments', { kind: { equals: 'deposit' }, status: { equals: 'paid' } }) : []
   for (const order of orders) {
+    if (canOrders && needsFeedbackAttention(order.feedback as OrderFeedback | null)) add({
+      id: `feedback:${str(order.id)}`, kind: 'job', title: 'Đánh giá thấp cần xử lý',
+      orderCode: str(order.code), customer: ref(order.customer), responsible: ref(order.reviewer) || null,
+      responsibleLabel: 'Chuyên viên chăm sóc khách hàng', waitingSince: pendingTimestamp((order.feedback as OrderFeedback).submittedAt),
+      dueAt: null, href: '#/admin/hop-thu/viec-cho',
+    })
     const unassignedSince = canOrders ? unassignedDepositSince(order, depositPayments, now) : null
     if (unassignedSince) add({
       id: `unassigned:${str(order.id)}`, kind: 'job', title: 'Chưa phân công sau hơn 4 giờ nhận cọc',
