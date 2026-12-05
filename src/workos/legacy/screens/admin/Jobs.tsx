@@ -1,7 +1,7 @@
 import { ReviewRoundSummary } from '../../components/ReviewRoundPanel'
 import { useEffect, useState } from 'react'
 import { ListToolbar } from '../../components/ListToolbar'
-import { CATALOG, findService, personas } from '../../lib/catalog'
+import { findService, personas } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { adminLabel, customerName, useStore, type Order } from '../../store'
 import { Avatar, Btn, Icon, Page, PageHead, day, left, vnd } from '../../ui'
@@ -9,8 +9,8 @@ import { JOB_STAGE_LABELS } from '../../lib/job-machine'
 
 const COLS: { name: string; note: string; states: string[]; tone: string }[] = [
   { name: 'Tiếp nhận', note: 'Cọc & xếp hàng', states: ['_deposit', 'queued', 'offered', 'assigned'], tone: 'bg-idle' },
-  { name: 'Sản xuất', note: 'Agent đang thực hiện', states: ['running', 'revision_requested', 'input_required', 'on_hold'], tone: 'bg-accent' },
-  { name: 'Kiểm tra', note: 'QC & chuyên viên duyệt', states: ['submitted', 'qc_review', 'pending_approval'], tone: 'bg-warn' },
+  { name: 'Sản xuất', note: 'Trợ lý AI đang thực hiện', states: ['running', 'revision_requested', 'input_required', 'on_hold'], tone: 'bg-accent' },
+  { name: 'Kiểm tra', note: 'Kiểm tra chất lượng & duyệt', states: ['submitted', 'qc_review', 'pending_approval'], tone: 'bg-warn' },
   { name: 'Khách duyệt', note: 'Phản hồi & thanh toán', states: ['client_review', '_final'], tone: 'bg-accent' },
   { name: 'Hoàn tất', note: 'Đã chốt & bàn giao', states: ['accepted', 'completed'], tone: 'bg-ok' },
 ]
@@ -28,6 +28,11 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
   const [filter, setFilter] = useState<Filter>(mine ? 'mine' : 'all')
   useEffect(()=>{if(window.matchMedia('(max-width: 767px)').matches)setView('list')},[])
   const [service, setService] = useState('all')
+  // Real studio service list (Dịch vụ & gói), plus any service an existing order still uses; never the prototype seed catalog.
+  const serviceOptions = [
+    ...(db.catalog ?? []).filter(s => s.active).map(s => ({ code: s.code, name: s.name || findService(s.code)?.name || s.code })),
+    ...[...new Set(db.orders.map(o => o.service))].filter(code => !(db.catalog ?? []).some(s => s.code === code && s.active)).map(code => ({ code, name: (db.catalog ?? []).find(s => s.code === code)?.name || findService(code)?.name || code })),
+  ]
   const [assignee, setAssignee] = useState('all')
   const now = Date.now()
   const active = db.orders.filter((o) => o.status !== 'canceled')
@@ -55,7 +60,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
         <div className="p-4 grid gap-1 bg-white"><dt className="text-xs text-ink-3">Giá trị đang chạy</dt><dd className="text-2xl font-medium tabular-nums">{vnd(active.filter((o) => !['accepted', 'completed'].includes(o.job)).reduce((sum, o) => sum + o.price.total, 0))}</dd><dd className="text-xs text-ink-3">tổng giá trị đơn chưa hoàn tất</dd></div>
       </dl>
       <ListToolbar filters={filters} value={filter} onChange={setFilter}>
-        <select aria-label="Dịch vụ" value={service} onChange={e => setService(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi dịch vụ</option>{CATALOG.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
+        <select aria-label="Dịch vụ" value={service} onChange={e => setService(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi dịch vụ</option>{serviceOptions.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
         <select aria-label="Người phụ trách" value={assignee} onChange={e => setAssignee(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi người phụ trách</option><option value="unassigned">Chưa phân công</option>{db.staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <span className="text-xs text-ink-3">{orders.length} việc</span>
       </ListToolbar>
@@ -79,7 +84,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
         </div>
       ) : (
         <><div className="md:hidden grid gap-3">{orders.map(o=><Card key={o.code} o={o} now={now}/>)}{!orders.length&&<p className="text-sm text-ink-3">Chưa có đơn hàng.</p>}</div><table className="max-md:hidden w-full text-[13px] border-collapse">
-          <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Dịch vụ</th><th>Agent</th><th>Trạng thái nội bộ</th><th>Tầng duyệt · người giữ · quá hạn</th><th className="text-right">Giá trị</th><th className="text-right">Đã thu</th></tr></thead>
+          <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Dịch vụ</th><th>Trợ lý AI</th><th>Trạng thái nội bộ</th><th>Tầng duyệt · người giữ · quá hạn</th><th className="text-right">Giá trị</th><th className="text-right">Đã thu</th></tr></thead>
           <tbody>{orders.map((o) => (
             <tr key={o.code} onClick={() => navigate(`/admin/viec/${o.code}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
               <td className="font-mono text-xs">{o.code}</td><td>{findService(o.service)!.name} · {o.brand}</td><td>{personas[findService(o.service)!.agent].name}</td>

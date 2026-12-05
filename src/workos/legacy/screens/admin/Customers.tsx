@@ -7,6 +7,7 @@ import { adjustManagedCredit, updateManagedCustomer } from '@/workos/actions/sta
 import { getModules, type SalesWorkspace } from '@/workos/actions/modules'
 import { findPlan, findService } from '../../lib/catalog'
 import { navigate } from '../../router'
+import { QUOTE_STATUS_HINT, effectiveQuoteStatus, quoteStatusLabel } from '../../lib/quote-status'
 import { canStaff, creditOf, orderStatusAdmin, useStore } from '../../store'
 import { Btn, DetailLayout, Empty, Icon, ListToolbar, Modal, Page, PageHead, day, vnd, when } from '../../ui'
 
@@ -131,7 +132,7 @@ function CustomerPanel({ id, tab: requestedTab, workspaces, modulesLoading, modu
         {tab === 'thuong-hieu' && <BrandKitPanel key={id} customer={id} staff readOnly />}
         {tab === 'tro-ly-ban-hang' && salesWs && <ModuleSales key={id} staff customer={id} />}
         {tab === 'thong-tin' && <div className="grid gap-5">
-        <dl className="grid grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden text-[13px]">
+        <dl className="grid grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden text-[13px] [&>div:last-child:nth-child(odd)]:col-span-2">
           {[['Người liên hệ', c.contact || '—'], ['Email', c.email || '—'], ['Điện thoại', c.phone || '—'], ['Kênh ưa thích', { zalo: 'Zalo', phone: 'Điện thoại', email: 'Email' }[c.channel]], ['MST', c.taxId || '—'], ['Gói', c.plan ? `${findPlan(c.plan.code)?.name ?? c.plan.code} · gia hạn ${day(c.plan.renewAt)}` : 'Không'], ['Credit', vnd(Math.max(0, creditOf(db, id)))]].map(([k, v]) => <div key={k} className="bg-white p-2.5 min-w-0"><dt className="text-xs text-ink-3">{k}</dt><dd className="truncate">{v}</dd></div>)}
         </dl>
         <section className="grid gap-2 border border-line rounded-r2 p-3">
@@ -170,7 +171,7 @@ function CustomerPanel({ id, tab: requestedTab, workspaces, modulesLoading, modu
           {orders.length === 0 && <p className="text-[13px] text-ink-3">Chưa có đơn.</p>}
         </section>
         <section><h3 className="text-sm mb-2">Báo giá ({quotes.length})</h3>
-          {quotes.length === 0 ? <p className="text-sm text-ink-3">Chưa có báo giá.</p> : <ul>{quotes.map(q => <li key={q.code} className="border-t border-line py-2 text-sm flex gap-3"><span className="font-mono">{q.code}</span><span className="flex-1">{findService(q.service)?.name ?? q.service} · {q.brand}</span><span>{({ sent: 'Đã gửi', accepted: 'Đã chấp nhận', expired: 'Hết hạn', rejected: 'Từ chối' })[q.status]}</span><span>{vnd(q.price.total)}</span></li>)}</ul>}
+          {quotes.length === 0 ? <p className="text-sm text-ink-3">Chưa có báo giá.</p> : <ul>{quotes.map(q => <li key={q.code} className="border-t border-line first:border-t-0"><a href={`#/admin/bao-gia/${encodeURIComponent(q.code)}`} className="flex flex-wrap gap-x-3 gap-y-1 py-2 min-h-11 items-center text-[13px] hover:text-accent"><span className="font-mono text-xs w-24">{q.code}</span><span className="flex-1 min-w-[10rem] truncate">{q.packageSnapshot?.name ?? findService(q.service)?.name ?? q.service} · {q.brand}</span><span className="text-xs text-ink-3" title={QUOTE_STATUS_HINT[effectiveQuoteStatus(q)]}>{quoteStatusLabel(q)}{q.orderCode ? ` · đơn ${q.orderCode}` : ''}</span><span className="tabular-nums w-24 text-right">{vnd(q.price.total)}</span><span className="tabular-nums text-xs text-ink-3 w-28 text-right">cọc {vnd(q.price.depositAmount)}</span></a></li>)}</ul>}
         </section>
         </div>}
         {tab === 'credit' && <div className="grid gap-5">

@@ -4,7 +4,7 @@ import type { PendingWorkItem } from '@/workos/lib/pending-work'
 
 const mocks = vi.hoisted(() => ({ list: vi.fn() }))
 vi.mock('@/workos/actions/pendingWork', () => ({ listPendingWork: mocks.list }))
-import PendingWork from './PendingWork'
+import PendingWork, { LOAD_TIMEOUT_MS, RETRY_MS } from './PendingWork'
 
 const items: PendingWorkItem[] = Array.from({ length: 6 }, (_, i) => ({
   id: `item-${i}`, kind: i === 1 ? 'tool' : 'question', title: `Việc số ${i}`,
@@ -19,7 +19,7 @@ it('limits the overview to five direct actions with a link to the full hub', asy
   const list = await screen.findByRole('list', { name: 'Việc chờ' })
   expect(within(list).getAllByRole('link')).toHaveLength(5)
   expect(screen.queryByText('Việc số 5')).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '#/admin/hop-thu')
+  expect(screen.getByRole('link', { name: 'Mở Việc chờ' })).toHaveAttribute('href', '#/admin/hop-thu/viec-cho')
   expect(screen.queryByRole('button', { name: 'Làm mới' })).not.toBeInTheDocument()
 })
 
@@ -43,4 +43,15 @@ it('offers a next page for an empty queue and retry for a failed request', async
   expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được việc chờ.')
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
   expect(await screen.findByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[0].href)
+})
+
+it('recovers from a first request that never settles instead of staying on the loading skeleton', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    mocks.list.mockReturnValueOnce(new Promise(() => undefined))
+    render(<PendingWork />)
+    expect(screen.getByLabelText('Đang tải')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(LOAD_TIMEOUT_MS + RETRY_MS + 50)
+    expect(await screen.findByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[0].href)
+  } finally { vi.useRealTimers() }
 })

@@ -85,7 +85,7 @@ describe('Legacy hub routing', () => {
     render(<App />)
     expect(window.location.hash).toBe('#/admin/hop-thu/duyet/AIS-1')
     expect(screen.getByTestId('Approvals').textContent).toContain('AIS-1')
-    expect(screen.getByRole('link', { name: 'Duyệt QC' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Kiểm tra chất lượng' }).getAttribute('aria-current')).toBe('page')
   })
   it('renders NoAccess for an explicit tab without permission', () => {
     state.db.session.staff = 'manager'

@@ -30,7 +30,7 @@ it('renders four overview cards, one refresh and no annual table on an empty dat
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   expect(screen.queryByText(/Ngưỡng 1 tỷ/)).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Cảnh báo' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '#/admin/hop-thu')
+  expect(screen.getByRole('link', { name: 'Mở Việc chờ' })).toHaveAttribute('href', '#/admin/hop-thu/viec-cho')
   fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
   await waitFor(() => expect(mocks.syncApp).toHaveBeenCalledOnce())
   await screen.findByText('Không có việc cần xử lý.')

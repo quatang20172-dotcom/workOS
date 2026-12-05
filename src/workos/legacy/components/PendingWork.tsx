@@ -4,6 +4,8 @@ import { listPendingWork } from '@/workos/actions/pendingWork'
 import type { PendingWorkKind, PendingWorkResult } from '@/workos/lib/pending-work'
 import { Btn, DetailLayout, Empty, ListToolbar, Skeleton } from '../ui'
 
+export const LOAD_TIMEOUT_MS = 12_000
+export const RETRY_MS = 1_500
 const labels: Record<PendingWorkKind, string> = { question: 'Câu hỏi', tool: 'Duyệt công cụ', review: 'Vòng duyệt', job: 'Cần can thiệp', 'data-request': 'Yêu cầu dữ liệu' }
 
 export function usePendingWork() {
@@ -13,21 +15,33 @@ export function usePendingWork() {
   useEffect(() => {
     let active = true
     let pending = false
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let attempts = 0
     const load = async () => {
       if (pending) return
       pending = true
+      let timeout: ReturnType<typeof setTimeout> | undefined
       try {
-        const next = await listPendingWork()
+        // A request that never settles (cold server, session still restoring) used to leave "pending" set forever,
+        // so every later poll was skipped and the card stayed on "Đang tải" until a manual refresh.
+        const next = await Promise.race([
+          listPendingWork(),
+          new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('timeout')), LOAD_TIMEOUT_MS) }),
+        ])
+        attempts = 0
         if (active) { setData(next); setError('') }
       } catch (e) {
-        if (active) { setData(null); setError(e instanceof Error ? e.message : 'Không tải được việc chờ.') }
-      } finally { pending = false }
+        const timedOut = e instanceof Error && e.message === 'timeout'
+        // A hung first request is usually the server or session warming up: retry quickly and keep the skeleton.
+        if (active && timedOut && ++attempts <= 2) retry = setTimeout(() => void load(), RETRY_MS)
+        else if (active) { attempts = 0; setData(null); setError(!timedOut && e instanceof Error ? e.message : 'Không tải được việc chờ.') }
+      } finally { pending = false; if (timeout) clearTimeout(timeout) }
     }
     void load()
     const timer = setInterval(() => void load(), 30_000)
     const focus = () => void load()
     window.addEventListener('focus', focus)
-    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', focus) }
+    return () => { active = false; clearInterval(timer); if (retry) clearTimeout(retry); window.removeEventListener('focus', focus) }
   }, [revision])
   return { data, error, reload: () => setRevision(v => v + 1) }
 }
@@ -56,7 +70,7 @@ export default function PendingWork({ customer = false, compact = false }: { cus
   }
   const current = items.find(item => item.id === selected) ?? items[0]
   return <section aria-label="Cần xử lý" className="grid gap-3 p-4 border-b border-line min-w-0">
-    <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm flex-1">Cần xử lý{data ? ` (${data.items.length})` : ''}</h2>{compact ? <a href="#/admin/hop-thu" className="text-sm text-accent min-h-11 inline-flex items-center">Xem tất cả</a> : <Btn onClick={reload}>Làm mới</Btn>}</div>
+    <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm flex-1">Cần xử lý{data ? ` (${data.items.length})` : ''}</h2>{compact ? <a href="#/admin/hop-thu/viec-cho" className="text-sm text-accent min-h-11 inline-flex items-center">Mở Việc chờ</a> : <Btn onClick={reload}>Làm mới</Btn>}</div>
     {!compact && <ListToolbar filters={<>
       <label className="flex items-center gap-2 text-sm">Loại<select className="border border-line rounded-r bg-background min-h-11 px-2 max-w-full" value={kind} onChange={e => setKind(e.target.value)}><option value="">Tất cả</option>{Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       <label className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} />Của tôi</label>

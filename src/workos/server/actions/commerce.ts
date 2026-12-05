@@ -433,3 +433,17 @@ export async function answerManagedOrderInput(
   })
   return { ok: true }
 }
+
+/** Studio hủy một báo giá đang chờ (chưa có đơn). Không xóa dữ liệu: chuyển sang "Đã từ chối" kèm lý do. */
+export async function cancelStaffQuote(code: string, reason: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || user.collection !== 'users' || user.role === 'customer' || !hasStaffPermission(user, 'work.manage')) return { ok: false, error: 'Bạn không có quyền hủy báo giá.' }
+  const why = String(reason ?? '').trim()
+  if (why.length < 3 || why.length > 500) return { ok: false, error: 'Nhập lý do hủy (3–500 ký tự).' }
+  const payload = await getPayloadClient()
+  const quote = (await payload.find({ collection: 'quotes', where: { code: { equals: code } }, limit: 1, depth: 0, user, overrideAccess: false })).docs[0]
+  if (!quote) return { ok: false, error: 'Không tìm thấy báo giá.' }
+  if (quote.status !== 'sent' || quote.order) return { ok: false, error: 'Chỉ hủy được báo giá đang chờ và chưa tạo đơn.' }
+  await payload.update({ collection: 'quotes', id: quote.id, data: { status: 'rejected', rejectionReason: `Studio hủy: ${why}` }, depth: 0, user, overrideAccess: false })
+  return { ok: true }
+}

@@ -89,7 +89,7 @@ export async function persistConversationTurn(input: ConversationTurn): Promise<
 export type StaffInboxSnapshot = {
   customers: {
     id: string; name: string; contact: string; email: string; phone: string; industry: string; taxId: string
-    channel: 'email'; createdAt: number; tags: string[]; note: string
+    channel: 'email' | 'zalo' | 'phone'; createdAt: number; tags: string[]; note: string
   }[]
   threads: {
     id: string; customer: string
@@ -128,12 +128,12 @@ export async function getStaffInbox(): Promise<{ ok: true; snapshot: StaffInboxS
         contact: customer.name,
         email: customer.email,
         phone: customer.phone ?? '',
-        industry: '',
-        taxId: '',
-        channel: 'email' as const,
+        industry: customer.industry ?? '',
+        taxId: customer.taxId ?? '',
+        channel: (customer.preferredChannel ?? 'email') as 'email' | 'zalo' | 'phone',
         createdAt: new Date(customer.createdAt).getTime(),
-        tags: [],
-        note: '',
+        tags: Array.isArray(customer.tags) ? customer.tags : [],
+        note: typeof customer.note === 'string' ? customer.note : '',
       })),
       threads: conversations.docs.map((conversation) => {
         const customerID = relationID(conversation.customer)
@@ -152,7 +152,7 @@ export async function getStaffInbox(): Promise<{ ok: true; snapshot: StaffInboxS
           handoff: Boolean(conversation.handoff),
           takeover: Boolean(conversation.takeover),
           unread: rows.filter((message) => message.sender === 'client' && !message.readAt).length,
-          note: conversation.internalNote ?? customer?.businessName ?? '',
+          note: conversation.internalNote ?? '',
         }
       }),
     },

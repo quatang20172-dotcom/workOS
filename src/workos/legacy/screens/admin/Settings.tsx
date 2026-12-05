@@ -48,7 +48,7 @@ export default function Settings({ section = 'doanh-nghiep' }: { section?: strin
       <section hidden={section !== 'doanh-nghiep'} className="border border-line rounded-r2 px-5 py-2"><h2 className="text-sm pt-3 pb-1">Doanh nghiệp</h2>
         <Row label="Tên hiển thị trên hóa đơn"><input value={f.businessName} onChange={(e) => set('businessName', e.target.value)} className={field} /></Row>
         <Row label="Mã số thuế"><input aria-label="Mã số thuế" value={f.taxId ?? ''} onChange={e => set('taxId', e.target.value)} className={field} /></Row>
-        <Row label="Liên hệ hỗ trợ" hint="Hiển thị khi khách cần hỗ trợ quên mật khẩu"><input aria-label="Liên hệ hỗ trợ" value={f.supportContact ?? ''} onChange={e => set('supportContact', e.target.value)} className={field} /></Row>
+        <Row label="Liên hệ hỗ trợ (Zalo/email)" hint="Hiển thị trong hộp thoại Quên mật khẩu để khách liên hệ Studio, ví dụ: Zalo 0901 234 567 hoặc hotro@studio.vn"><input aria-label="Liên hệ hỗ trợ (Zalo/email)" placeholder="Zalo 0901 234 567 hoặc hotro@studio.vn" value={f.supportContact ?? ''} onChange={e => set('supportContact', e.target.value)} className={field} /></Row>
         <Row label="Giờ làm việc của chuyên viên"><input value={f.hours} onChange={(e) => set('hours', e.target.value)} className={field} /></Row>
       </section>
 

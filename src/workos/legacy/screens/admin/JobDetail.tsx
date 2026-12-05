@@ -8,6 +8,7 @@ import { SavedVideoProof } from '../../components/VideoProof'
 import { cancelManagedOrder, askManagedOrderInput, answerManagedOrderInput } from '@/workos/actions/commerce'
 import { getModules, runAgent, postPartnerOffer, type AgentConfig } from '@/workos/actions/modules'
 import { updateManagedOrder } from '@/workos/actions/staff'
+import { ManualDepositButton } from '../../components/ManualDepositDialog'
 import { findService, personas } from '../../lib/catalog'
 import { canTransition } from '../../lib/job-machine'
 import { JOB_TABS, jobHref, resolveJobTab } from '../../lib/job-detail'
@@ -49,7 +50,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
           <dl className="grid grid-cols-2 max-sm:grid-cols-1 gap-3 text-sm">
             {[
               ['Khách', customerName(db, o.customer)], ['Người phụ trách', reviewer?.name ?? 'Chưa phân công'],
-              ['Hạn giao', day(o.dueAt)], ['Agent', personas[svc.agent].name],
+              ['Hạn giao', day(o.dueAt)], ['Trợ lý AI', personas[svc.agent].name],
               ['Phiên bản', `v${o.version}`], ['Lượt sửa', `${o.revisionsUsed} / ${o.includedRevisions + o.extraRevisions}`],
             ].map(([label, value]) => <div key={label} className="border border-line rounded-r p-3"><dt className="text-xs text-ink-3">{label}</dt><dd>{value}</dd></div>)}
           </dl>
@@ -62,6 +63,8 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
             </>}
             {canCancel && canStaff(db, 'work.cancel') && o.status !== 'canceled' && <Btn onClick={() => setCancel(true)}>Hủy việc</Btn>}
             {canStaff(db, 'customers.read') && <Btn onClick={() => navigate(`/admin/khach-hang/${o.customer}`)}>Hồ sơ khách</Btn>}
+            {o.quoteCode && <Btn onClick={() => navigate(`/admin/bao-gia/${encodeURIComponent(o.quoteCode)}`)}>Báo giá {o.quoteCode}</Btn>}
+            {canStaff(db, 'finance.manage') && o.status === 'awaiting_deposit' && o.paid < o.price.depositAmount && <ManualDepositButton orderCode={o.code} quoteCode={o.quoteCode || undefined} amount={o.price.depositAmount - o.paid} />}
           </div>
           {updateError && <p role="alert" className="text-xs text-warn">{updateError}</p>}
           {o.input && <section className="border border-line rounded-r p-3 text-sm"><h3>Hỏi/đáp khách hàng</h3><p>{o.input.q}</p><p className="text-ink-2">{o.input.a ?? 'Chưa có câu trả lời.'}</p></section>}
@@ -273,7 +276,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
             } catch (e) {
               setErr(e instanceof Error ? e.message : 'Không chạy được agent.')
             }
-          })}><Icon name="spark" size={13} /> {busy ? 'Agent đang xử lý…' : 'Chạy Agent cho đơn này'}</Btn>
+          })}><Icon name="spark" size={13} /> {busy ? 'Trợ lý AI đang xử lý…' : 'Chạy trợ lý AI cho đơn này'}</Btn>
           {agentOutput && (
             <details open className="bg-side border border-line rounded-r p-2.5 text-xs">
               <summary className="cursor-pointer font-medium text-accent">Kết quả Agent sinh ra</summary>

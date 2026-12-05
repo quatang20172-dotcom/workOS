@@ -47,7 +47,7 @@ it('keeps the draft when saving rejects and shows an actionable error', async ()
 })
 it('shows business support fields and no specification codes or duplicate menu', () => {
   const { container } = render(<Settings />)
-  expect(screen.getByLabelText('Liên hệ hỗ trợ')).toBeVisible()
+  expect(screen.getByLabelText('Liên hệ hỗ trợ (Zalo/email)')).toBeVisible()
   expect(screen.getByLabelText('Mã số thuế')).toBeVisible()
   expect(container.textContent).not.toMatch(/D\d+ ·/)
   expect(screen.queryByText('Quản lý & kết nối')).toBeNull()

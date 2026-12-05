@@ -452,3 +452,94 @@ export async function settleManagedPayment(id: string, gatewayReference?: string
   const res = await settlePaymentDocument(id, gatewayReference, user)
   return res.ok ? { ok: true } : res
 }
+
+export type ManualDepositInput = { quoteCode?: string; orderCode?: string; reference: string; reason: string }
+export type ManualDepositResult = { ok: true; orderCode: string; alreadyPaid?: boolean } | { ok: false; error: string }
+
+/**
+ * Xác nhận đã nhận cọc THỦ CÔNG (dùng khi khách chuyển khoản ngoài cổng, hoặc để kiểm thử/duyệt luồng).
+ * Đi đúng đường của một khoản cọc đã thanh toán: chấp nhận báo giá → tạo đơn (nếu chưa có) → tạo giao dịch cọc →
+ * settlePaymentDocument (cùng hàm webhook payOS/SePay dùng) → đơn chuyển "Đang làm" và vào hàng đợi.
+ * Bắt buộc quyền finance.manage, mã tham chiếu và lý do; ghi nhật ký vào sự kiện nội bộ của đơn và module-audit.
+ */
+export async function confirmManualDeposit(input: ManualDepositInput): Promise<ManualDepositResult> {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || user.collection !== 'users' || user.active === false || !hasStaffPermission(user, 'finance.manage')) {
+    return { ok: false, error: 'Bạn không có quyền xác nhận thanh toán (cần quyền quản lý tài chính).' }
+  }
+  const reference = String(input?.reference ?? '').trim()
+  const reason = String(input?.reason ?? '').trim()
+  if (reference.length < 3 || reference.length > 80) return { ok: false, error: 'Nhập mã tham chiếu/chứng từ (3–80 ký tự).' }
+  if (reason.length < 5 || reason.length > 300) return { ok: false, error: 'Nhập lý do xác nhận thủ công (5–300 ký tự).' }
+  if (!input.quoteCode && !input.orderCode) return { ok: false, error: 'Thiếu mã báo giá hoặc mã đơn.' }
+  const payload = await getPayloadClient()
+  const one = async (collection: 'quotes' | 'orders', code: string) =>
+    (await payload.find({ collection, where: { code: { equals: code } }, limit: 1, depth: 0, user, overrideAccess: false })).docs[0]
+
+  let order = input.orderCode ? await one('orders', input.orderCode) : undefined
+  if (input.orderCode && !order) return { ok: false, error: 'Không tìm thấy đơn hàng.' }
+  let quote = input.quoteCode ? await one('quotes', input.quoteCode) : undefined
+  if (input.quoteCode && !quote) return { ok: false, error: 'Không tìm thấy báo giá.' }
+  if (!quote && order?.quote) quote = await payload.findByID({ collection: 'quotes', id: typeof order.quote === 'object' ? order.quote.id : order.quote, depth: 0, user, overrideAccess: false })
+  if (!order && quote) {
+    order = (await payload.find({ collection: 'orders', where: { quote: { equals: quote.id } }, limit: 1, depth: 0, user, overrideAccess: false })).docs[0]
+  }
+  if (!order) {
+    if (!quote) return { ok: false, error: 'Không tìm thấy báo giá.' }
+    if (quote.status === 'rejected') return { ok: false, error: 'Báo giá đã bị từ chối; hãy gửi báo giá mới.' }
+    if (quote.status === 'expired' || (quote.status === 'sent' && Date.parse(quote.expiresAt) < Date.now())) return { ok: false, error: 'Báo giá đã hết hạn; hãy gửi báo giá mới trước khi xác nhận cọc.' }
+    if (!hasStaffPermission(user, 'work.manage')) return { ok: false, error: 'Báo giá chưa có đơn; cần thêm quyền quản lý việc để tạo đơn.' }
+    const serviceID = typeof quote.service === 'object' ? quote.service.id : quote.service
+    const service = await payload.findByID({ collection: 'services', id: serviceID, depth: 0, overrideAccess: false })
+    const orderCode = `AIS-${Date.now().toString(36).toUpperCase()}`
+    order = await payload.create({
+      collection: 'orders',
+      data: {
+        code: orderCode, customer: typeof quote.customer === 'object' ? quote.customer.id : quote.customer, quote: quote.id, service: service.id,
+        brand: quote.brand, brief: quote.brief, status: 'awaiting_deposit', jobState: 'queued', total: quote.total, paid: 0, version: 0,
+        includedRevisions: quote.includedRevisions, usedRevisions: 0, extraRevisions: 0,
+        dueAt: new Date(Date.now() + (quote.rush ? 1 : service.slaDays) * 24 * 3600_000).toISOString(),
+      },
+      depth: 0,
+      user,
+      overrideAccess: false,
+    })
+  }
+  if (quote && quote.status === 'sent' && hasStaffPermission(user, 'work.manage')) {
+    await payload.update({ collection: 'quotes', id: quote.id, data: { status: 'accepted', order: order.id }, depth: 0, user, overrideAccess: false })
+  }
+  if (order.status === 'canceled') return { ok: false, error: 'Đơn đã hủy.' }
+  const depositAmount = quote?.depositAmount ?? (order.total < 500_000 ? order.total : Math.round(order.total * 0.5))
+  if (order.status !== 'awaiting_deposit' || order.paid >= depositAmount) return { ok: true, orderCode: order.code, alreadyPaid: true }
+  const customerID = typeof order.customer === 'object' ? order.customer.id : order.customer
+  const pending = (await payload.find({
+    collection: 'payments',
+    where: { and: [{ order: { equals: order.id } }, { kind: { equals: 'deposit' } }, { status: { equals: 'pending' } }] },
+    limit: 1, depth: 0, user, overrideAccess: false,
+  })).docs[0]
+  const amount = Math.max(0, depositAmount - (order.paid ?? 0))
+  // Giao dịch QR cũ (nếu có) giữ nguyên để đối soát; khoản thủ công là chứng từ riêng có tiền tố THU-CONG.
+  if (pending) await payload.update({ collection: 'payments', id: pending.id, data: { status: 'expired' }, depth: 0, user, overrideAccess: false })
+  const payment = await payload.create({
+    collection: 'payments',
+    data: {
+      reference: `THU-CONG-${order.code}-${Date.now().toString(36).toUpperCase()}`,
+      customer: customerID, order: order.id, quote: quote?.id ?? null, kind: 'deposit', method: 'qr', amount,
+      status: 'pending', expiresAt: new Date().toISOString(),
+    },
+    depth: 0, user, overrideAccess: false,
+  })
+  const settled = await settlePaymentDocument(String(payment.id), `THU-CONG ${reference}`.slice(0, 160), user)
+  if (!settled.ok) return settled
+  const by = (user as { name?: string; email?: string }).name || (user as { email?: string }).email || 'Nhân sự'
+  const text = `Xác nhận đã nhận cọc THỦ CÔNG ${amount.toLocaleString('vi-VN')}đ · Mã tham chiếu: ${reference} · Lý do: ${reason} · Người xác nhận: ${by}`
+  const fresh = await payload.findByID({ collection: 'orders', id: order.id, depth: 0, user, overrideAccess: false })
+  const events = Array.isArray(fresh.events) ? fresh.events : []
+  await payload.update({
+    collection: 'orders', id: order.id,
+    data: { events: [...events, { id: `manual-deposit-${payment.id}`, t: Date.now(), actor: 'admin', text, internal: true }] },
+    context: { trustedPaymentSettlement: true }, depth: 0, user, overrideAccess: false,
+  })
+  await payload.create({ collection: 'module-audit', data: { id: crypto.randomUUID(), actor: user.id, text: `${order.code}: ${text}`, createdAt: new Date().toISOString() }, overrideAccess: true, depth: 0 })
+  return { ok: true, orderCode: order.code }
+}

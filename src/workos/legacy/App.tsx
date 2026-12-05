@@ -33,6 +33,9 @@ import JobDetail from './screens/admin/JobDetail'
 import { WorkRequests } from './components/WorkRequests'
 import Inbox from './screens/admin/Inbox'
 import AdminOrders from './screens/admin/AdminOrders'
+import AdminQuotes from './screens/admin/AdminQuotes'
+import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead } from './lib/admin-notifs'
+import { quoteSearchText, quoteStatusLabel } from './lib/quote-status'
 import Customers from './screens/admin/Customers'
 import Finance from './screens/admin/Finance'
 import Services from './screens/admin/Services'
@@ -67,8 +70,8 @@ function NoAccess() {
 }
 
 
-function NotFound() {
-  return <div className="p-10 grid gap-2 justify-items-start"><h1 className="text-xl">Không tìm thấy trang</h1><a href="#/app" className="text-accent text-[13px] font-medium">Về tổng quan</a></div>
+function NotFound({ admin = false }: { admin?: boolean }) {
+  return <div className="p-10 grid gap-2 justify-items-start"><h1 className="text-xl">Không tìm thấy trang</h1><a href={admin ? '#/admin' : '#/app'} className="text-accent text-[13px] font-medium">Về tổng quan</a></div>
 }
 
 // Hash routes that render the public landing page (anchors such as #/bang-gia scroll inside it).
@@ -113,12 +116,12 @@ export function Router() {
     const menu = menuFor(db)
     const section = menu.find(n => n.id === (a ?? ''))
     if (definition && (!section || !canNav(db, ROUTE_PERMISSION[a ?? '']))) return <Shell admin active={a ?? ''}><NoAccess /></Shell>
-    if (!definition) return <Shell admin active={a ?? ''}><NotFound /></Shell>
+    if (!definition) return <Shell admin active={a ?? ''}><NotFound key={r.join('/')} admin /></Shell>
     if (!a) return <Shell admin active="">{db.session.staff === 'specialist' ? <SpecialistHome /> : <AdminDashboard />}</Shell>
     if (a === 'viec' && id && !definition.tabs.some(t => t.slug === id)) {
       const allowed = canStaff(db, 'work.read') || canStaff(db, 'work.manage') || canStaff(db, 'approvals.manage') || canStaff(db, 'orders.read')
       const order = db.orders.find(o => o.code === id)
-      return <Shell admin active={a}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={r[3]} /> : <NotFound />}</Shell>
+      return <Shell admin active={a}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={r[3]} /> : <NotFound key={r.join('/')} admin />}</Shell>
     }
     const explicit = definition.tabs.find(t => t.slug === id)
     // Non-tab identifiers retain the legacy detail route semantics.
@@ -134,6 +137,7 @@ export function Router() {
       : key === 'Jobs' ? <Jobs mine={db.session.staff === 'specialist'} />
       : key === 'WorkRequests' ? <WorkRequests staff selectedId={selected} />
       : key === 'AdminOrders' ? <AdminOrders />
+      : key === 'AdminQuotes' ? <AdminQuotes selected={selected} />
       : key === 'ModulePartners' ? <ModulePartners selected={selected === 'viec' ? r[4] : selected} />
       : key === 'Customers' ? <Customers selected={selected} tab={explicit ? r[4] : r[3]} />
       : key === 'ModuleSales' ? <ModuleSales staff customer={selected} />
@@ -285,8 +289,13 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
 function Bell({ admin }: { admin: boolean }) {
   const { db, readNotifs } = useStore()
   const [open, setOpen] = useState(false)
+  const [seenAt, setSeenAt] = useState(() => admin ? adminSeenAt(db.session.member ?? '') : 0)
+  useEffect(() => { if (admin) setSeenAt(adminSeenAt(db.session.member ?? '')) }, [admin, db.session.member])
   const box = useRef<HTMLDivElement>(null)
-  const notifications = db.notifs.filter((n) => (admin ? n.forAdmin : !n.forAdmin && n.customer === db.me))
+  // Staff snapshots carry no server notifications yet, so the admin bell is derived from real quotes/customers/orders/payments.
+  const notifications = admin
+    ? [...deriveAdminNotifs(db, seenAt), ...db.notifs.filter((n) => n.forAdmin)].sort((a, b) => b.t - a.t)
+    : db.notifs.filter((n) => !n.forAdmin && n.customer === db.me)
   const list = notifications.slice(0, 8)
   const unread = notifications.filter((n) => !n.read).length
   useEffect(() => {
@@ -302,7 +311,7 @@ function Bell({ admin }: { admin: boolean }) {
       </button>
       {open && (
         <div className="absolute right-0 top-11 w-80 max-w-[calc(100vw-24px)] bg-white border border-line rounded-r2 shadow-[0_12px_32px_-12px_rgb(0_0_0/.2)] z-50 enter">
-          <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2 items-center"><p className="text-sm font-medium flex-1">Thông báo</p><Btn size="s" disabled={!unread} onClick={() => readNotifs(admin)}>Đánh dấu tất cả đã đọc</Btn></div>
+          <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2 items-center"><p className="text-sm font-medium flex-1">Thông báo</p><Btn size="s" disabled={!unread} onClick={() => { if (admin) { const at = Date.now(); markAdminNotifsRead(db.session.member ?? '', at); setSeenAt(at) } readNotifs(admin) }}>Đánh dấu tất cả đã đọc</Btn></div>
           {list.length === 0 ? <p className="p-4 text-[13px] text-ink-3">Chưa có thông báo.</p> : (
             <ul className="max-h-96 overflow-auto">
               {list.map((n) => (
@@ -313,7 +322,7 @@ function Bell({ admin }: { admin: boolean }) {
               ))}
             </ul>
           )}
-          <a href={admin ? '#/admin/hop-thu' : '#/app'} onClick={() => setOpen(false)} className="flex items-center justify-center min-h-11 border-t border-line text-sm text-accent">Xem tất cả</a>
+          <a href={admin ? '#/admin' : '#/app'} onClick={() => setOpen(false)} className="flex items-center justify-center min-h-11 border-t border-line text-sm text-accent">{admin ? 'Xem tất cả ở Tổng quan' : 'Xem tất cả'}</a>
         </div>
       )}
     </div>
@@ -342,8 +351,9 @@ function Search({ admin, pages }: { admin: boolean; pages: NavMenuItem[] }) {
     // Menu pages and hub tabs first, so words like "Việc" or "Báo giá" find the page even without a matching code.
     ...pages.flatMap((n) => [{ k: 'nav:' + n.id, label: `Trang · ${n.label}`, href: n.href, text: n.label }, ...n.tabs.map((t) => ({ k: `nav:${n.id}/${t.slug}`, label: `Trang · ${n.label} › ${t.label}`, href: `${n.href}/${t.slug}`, text: `${n.label} ${t.label}` }))])
       .filter((p) => has(p.text, SEARCH_KEYWORDS[p.k])).slice(0, 4).map(({ k, label, href }) => ({ k, label, href })),
-    ...db.orders.filter((o) => admin || o.customer === db.me).filter((o) => has(o.code, o.brand, o.service, svc(o.service))).map((o) => ({ k: o.code, label: `${o.code} · ${o.brand}`, href: admin ? `#/admin/viec/${o.code}` : `#/app/don-hang/${o.code}` })),
-    ...(admin ? db.customers.filter((c) => has(c.name, c.contact)).map((c) => ({ k: c.id, label: `Khách · ${c.name}`, href: `#/admin/khach-hang/${c.id}` })) : db.quotes.filter((x) => x.customer === db.me).filter((x) => has(x.code, x.brand, svc(x.service), 'bao gia')).map((x) => ({ k: x.code, label: `${x.code} · Báo giá ${x.brand}`, href: `#/app/bao-gia/${x.code}` }))),
+    ...(admin ? (db.quotes ?? []).filter((x) => has(quoteSearchText(x.code), x.brand, svc(x.service), x.orderCode, (db.customers ?? []).find((c) => c.id === x.customer)?.name)).map((x) => ({ k: 'q:' + x.code, label: `${x.code} · Báo giá ${x.brand} · ${quoteStatusLabel(x)}`, href: `#/admin/bao-gia/${encodeURIComponent(x.code)}` })) : []),
+    ...db.orders.filter((o) => admin || o.customer === db.me).filter((o) => has(o.code, o.code.replace(/-/g, ''), o.brand, o.service, svc(o.service), o.quoteCode)).map((o) => ({ k: o.code, label: `${o.code} · Đơn ${o.brand}`, href: admin ? `#/admin/viec/${o.code}` : `#/app/don-hang/${o.code}` })),
+    ...(admin ? db.customers.filter((c) => has(c.name, c.contact, c.email, c.phone)).map((c) => ({ k: c.id, label: `Khách · ${c.name || c.email}`, href: `#/admin/khach-hang/${c.id}` })) : db.quotes.filter((x) => x.customer === db.me).filter((x) => has(x.code, x.brand, svc(x.service), 'bao gia')).map((x) => ({ k: x.code, label: `${x.code} · Báo giá ${x.brand}`, href: `#/app/bao-gia/${x.code}` }))),
   ].slice(0, 6) : []
   return (
     <div className="relative flex-1 max-w-[380px]">

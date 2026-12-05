@@ -13,11 +13,12 @@ export const ADMIN_NAV: NavItem[] = [
   item('hop-thu', 'Cần xử lý', 'Vận hành', 'chat', [
     tab('viec-cho', 'Việc chờ', 'PendingWork', ...inbox),
     tab('hoi-thoai', 'Hội thoại', 'Inbox', 'conversations.manage'),
-    tab('duyet', 'Duyệt QC', 'Approvals', 'approvals.manage'),
+    tab('duyet', 'Kiểm tra chất lượng', 'Approvals', 'approvals.manage'),
   ]),
   item('viec', 'Sản xuất', 'Vận hành', 'box', [
     tab('bang-viec', 'Bảng việc', 'Jobs', 'work.read', 'work.manage', 'approvals.manage'),
     tab('don-hang', 'Đơn & thanh toán', 'AdminOrders', 'orders.read'),
+    tab('bao-gia', 'Báo giá', 'AdminQuotes', 'work.read', 'approvals.manage'),
     tab('viec-qua-chat', 'Việc qua chat', 'WorkRequests', 'work.read', 'work.manage', 'approvals.manage'),
     tab('doi-tac', 'Đối tác', 'ModulePartners', 'partners.manage'),
   ]),
@@ -37,7 +38,7 @@ export const ADMIN_NAV: NavItem[] = [
     tab('bao-cao', 'Báo cáo', 'Reports', 'reports.read'),
   ]),
   item('agent', 'Studio AI', 'Hệ thống', 'spark', [
-    tab('agent', 'Agent', 'ModuleAgents', 'agents.read'),
+    tab('agent', 'Trợ lý AI', 'ModuleAgents', 'agents.read'),
     tab('ket-noi', 'Kết nối', 'ModuleAgentsRuntime', 'agents.read'),
   ]),
   item('cai-dat', 'Cài đặt', 'Hệ thống', 'shield', [
@@ -99,9 +100,11 @@ export const ROUTE_PERMISSION = Object.fromEntries(ADMIN_NAV.map(n => [n.id, n.t
 export function resolveAlias(parts: readonly string[]): string[] | null {
   const [portal, section, ...tail] = parts
   if (portal === 'admin' && section === 'cai-dat' && tail[0] === 'chung') return [portal, section, 'doanh-nghiep', ...tail.slice(1)]
+  // Old/printed links used #/admin/san-xuat/*; the production hub lives at #/admin/viec/*.
+  if (portal === 'admin' && section === 'san-xuat') return [portal, 'viec', ...(tail[0] === 'viec' ? ['bang-viec', ...tail.slice(1)] : tail)]
   if (portal === 'app' && section === 'don-hang' && tail.length === 2 && ['sua', 'ban-nhap'].includes(tail[1])) return [portal, section, tail[0], 'duyet']
   const aliases: Record<string, string[]> = portal === 'admin' ? {
-    duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'doi-tac': ['viec', 'doi-tac'],
+    duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'bao-gia': ['viec', 'bao-gia'], 'doi-tac': ['viec', 'doi-tac'],
     'trung-tam-agent': ['agent', 'agent'], 'bao-cao': ['tai-chinh', 'bao-cao'],
     'kho-tai-nguyen': ['dich-vu', 'kho'], 'agent-khach': ['khach-hang', 'tro-ly-ban-hang'], 'nhan-su': ['cai-dat', 'nhan-su'],
   } : portal === 'app' ? { 'goi-dich-vu': ['dat-viec'], goi: ['tai-khoan', 'goi-thang'], 'viec-cua-toi': ['don-hang'], ...(!tail.length ? { 'bao-gia': ['don-hang', 'bao-gia'] } : {}) } : {}

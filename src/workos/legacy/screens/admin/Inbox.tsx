@@ -7,8 +7,10 @@ import { navigate } from '../../router'
 import { canStaff, activeServices, creditOf, orderStatusAdmin, serviceOf, useStore, type Thread } from '../../store'
 import { price } from '../../lib/pricing'
 import { QuoteLines } from '../../components/QuoteLines'
-import { AIBadge, Avatar, Btn, CountBadge, Empty, Icon, Modal, vnd, when } from '../../ui'
+import { AIBadge, Avatar, Btn, Empty, Icon, Modal, vnd, when } from '../../ui'
 import { getStaffInbox } from '@/workos/actions/conversation'
+import { updateManagedCustomer } from '@/workos/actions/staff'
+import { quoteStatusLabel } from '../../lib/quote-status'
 import { WorkRequests } from '../../components/WorkRequests'
 
 type F = 'all' | 'waiting' | 'ai' | 'unread'
@@ -20,7 +22,7 @@ export default function Inbox({ selected, selectedWork }: { selected?: string; s
 }
 
 function ConversationInbox({ selected, selectedWork }: { selected?: string; selectedWork?: string }) {
-  const { db, hydrateInbox, ownerSend, setTakeover, readThread, saveThreadNote } = useStore()
+  const { db, hydrateInbox, ownerSend, setTakeover, readThread } = useStore()
   const [f, setF] = useState<F>('all')
   const [draft, setDraft] = useState('')
   const [quoting, setQuoting] = useState(false)
@@ -62,7 +64,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
     <div className={`grid ${th ? 'grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1'} max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
       <aside className={`border-r border-line flex flex-col min-h-0 ${th ? 'max-md:hidden' : ''}`}>
         <div className="px-4 pt-4 pb-2 grid gap-2.5">
-          <h2 className="text-sm flex gap-2 items-center">Hội thoại <CountBadge count={db.threads.reduce((n, t) => n + t.unread, 0)} /><span className="text-xs text-ink-3">chưa đọc</span></h2>
+          <h2 className="text-sm">Hội thoại{(() => { const unread = db.threads.reduce((n, t) => n + t.unread, 0); return unread ? <span className="text-xs text-ink-3 font-normal">{` · ${unread} chưa đọc`}</span> : null })()}</h2>
           {syncError && <p role="alert" className="text-xs text-warn">{syncError}</p>}
           <div className="flex gap-1 flex-wrap">
             {([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên trả lời'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (
@@ -103,7 +105,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
                 {m.from === 'me' ? <span className="size-7 rounded-full bg-soft grid place-items-center text-[11px] font-medium text-ink-2 flex-none">KH</span> : m.from === 'ai' ? <Avatar size={28} /> : <span className="size-7 rounded-full bg-ink text-white grid place-items-center text-[11px] font-medium flex-none">LC</span>}
                 <div className={`grid gap-1 min-w-0 ${m.from === 'me' ? '' : 'justify-items-end'}`}>
                   <p className={`px-3 py-2 rounded-r2 text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere] ${m.from === 'me' ? 'bg-soft' : m.from === 'owner' ? 'bg-accent text-white' : 'border border-line'}`}>{m.text}</p>
-                  {m.quoteCode && <a href={`#/admin/don-hang`} className="text-xs text-accent font-mono">Báo giá {m.quoteCode}</a>}
+                  {m.quoteCode && <a href={`#/admin/bao-gia/${encodeURIComponent(m.quoteCode)}`} className="text-xs text-accent font-mono min-h-8 inline-flex items-center">Báo giá {m.quoteCode}{(() => { const q = db.quotes.find(x => x.code === m.quoteCode); return q ? ` · ${quoteStatusLabel(q)} · cọc ${vnd(q.price.depositAmount)}` : '' })()}</a>}
                   <span className="text-[11px] text-ink-3">{m.from === 'ai' ? 'Trợ lý AI · ' : m.from === 'owner' ? 'Bạn · ' : ''}{when(m.t)}</span>
                 </div>
               </div>
@@ -128,15 +130,39 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
           <dl className="text-[13px] grid gap-0">
             {[['Liên hệ', c.channel === 'zalo' ? `Zalo ${c.phone}` : c.channel === 'phone' ? c.phone : c.email], ['Credit', vnd(Math.max(0, creditOf(db, c.id)))], ['Gói', c.plan ? c.plan.code : 'Không'], ['Tổng đơn', String(orders.length)]].map(([k, v]) => <div key={k} className="flex justify-between gap-2 py-1.5 border-t border-line first:border-t-0"><dt className="text-ink-3">{k}</dt><dd className="text-right truncate">{v}</dd></div>)}
           </dl>
+          {(() => { const qs = db.quotes.filter(q => q.customer === c.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 4); return <section><h3 className="text-xs text-ink-3 mb-1.5">Báo giá</h3><ul className="grid gap-1">{qs.map(q => <li key={q.code}><a href={`#/admin/bao-gia/${encodeURIComponent(q.code)}`} className="flex justify-between gap-2 text-[13px] py-1 min-h-8 hover:text-accent"><span className="font-mono text-xs truncate">{q.code}</span><span className="text-xs text-ink-3 whitespace-nowrap">{quoteStatusLabel(q)} · {vnd(q.price.total)}</span></a></li>)}{qs.length === 0 && <li className="text-[13px] text-ink-3">Chưa có báo giá</li>}</ul></section> })()}
           <section><h3 className="text-xs text-ink-3 mb-1.5">Đơn gần đây</h3>
             <ul className="grid gap-1">{orders.slice(0, 4).map((o) => <li key={o.code}><a href={`#/admin/viec/${o.code}`} className="flex justify-between gap-2 text-[13px] py-1 hover:text-accent"><span className="truncate">{findService(o.service)?.name ?? o.service}</span><span className="text-xs text-ink-3 whitespace-nowrap">{orderStatusAdmin(o)}</span></a></li>)}{orders.length === 0 && <li className="text-[13px] text-ink-3">Chưa có đơn</li>}</ul>
           </section>
-          <label className="grid gap-1.5"><span className="text-xs text-ink-3">Ghi chú nội bộ (khách không thấy)</span><textarea defaultValue={th.note} onBlur={(e) => saveThreadNote(th.id, e.target.value)} rows={4} placeholder="Sở thích, lưu ý…" className="border border-line rounded-r2 p-2.5 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" /></label>
+          <CustomerNote key={c.id} customer={c.id} initial={c.note || (th.note && th.note !== c.name ? th.note : '')} />
         </aside>
       )}
       {quoting && th && <QuoteComposer threadId={th.id} onClose={() => setQuoting(false)} />}
     </div>
   )
+}
+
+/** Ghi chú nội bộ dùng chung với hồ sơ khách (Khách hàng › Thông tin): cùng một chỗ lưu ở tài khoản khách. */
+function CustomerNote({ customer, initial }: { customer: string; initial: string }) {
+  const { syncApp } = useStore()
+  const [note, setNote] = useState(initial)
+  const [saved, setSaved] = useState(initial)
+  const [state, setState] = useState<'' | 'saving' | 'saved' | 'error'>('')
+  const save = async () => {
+    if (note.trim() === saved.trim()) return
+    setState('saving')
+    try {
+      const r = await updateManagedCustomer(customer, { note })
+      if (!r.ok) { setState('error'); return }
+      setSaved(r.customer.note); setState('saved'); void syncApp().catch(() => undefined)
+    } catch { setState('error') }
+  }
+  return <div className="grid gap-1.5">
+    <label className="grid gap-1.5"><span className="text-xs text-ink-3">Ghi chú nội bộ (khách không thấy)</span><textarea value={note} maxLength={2000} onChange={(e) => { setNote(e.target.value); setState('') }} onBlur={() => void save()} rows={4} placeholder="Sở thích, lưu ý…" className="border border-line rounded-r2 p-2.5 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" /></label>
+    <div className="flex items-center gap-2"><span className="text-xs text-ink-3 flex-1">Dùng chung với ghi chú trong hồ sơ khách.</span><Btn size="s" disabled={state === 'saving' || note.trim() === saved.trim()} onClick={() => void save()}>{state === 'saving' ? 'Đang lưu…' : 'Lưu ghi chú'}</Btn></div>
+    {state === 'saved' && <p role="status" className="text-xs text-ok">Đã lưu ghi chú.</p>}
+    {state === 'error' && <p role="alert" className="text-xs text-warn">Chưa lưu được ghi chú. Vui lòng thử lại.</p>}
+  </div>
 }
 
 function QuoteComposer({ threadId, onClose }: { threadId: string; onClose: () => void }) {

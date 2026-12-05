@@ -834,7 +834,11 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
     hydrateInbox(snapshot: StaffInboxSnapshot) {
       commit((d) => {
         const customerIDs = new Set(snapshot.customers.map((customer) => customer.id))
-        d.customers = [...snapshot.customers, ...d.customers.filter((customer) => !customerIDs.has(customer.id))]
+        // The inbox snapshot is a slimmer customer view; keep richer fields (industry, plan, notes) already hydrated from the app snapshot.
+        d.customers = [
+          ...snapshot.customers.map((customer) => { const existing = d.customers.find((item) => item.id === customer.id); return existing ? { ...existing, name: customer.name, contact: customer.contact, email: customer.email, phone: customer.phone || existing.phone } : customer }),
+          ...d.customers.filter((customer) => !customerIDs.has(customer.id)),
+        ]
         const threadCustomers = new Set(snapshot.threads.map((item) => item.customer))
         d.threads = [
           ...snapshot.threads.map((item) => ({ ...item, intake: d.threads.find((thread) => thread.customer === item.customer)?.intake ?? emptyIntake() })),

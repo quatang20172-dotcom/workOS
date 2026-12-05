@@ -90,10 +90,11 @@ it('requires confirmation before submitting credit for the selected customer and
 
 it('shows customer-scoped orders and quotes only, including after selecting another customer', () => {
   db.orders = ['one', 'two'].map((id, index) => ({ code: `AIS-${index}`, customer: id, service: 'logo', status: 'active', job: 'queued', price: { total: 100 }, createdAt: 0 })) as Order[]
-  db.quotes = ['one', 'two'].map((id, index) => ({ code: `BG-${index}`, customer: id, service: 'logo', brand: `Brand-${id}`, status: 'sent', price: { total: 100 } })) as Quote[]
+  db.quotes = ['one', 'two'].map((id, index) => ({ code: `BG-${index}`, customer: id, service: 'logo', brand: `Brand-${id}`, status: 'sent', price: { total: 100, depositAmount: 50 }, expiresAt: Date.now() + 3600_000 })) as Quote[]
   const { rerender } = render(<Customers selected="one" tab="don-bao-gia" />)
   expect(screen.getByText('AIS-0')).toBeTruthy()
   expect(screen.getByText('BG-0')).toBeTruthy()
+  expect(screen.getByText('BG-0').closest('a')).toHaveAttribute('href', '#/admin/bao-gia/BG-0')
   expect(screen.queryByText('AIS-1')).toBeNull()
   expect(screen.queryByText('BG-1')).toBeNull()
   rerender(<Customers selected="two" tab="don-bao-gia" />)
