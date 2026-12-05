@@ -37,7 +37,7 @@ it('opens the old revision URL in Duyet with the real VideoProof and persists a 
   fireEvent.click(frame, { clientX: 50, clientY: 50 })
   fireEvent.change(screen.getByPlaceholderText('Vị trí này cần thay đổi gì?'), { target: { value: 'Đổi cảnh tại đây' } })
   m.persist.mockResolvedValue({ ok: true })
-  fireEvent.click(screen.getByRole('button', { name: /Gửi 1 yêu cầu sửa/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu chỉnh sửa \(1 ghi chú\)/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu sửa' }))
   await waitFor(() => expect(m.persist).toHaveBeenCalled())
   expect(m.persist.mock.calls[0][0]).toMatchObject({ order: { code: 'AIS-1' }, annotations: [expect.objectContaining({ kind: 'timecode', assetId: 'v1', timeSec: 3, x: 25, y: 50, text: 'Đổi cảnh tại đây' })] })

@@ -338,7 +338,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
           })}>{buying ? 'Đang tạo…' : 'Mua lượt sửa'}</Btn></div>
         </Modal>
       ) : (
-        <Modal title={`Gửi ${annots.filter((a) => a.text.trim()).length} comment cho bản v${o.version}?`} onClose={() => setConfirm(false)}>
+        <Modal title={`Gửi ${annots.filter((a) => a.text.trim()).length} ghi chú cho bản v${o.version}?`} onClose={() => setConfirm(false)}>
           <p className="text-[13px] text-ink-2">Các comment sẽ được gửi thành một nhóm và dùng 1 lượt sửa, còn lại {left - 1}. Bạn vẫn có thể trao đổi trong từng comment sau khi gửi.</p>
           <div className="flex gap-2 justify-end"><Btn onClick={() => setConfirm(false)} disabled={saving}>Xem lại</Btn><Btn kind="primary" onClick={submit} disabled={saving}>{saving ? 'Đang lưu…' : 'Gửi yêu cầu sửa'}</Btn></div>
         </Modal>
