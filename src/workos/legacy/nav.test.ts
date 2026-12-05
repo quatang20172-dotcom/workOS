@@ -58,6 +58,8 @@ describe('Legacy aliases', () => {
     ['admin/kho-tai-nguyen', 'admin/dich-vu/kho'],
     ['admin/agent-khach/customer', 'admin/khach-hang/tro-ly-ban-hang/customer'],
     ['admin/nhan-su', 'admin/cai-dat/nhan-su'],
+    ['app/don-hang/AIS-1/sua', 'app/don-hang/AIS-1/duyet'],
+    ['app/don-hang/AIS-1/ban-nhap', 'app/don-hang/AIS-1/duyet'],
     ['app/goi-dich-vu', 'app/dat-viec'],
     ['app/bao-gia', 'app/don-hang/bao-gia'],
     ['app/goi', 'app/tai-khoan/goi-thang'],
@@ -65,7 +67,7 @@ describe('Legacy aliases', () => {
   ])('%s resolves to %s without losing identifiers', (before, after) => {
     expect(resolveAlias(before.split('/'))?.join('/')).toBe(after)
   })
-  it.each(['app/bao-gia/BG-1', 'app/don-hang/AIS-1/sua', 'admin/viec/AIS-1', 'admin/hop-thu/customer/work', 'admin/khach-hang/customer'])('keeps %s', route => {
+  it.each(['app/bao-gia/BG-1', 'app/don-hang/AIS-1/duyet', 'admin/viec/AIS-1', 'admin/hop-thu/customer/work', 'admin/khach-hang/customer'])('keeps %s', route => {
     expect(resolveAlias(route.split('/'))).toBeNull()
   })
   it('recognizes only fixed slugs', () => {

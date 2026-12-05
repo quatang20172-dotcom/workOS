@@ -23,7 +23,6 @@ import QuoteDetail from './screens/client/QuoteDetail'
 import Payment from './screens/client/Payment'
 import Orders from './screens/client/Orders'
 import OrderDetail from './screens/client/OrderDetail'
-import Revise from './screens/client/Revise'
 import AdminDashboard from './screens/admin/AdminDashboard'
 import Approvals from './screens/admin/Approvals'
 import Jobs from './screens/admin/Jobs'
@@ -143,7 +142,7 @@ function Router() {
     : a === 'chat' ? <Chat request={id} />
     : a === 'bao-gia' ? (id ? <QuoteDetail code={id} /> : <Quotes />)
     : a === 'thanh-toan' && id ? <Payment id={id} />
-    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : <Orders />}</HubPage> : tab === 'sua' ? <Revise code={id} /> : <OrderDetail code={id} tab={tab} />)
+    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : <Orders />}</HubPage> : <OrderDetail code={id} tab={tab} />)
     : a === 'agent' ? <ModuleSales />
     : a === 'dat-viec' ? <Packages />
     : a === 'goi' ? <Plans />

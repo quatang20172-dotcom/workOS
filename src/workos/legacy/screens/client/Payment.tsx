@@ -43,7 +43,7 @@ export default function Payment({ id }: { id: string }) {
   const svc = o ? findService(o.service)! : undefined
   const ms = Math.max(0, p.expiresAt - now)
   const mm = String(Math.floor(ms / 60000)).padStart(2, '0'), ss = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
-  const back = p.kind === 'resource' ? '/app/tai-nguyen' : o ? `/app/don-hang/${o.code}${p.kind === 'revision' ? '/sua' : ''}` : '/app/goi'
+  const back = p.kind === 'resource' ? '/app/tai-nguyen' : o ? `/app/don-hang/${o.code}${p.kind === 'revision' ? '/duyet' : ''}` : '/app/goi'
   const subtitle = p.kind === 'resource'
     ? <>Tài nguyên · {p.resourceName ?? 'Sản phẩm số'}</>
     : o && svc ? <>Đơn <span className="font-mono">{o.code}</span> · {svc.name} · {o.brand}</> : <>Gói {plan?.name} · nhận {vnd(plan?.credit ?? 0)} credit</>
@@ -66,9 +66,10 @@ export default function Payment({ id }: { id: string }) {
       <div className="px-8 py-16 max-md:px-4 max-w-[520px] mx-auto w-full grid gap-5 text-center justify-items-center enter">
         <span className="size-12 rounded-full bg-ok/10 text-ok grid place-items-center"><Icon name="check" size={22} /></span>
         <div className="grid gap-1.5"><h1 className="text-xl">Đã nhận {vnd(p.amount)}</h1><p className="text-[13px] text-ink-3">{next}</p></div>
+        <p className="text-xs text-ink-3">Biên nhận thanh toán không phải hóa đơn thuế.</p>
         <div className="flex gap-2 max-sm:flex-col max-sm:w-full">
           <Btn kind="primary" size="l" onClick={() => navigate(p.kind === 'resource' ? '/app/tai-nguyen/cua-toi' : p.kind === 'final' ? `/app/don-hang/${o!.code}/tep` : back)}>{p.kind === 'resource' ? 'Mở Kho của tôi' : p.kind === 'plan' ? 'Xem gói tháng' : p.kind === 'final' ? 'Đến mục tệp' : p.kind === 'revision' ? 'Gửi góp ý' : 'Xem tiến độ đơn'}</Btn>
-          {o && <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/thanh-toan`)}>Xem hóa đơn</Btn>}
+          {o && <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/thanh-toan`)}>Xem biên nhận</Btn>}
         </div>
       </div>
     )
@@ -92,6 +93,7 @@ export default function Payment({ id }: { id: string }) {
       <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-8 max-md:grid-cols-1 max-md:gap-6">
         <section className="border border-line rounded-r2 p-5 grid gap-4 justify-items-center text-center content-start">
           <p className="font-medium text-sm">Chuyển khoản ngân hàng</p>
+          <p className="text-xs text-ink-3">Khi chưa có cổng tự động: Chuyển khoản sẽ được Studio đối soát thủ công.</p>
           {(() => {
             const qrUrl = !expired ? buildVietQrUrl({
               bankName: cfg.bankName,
@@ -153,7 +155,7 @@ export default function Payment({ id }: { id: string }) {
             ))}
           </ol>
           <div className="flex items-center gap-2 text-xs text-ink-3 border-t border-line pt-4 flex-wrap">
-            <Icon name="shield" size={13} /> Tự động xác nhận qua webhook {cfg.gateway} đã ký hoặc đối soát ngân hàng · không lưu thông tin thẻ
+            <Icon name="shield" size={13} /> Trạng thái cập nhật sau khi xác nhận thanh toán · Không lưu thông tin thẻ
           </div>
         </section>
       </div>

@@ -1,19 +1,18 @@
-import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
+import { LifecycleStepper, lifecycleState } from '../../components/LifecycleStepper'
+import Revise from './Revise'
 import { VersionComparison } from '../../components/VersionComparison'
 import { BriefSummary } from '../../components/BriefFields'
 import { useState, useTransition } from 'react'
 import { OrderFileList } from '../../components/OrderDelivery'
 import { printOrderReceipt } from '../../lib/receipt'
-import { approveManagedDraft } from '@/workos/actions/payment'
 import { cancelManagedOrder, answerManagedOrderInput } from '@/workos/actions/commerce'
-import { findService, personas, qcChecksFor } from '../../lib/catalog'
+import { findService, personas } from '../../lib/catalog'
 import { navigate } from '../../router'
-import { orderLabel, revisionsLeft, stepIndex, STEPS, useStore, useMine, type Order } from '../../store'
+import { orderLabel, revisionsLeft, useStore, useMine, type Order } from '../../store'
 import { Artwork } from '../../components/Artwork'
-import { ReviewThreads } from '../../components/ReviewThreads'
-import { AIBadge, Avatar, Bar, Btn, Empty, Icon, Modal, Page, PageHead, StatusDot, Tabs, day, vnd, when } from '../../ui'
+import { AIBadge, Avatar, Bar, Btn, DetailLayout, Empty, Icon, Modal, Page, PageHead, StatusDot, Tabs, day, vnd, when } from '../../ui'
 
-type Tab = 'tien-do' | 'ban-nhap' | 'thanh-toan' | 'tep'
+type Tab = 'tien-do' | 'duyet' | 'thanh-toan' | 'tep'
 
 export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; tab?: string }) {
   const db = useMine()
@@ -26,20 +25,23 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
   const current = findService(o.service)
   const svc = o.packageSnapshot ? { ...current, name: o.packageSnapshot.name } : current
   const s = orderLabel(o)
-  const t = (['tien-do', 'ban-nhap', 'thanh-toan', 'tep'].includes(tab) ? tab : 'tien-do') as Tab
+  const normalized = ['sua', 'ban-nhap'].includes(tab) ? 'duyet' : tab
+  const t = (['tien-do', 'duyet', 'thanh-toan', 'tep'].includes(normalized) ? normalized : 'tien-do') as Tab
   const pending = db.payments.find((p) => p.orderCode === o.code && p.status === 'pending')
   const go = (x: Tab) => navigate(`/app/don-hang/${o.code}${x === 'tien-do' ? '' : '/' + x}`)
 
   return (
     <Page>
-      <PageHead back={() => navigate('/app/don-hang')} title={`${svc.name} · ${o.brand}`}
-        sub={<span className="inline-flex items-center gap-3 flex-wrap"><span className="font-mono">{o.code}</span><StatusDot status={s.tone}>{s.label}</StatusDot><span>hạn giao {day(o.dueAt)}</span></span>}
-        end={<>
-          {o.job === 'client_review' && t !== 'ban-nhap' && <Btn kind="primary" onClick={() => go('ban-nhap')}>Xem bản nháp v{o.version} <Icon name="arrow" size={14} /></Btn>}
+      <DetailLayout back={() => navigate('/app/don-hang')} title={`${svc.name} · ${o.brand}`}
+        status={<span className="inline-flex items-center gap-3 flex-wrap"><span className="font-mono">{o.code}</span><StatusDot status={s.tone}>{s.label}</StatusDot><span>hạn giao {day(o.dueAt)}</span></span>}
+      >
+      <div className="flex flex-wrap gap-2 mb-4">
+          {o.job === 'client_review' && t !== 'duyet' && <Btn kind="primary" onClick={() => go('duyet')}>Xem bản nháp v{o.version} <Icon name="arrow" size={14} /></Btn>}
           {pending && <Btn kind="primary" onClick={() => navigate(`/app/thanh-toan/${pending.id}`)}>Thanh toán {vnd(pending.amount)}</Btn>}
           {o.status === 'completed' && t !== 'tep' && <Btn kind="primary" onClick={() => go('tep')}>Tải tệp gốc</Btn>}
-        </>}
-      />
+      </div>
+
+      <LifecycleStepper order={o} />
 
       {o.packageSnapshot && <section className="border border-line rounded-r2 p-4 mb-4 text-sm grid gap-2" aria-label="Gói đã chốt">
         <h2>{o.packageSnapshot.name} · {vnd(o.packageSnapshot.price)}</h2>
@@ -51,12 +53,12 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
       <div className="grid gap-6">
         <Tabs<Tab> value={t} onChange={go} items={[
           { id: 'tien-do', label: 'Tiến độ' },
-          { id: 'ban-nhap', label: <>Bản nháp {o.version > 0 && <span className="text-ink-3 font-normal">v{o.version}</span>}</> },
-          { id: 'thanh-toan', label: 'Thanh toán' },
+          { id: 'duyet', label: <>Duyệt {o.job === 'client_review' && <span role="img" aria-label="Cần bạn duyệt" className="inline-block size-1.5 rounded-full bg-accent" />}</> },
           { id: 'tep', label: 'Tệp' },
+          { id: 'thanh-toan', label: 'Thanh toán' },
         ]} />
         {t === 'tien-do' && <Progress o={o} />}
-        {t === 'ban-nhap' && <Review o={o} />}
+        {t === 'duyet' && <Revise key={`${o.code}:${o.version}`} code={o.code} embedded />}
         {t === 'thanh-toan' && <Payments o={o} />}
         {t === 'tep' && <Files o={o} />}
       </div>
@@ -74,6 +76,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
           })}>{canceling ? 'Đang hủy…' : 'Hủy đơn'}</Btn></div>
         </Modal>
       )}
+      </DetailLayout>
     </Page>
   )
 }
@@ -153,30 +156,12 @@ function AskBox({ o }: { o: Order }) {
 
 function Progress({ o }: { o: Order }) {
   const svc = findService(o.service)
-  const cur = stepIndex(o)
+  const cur = lifecycleState(o).current
   const events = o.events.filter((e) => !e.internal).slice().reverse()
   const queued = o.status === 'active' && ['queued', 'offered', 'assigned'].includes(o.job)
   const working = o.status === 'active' && ['running', 'submitted', 'qc_review', 'revision_requested'].includes(o.job)
   return (
     <div className="grid gap-8">
-      <ol className="grid grid-cols-7 max-md:flex max-md:overflow-x-auto no-scrollbar" aria-label="Các bước">
-        {STEPS.map((s, i) => {
-          const done = i < cur || o.job === 'completed', now = i === cur && o.job !== 'completed' && o.status !== 'canceled'
-          return (
-            <li key={s} className="relative min-w-0 max-md:min-w-[104px] pr-2" aria-current={now ? 'step' : undefined}>
-              <div className="flex items-center mb-2">
-                <span className={`size-[18px] rounded-full grid place-items-center flex-none border transition-colors ${done ? 'bg-accent border-accent text-white' : now ? 'border-accent bg-white live' : 'border-line bg-white'}`}>
-                  {done ? <Icon name="check" size={11} /> : now ? <span className="size-1.5 rounded-full bg-accent" /> : null}
-                </span>
-                {i < STEPS.length - 1 && <span className={`h-px flex-1 ${done ? 'bg-accent' : 'bg-line'}`} />}
-              </div>
-              <p className={`text-[13px] leading-snug ${now ? 'text-ink font-medium' : done ? 'text-ink-2' : 'text-ink-3'}`}>{s}</p>
-              {now && i === 5 && <p className="text-xs text-accent mt-0.5">Đang chờ bạn</p>}
-            </li>
-          )
-        })}
-      </ol>
-
       {o.plan && (
         <section className="border border-line rounded-r2 p-4 grid gap-2.5">
           <div className="flex items-baseline gap-2"><h2 className="text-sm">Kế hoạch thực hiện</h2><span className="text-xs text-ink-3 ml-auto">{o.plan.status === 'pending' ? 'Chuyên viên đang duyệt — sẽ bắt đầu ngay sau khi duyệt' : `Chuyên viên đã duyệt ${when(o.plan.approvedAt ?? o.plan.createdAt)}`}</span></div>
@@ -223,7 +208,7 @@ function Progress({ o }: { o: Order }) {
                     </p>
                     <p className="text-sm text-ink-2 mt-0.5">{e.text}</p>
                     {e.version && o.version > 0 && (
-                      <a href={`#/app/don-hang/${o.code}/ban-nhap`} className="mt-2.5 inline-flex items-center gap-3 border border-line rounded-r2 p-2 pr-4 hover:bg-side">
+                      <a href={`#/app/don-hang/${o.code}/duyet`} className="mt-2.5 inline-flex items-center gap-3 border border-line rounded-r2 p-2 pr-4 hover:bg-side">
                         <span className="w-20 h-14 rounded-r overflow-hidden bg-[#f4efe8] grid place-items-center"><Artwork service={o.service} brand={o.brand} v={e.version} small /></span>
                         <span><span className="block text-[13px] font-medium">Bản nháp v{e.version}</span><span className="block text-xs text-ink-3">{svc.deliverables.length} tệp · có watermark</span></span>
                       </a>
@@ -238,7 +223,7 @@ function Progress({ o }: { o: Order }) {
         <aside className="grid gap-6 content-start">
           <section className="border border-line rounded-r2 p-4 grid gap-3">
             <p className="text-xs text-ink-3">Tiến độ</p>
-            <Bar pct={o.status === 'completed' ? 100 : Math.round((cur / 6) * 100)} />
+            <Bar pct={o.status === 'completed' ? 100 : Math.max(0, Math.round((cur / 5) * 100))} />
             <dl className="text-[13px]">
               {[['Hạn giao', day(o.dueAt)], ['Lượt sửa còn', `${revisionsLeft(o)} / ${o.includedRevisions + o.extraRevisions}`], ['Đã thanh toán', `${vnd(o.paid)} / ${vnd(o.price.total)}`]].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 py-2 border-t border-line"><dt className="text-ink-3">{k}</dt><dd className="tabular-nums text-right">{v}</dd></div>
@@ -283,57 +268,6 @@ export function Viewer({ o, ver, setVer, file, setFile }: { o: Order; ver: numbe
   )
 }
 
-function Review({ o }: { o: Order }) {
-  const { syncApp } = useStore()
-  const [ver, setVer] = useState(o.version)
-  const [file, setFile] = useState(0)
-  const [confirm, setConfirm] = useState(false)
-  const [saving, startSaving] = useTransition()
-  const [error, setError] = useState('')
-  const svc = findService(o.service)
-  if (o.version === 0) return <Empty text={`Bản nháp sẽ hiện ở đây. ${personas[svc.agent].name} đang ${o.status === 'awaiting_deposit' ? 'chờ cọc để bắt đầu' : 'thực hiện'} — bạn sẽ nhận thông báo khi có bản đầu tiên.`} cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} />
-  const canAct = o.job === 'client_review'
-  const total = o.includedRevisions + o.extraRevisions
-  const rest = o.price.total - o.paid
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 max-lg:grid-cols-1">
-      <Viewer o={o} ver={Math.min(ver, o.version)} setVer={setVer} file={file} setFile={setFile} />
-      <aside className="grid gap-5 content-start">
-        <ReviewRoundPanel key={o.code} o={o} />
-        <section className="border border-line rounded-r2 p-4 grid gap-3">
-          <div className="flex items-baseline justify-between"><p className="text-xs text-ink-3">Lượt sửa</p><p className="font-mono text-xs">còn {revisionsLeft(o)} / {total}</p></div>
-          <div className="flex gap-1">{Array.from({ length: total }, (_, i) => <span key={i} className={`h-1 flex-1 rounded-sm ${i < o.revisionsUsed ? 'bg-ink-3' : 'bg-accent'}`} />)}</div>
-          {canAct ? (
-            <div className="grid gap-2 pt-1">
-              <Btn size="l" onClick={() => navigate(`/app/don-hang/${o.code}/sua`)}><Icon name="pin" size={15} /> Ghim góp ý chi tiết</Btn>
-            </div>
-          ) : <p className="text-[13px] text-ink-3">{o.status === 'completed' ? 'Đơn đã hoàn tất.' : o.status === 'awaiting_final' ? 'Bạn đã duyệt bản này.' : 'Chế độ chỉ xem — đội đang thực hiện bản tiếp theo.'}</p>}
-        </section>
-        <section>
-          <h2 className="text-sm mb-2 flex items-center gap-1.5">Báo cáo kiểm tra · v{o.version} <AIBadge /></h2>
-          <ul className="text-[13px] text-ink-2">{qcChecksFor(o.service).map((c) => <li key={c} className="flex gap-2 items-start py-1.5 border-t border-line first:border-t-0"><Icon name="check" size={14} className="text-ok mt-0.5" />{c}</li>)}</ul>
-        </section>
-        {o.revisions.length > 0 && <ReviewThreads o={o} role="client" />}
-        <p className="text-xs text-ink-3 leading-relaxed border-t border-line pt-3">Sản phẩm được tạo với sự hỗ trợ của AI và đã qua chuyên viên duyệt.</p>
-      </aside>
-      {confirm && (
-        <Modal title={`Duyệt bản v${o.version}?`} onClose={() => setConfirm(false)}>
-          <p className="text-[13px] text-ink-2">{rest > 0 ? <>Sau khi duyệt, bạn thanh toán phần còn lại <b className="text-ink">{vnd(rest)}</b> để mở tệp gốc. </> : 'Studio sẽ đóng gói tệp gốc ngay. '}Bản này sẽ không dùng thêm lượt sửa.</p>
-          {error && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
-          <div className="flex gap-2 justify-end max-sm:flex-col-reverse"><Btn onClick={() => setConfirm(false)}>Để sau</Btn><Btn kind="primary" disabled={saving} onClick={() => startSaving(async () => {
-            setError('')
-            const result = await approveManagedDraft(o.code)
-            if (!result.ok) { setError(result.error); return }
-            await syncApp()
-            setConfirm(false)
-            navigate(result.paymentId ? `/app/thanh-toan/${result.paymentId}` : `/app/don-hang/${o.code}/tep`)
-          })}>{saving ? 'Đang lưu…' : rest > 0 ? 'Duyệt & thanh toán' : 'Duyệt'}</Btn></div>
-        </Modal>
-      )}
-    </div>
-  )
-}
-
 function Payments({ o }: { o: Order }) {
   const db = useMine()
   const [receiptError, setReceiptError] = useState('')
@@ -374,7 +308,7 @@ function Files({ o }: { o: Order }) {
       <div className="border border-line rounded-r2 p-6 grid gap-2 justify-items-start max-w-[560px]">
         <Icon name="shield" size={20} className="text-ink-3" />
         <p className="text-sm font-medium">Tệp gốc mở sau khi duyệt bản cuối và thanh toán đủ</p>
-        <p className="text-[13px] text-ink-3">{o.status === 'awaiting_final' ? `Còn ${vnd(o.price.total - o.paid)} — thanh toán để mở ngay.` : o.job === 'accepted' ? 'Studio đang đóng gói tệp…' : 'Trong lúc chờ, bạn có thể xem bản nháp có watermark ở tab Bản nháp.'}</p>
+        <p className="text-[13px] text-ink-3">{o.status === 'awaiting_final' ? `Còn ${vnd(o.price.total - o.paid)} — thanh toán để mở ngay.` : o.job === 'accepted' ? 'Studio đang đóng gói tệp…' : 'Trong lúc chờ, bạn có thể xem bản nháp có watermark ở tab Duyệt.'}</p>
       </div>
     )
   }

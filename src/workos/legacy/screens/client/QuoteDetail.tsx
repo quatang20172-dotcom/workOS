@@ -1,3 +1,4 @@
+import { LifecycleStepper } from '../../components/LifecycleStepper'
 import { useState, useTransition } from 'react'
 import { acceptManagedQuote, rejectManagedQuote, requoteManagedQuote } from '@/workos/actions/commerce'
 import { payManagedDepositWithCredit, payManagedPartialDepositWithCredit } from '@/workos/actions/payment'
@@ -5,7 +6,7 @@ import { findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
 import { QuoteLines } from '../../components/QuoteLines'
-import { Btn, Icon, Modal, Page, PageHead, StatusDot, day, left, vnd } from '../../ui'
+import { Btn, DetailLayout, Icon, Modal, Page, PageHead, StatusDot, day, left, vnd } from '../../ui'
 
 const REASONS = ['Giá cao hơn dự kiến', 'Cần thêm thời gian cân nhắc', 'Muốn đổi phạm vi công việc', 'Lý do khác']
 
@@ -64,8 +65,11 @@ export default function QuoteDetail({ code }: { code: string }) {
 
   return (
     <Page max={960}>
-      <PageHead back={() => navigate('/app/bao-gia')} title={`Báo giá ${svc.name.toLowerCase()}`} sub={<><span className="font-mono">{q.code}</span> · {q.brand} · tạo {day(q.createdAt)}</>}
-        end={<StatusDot status={q.status === 'sent' ? 'wait' : q.status === 'accepted' ? 'done' : 'stop'}>{{ sent: left(q.expiresAt - Date.now()), accepted: 'Đã chấp nhận', expired: 'Đã hết hạn', rejected: 'Đã từ chối' }[q.status]}</StatusDot>} />
+      <DetailLayout back={() => navigate('/app/don-hang/bao-gia')} title={`Báo giá ${svc.name.toLowerCase()}`}
+        status={<StatusDot status={q.status === 'sent' ? 'wait' : q.status === 'accepted' ? 'done' : 'stop'}>{{ sent: left(q.expiresAt - Date.now()), accepted: 'Đã chấp nhận', expired: 'Đã hết hạn', rejected: 'Đã từ chối' }[q.status]}</StatusDot>}>
+      <p className="text-sm text-ink-3 mb-4"><span className="font-mono">{q.code}</span> · {q.brand} · tạo {day(q.createdAt)}</p>
+      <LifecycleStepper order={q.orderCode ? db.orders.find(o => o.code === q.orderCode) : undefined} quoteNote={q.status === 'rejected' ? 'Bạn đã từ chối báo giá. Có thể đặt việc mới khi cần.' : q.status === 'expired' || (q.status === 'sent' && !open) ? 'Báo giá đã hết hạn. Bạn có thể yêu cầu báo giá lại.' : undefined} />
+      <p className="text-sm my-4">Chấp nhận báo giá sẽ tạo đơn và chuyển sang thanh toán cọc.</p>
       {error && !open && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
 
       <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-8 max-lg:grid-cols-1">
@@ -132,7 +136,7 @@ export default function QuoteDetail({ code }: { code: string }) {
             navigate(`/app/bao-gia/${result.code}`)
           })}>{saving ? 'Đang tạo…' : 'Yêu cầu báo giá lại'}</Btn></>}
           {q.status === 'rejected' && <p className="text-[13px] text-ink-3">Bạn đã từ chối: {q.rejectReason}</p>}
-          <p className="text-xs text-ink-3 flex gap-1.5 items-center"><Icon name="shield" size={13} /> Thanh toán VietQR qua payOS</p>
+          <p className="text-xs text-ink-3 flex gap-1.5 items-center"><Icon name="shield" size={13} /> Chuyển khoản VietQR · Studio đối soát theo cấu hình thanh toán</p>
         </aside>
       </div>
 
@@ -154,6 +158,7 @@ export default function QuoteDetail({ code }: { code: string }) {
           })}>{saving ? 'Đang lưu…' : 'Từ chối'}</Btn></div>
         </Modal>
       )}
+      </DetailLayout>
     </Page>
   )
 }

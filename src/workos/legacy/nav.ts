@@ -93,6 +93,7 @@ export function isTabSlug(section: string, slug: string) {
 export const ROUTE_PERMISSION = Object.fromEntries(ADMIN_NAV.map(n => [n.id, n.tabs.length ? n.tabs.flatMap(t => t.permissions) : n.permissions])) as Record<string, StaffPermission[]>
 export function resolveAlias(parts: readonly string[]): string[] | null {
   const [portal, section, ...tail] = parts
+  if (portal === 'app' && section === 'don-hang' && tail.length === 2 && ['sua', 'ban-nhap'].includes(tail[1])) return [portal, section, tail[0], 'duyet']
   const aliases: Record<string, string[]> = portal === 'admin' ? {
     duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'doi-tac': ['viec', 'doi-tac'],
     'trung-tam-agent': ['agent', 'agent'], 'bao-cao': ['tai-chinh', 'bao-cao'],

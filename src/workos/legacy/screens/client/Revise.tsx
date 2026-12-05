@@ -1,3 +1,4 @@
+import { ReviewThreads } from '../../components/ReviewThreads'
 import { listOrderAssets } from '@/workos/actions/delivery'
 import type { OrderAsset } from '@/workos/lib/order-delivery'
 import { formatTimecode, sortReviewTimecodes } from '@/workos/lib/review-timecode'
@@ -20,14 +21,22 @@ type Draft = { annots: Annot[]; note: string; asset: number; viewport: ReviewVie
 
 const viewportLabel: Record<ReviewViewport, string> = { desktop: 'Desktop', tablet: 'Tablet', mobile: 'Mobile' }
 
-export default function Revise({ code }: { code: string }) {
+export default function Revise({ code, embedded = false }: { code: string; embedded?: boolean }) {
   const db = useMine()
   const { db: all } = useStore()
   const o = db.orders.find((x) => x.code === code)
   if (!o) return <Page><PageHead title="Không tìm thấy đơn" back={() => navigate('/app/don-hang')} /></Page>
-  const back = () => navigate(`/app/don-hang/${o.code}/ban-nhap`)
-  if (o.job !== 'client_review') return <Page><PageHead back={back} title={`Phiên bản & vòng duyệt · ${o.code}`} /><ReviewRoundPanel o={o} /><VersionComparison code={o.code} version={o.version} /><SavedVideoProof o={o} /></Page>
-  return <ReviewStudio o={o} extraRevision={all.settings.extraRevision} />
+  const content = o.job === 'client_review'
+    ? <ReviewStudio key={`${o.code}:${o.version}`} o={o} extraRevision={all.settings.extraRevision} />
+    : <div className="grid gap-4">
+        <p className="text-sm text-ink-2">Lịch sử duyệt · chỉ đọc. Studio sẽ thông báo khi cần bạn duyệt bản tiếp theo.</p>
+        <ReviewRoundPanel o={o} readOnly />
+        {o.version > 0 && <VersionComparison code={o.code} version={o.version} />}
+        <SavedVideoProof o={o} />
+        <ReviewThreads o={o} role="client" readOnly />
+      </div>
+  if (embedded) return content
+  return <Page><PageHead back={() => navigate(`/app/don-hang/${o.code}/duyet`)} title={`Duyệt · ${o.code}`} />{content}</Page>
 }
 
 function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number }) {
@@ -172,13 +181,13 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     if (!persisted.ok) { setConfirm(false); setErr(persisted.error); return }
     await syncApp()
     localStorage.removeItem(key)
-    navigate(`/app/don-hang/${o.code}`)
+    navigate(`/app/don-hang/${o.code}/duyet`)
   }
   const frameWidth = viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-[720px]' : 'max-w-[980px]'
 
   return (
-    <Page max={1480}>
-      <PageHead back={() => navigate(`/app/don-hang/${o.code}/ban-nhap`)} title={`Review Studio · bản v${o.version}`} sub={<><span className="font-mono">{o.code}</span> · Ghim, khoanh vùng hoặc capture nơi cần thay đổi</>} />
+    <div className="grid gap-4">
+      <h2 className="text-sm">Duyệt bản v{o.version} · Ghim góp ý hoặc chấp nhận bản nháp</h2>
 
       <ReviewRoundPanel o={o} />
       <VersionComparison code={o.code} version={o.version} />
@@ -191,14 +200,14 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
           {(['desktop', 'tablet', 'mobile'] as ReviewViewport[]).map((v) => <button key={v} type="button" aria-pressed={viewport === v} onClick={() => setViewport(v)} className={`size-8 rounded grid place-items-center ${viewport === v ? 'bg-hover text-ink' : 'text-ink-3 hover:bg-soft'}`} title={viewportLabel[v]}><Icon name={v === 'mobile' ? 'phone' : v} size={15} /></button>)}
         </div>
         <button type="button" onClick={() => setShowPins((s) => !s)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5"><Icon name="eye" size={14} /> {showPins ? 'Ẩn ghim' : 'Hiện ghim'}</button>
-        <button type="button" onClick={takeCapture} disabled={capturing || Boolean(videoAsset)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5 disabled:opacity-40"><Icon name="camera" size={14} /> {capturing ? 'Đang chụp…' : 'Capture màn này'}</button>
+        <button type="button" onClick={takeCapture} disabled={capturing || Boolean(videoAsset)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5 disabled:opacity-40"><Icon name="camera" size={14} /> {capturing ? 'Đang chụp…' : 'Chụp màn hình'}</button>
         <span className="ml-auto text-xs text-ink-3">{mode === 'pin' ? 'Bấm vào nội dung để đặt ghim' : 'Kéo để khoanh vùng cần sửa'}</span>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-6 max-xl:grid-cols-1">
         <section className="min-w-0 grid gap-3 content-start">
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Tệp cần review">
-            {svc.deliverables.map((label, i) => <button key={label} type="button" onClick={() => { setVideoId(''); setAsset(i); setActive(null) }} aria-pressed={asset === i} className={`flex-none min-h-9 px-3 border rounded-r text-[13px] ${asset === i ? 'border-accent text-ink bg-accent/5' : 'border-line text-ink-2 hover:bg-soft'}`}>{label}<span className="ml-1.5 text-xs text-ink-3">{annots.filter((a) => (a.asset ?? 0) === i).length || ''}</span></button>)}
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Tệp cần duyệt">
+            {svc.deliverables.map((label, i) => <button key={label} type="button" onClick={() => { setVideoId(''); setAsset(i); setActive(null) }} aria-pressed={!videoId && asset === i} className={`flex-none min-h-9 px-3 border rounded-r text-[13px] ${!videoId && asset === i ? 'border-accent text-ink bg-accent/5' : 'border-line text-ink-2 hover:bg-soft'}`}>{label}<span className="ml-1.5 text-xs text-ink-3">{annots.filter((a) => (a.asset ?? 0) === i).length || ''}</span></button>)}
           </div>
 
           {videos.length > 0 && <div className="flex gap-2 flex-wrap" aria-label="Video cần góp ý">{videos.map(v => <button type="button" key={v.id} aria-pressed={v.id === videoId} onClick={() => { setVideoId(v.id); setMode('pin'); setActive(null) }} className="border border-line rounded-r px-3 py-2 text-sm">{v.label}</button>)}</div>}
@@ -247,8 +256,8 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
             </section>
           )}
           <section className="grid gap-2">
-            <div className="flex items-center"><h2 className="text-sm">Comment <span className="text-ink-3 font-normal">{annots.length}</span></h2><span className="ml-auto text-xs text-ink-3">Tự lưu bản nháp</span></div>
-            {annots.length === 0 ? <p className="text-[13px] text-ink-3 border border-dashed border-line rounded-r2 p-4">Chưa có comment. Dùng Ghim hoặc Khoanh vùng rồi bấm vào bản nháp.</p> : (
+            <div className="flex items-center"><h2 className="text-sm">Góp ý <span className="text-ink-3 font-normal">{annots.length}</span></h2><span className="ml-auto text-xs text-ink-3">Tự lưu bản nháp</span></div>
+            {annots.length === 0 ? <p className="text-[13px] text-ink-3 border border-dashed border-line rounded-r2 p-4">Chưa có góp ý. Dùng Ghim hoặc Khoanh vùng rồi bấm vào bản nháp.</p> : (
               <ol className="grid gap-2 max-h-[52dvh] overflow-auto pr-1">
                 {sortReviewTimecodes(annots).map((a, i) => (
                   <li key={a.id} className={`border rounded-r2 p-3 grid gap-2 ${active === a.id ? 'border-accent bg-accent/[.025]' : 'border-line'}`}>
@@ -259,7 +268,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
                     </button>
                     {a.kind === 'timecode' && <label className="grid gap-1 text-xs text-ink-3">Kết thúc tại giây (tùy chọn)<input type="number" min={a.timeSec ?? 0} step="0.01" value={a.endSec ?? ''} onChange={e => update(a.id, { endSec: e.target.value === '' ? undefined : Number(e.target.value) })} className="border border-line rounded-r px-2 py-1" /></label>}
                     <textarea autoFocus={active === a.id && !a.text} value={a.text} onFocus={() => setActive(a.id)} onChange={(e) => update(a.id, { text: e.target.value })} rows={3} placeholder="Vị trí này cần thay đổi gì?" className="w-full resize-none text-[13px] outline-none bg-transparent placeholder:text-ink-3" />
-                    {active === a.id && <button type="button" onClick={voice.toggle} disabled={!voice.supported} className={`justify-self-start min-h-7 px-2 rounded-r inline-flex items-center gap-1.5 text-xs ${voice.listening ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={13} />{voice.listening ? 'Đang nghe…' : 'Nói comment'}</button>}
+                    {active === a.id && <button type="button" onClick={voice.toggle} disabled={!voice.supported} className={`justify-self-start min-h-7 px-2 rounded-r inline-flex items-center gap-1.5 text-xs ${voice.listening ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={13} />{voice.listening ? 'Đang nghe…' : 'Nói góp ý'}</button>}
                   </li>
                 ))}
               </ol>
@@ -294,7 +303,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
           <div className="flex gap-2 justify-end"><Btn onClick={() => setConfirm(false)} disabled={saving}>Xem lại</Btn><Btn kind="primary" onClick={submit} disabled={saving}>{saving ? 'Đang lưu…' : 'Gửi yêu cầu sửa'}</Btn></div>
         </Modal>
       ))}
-    </Page>
+    </div>
   )
 }
 
