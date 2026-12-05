@@ -7,7 +7,7 @@ node_modules
 .wrangler
 dist
 dist-ssr
-.env
 *.local
 .git
 *.zip
+# .env holds only public VITE_/publishable values needed at build time; secrets come from Render env.
