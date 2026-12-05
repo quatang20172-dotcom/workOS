@@ -183,7 +183,8 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
               </div>}
             </div>
             {err && <p role="alert" className="flex items-start gap-2 rounded-r bg-red-50 px-3 py-2 text-[13px] text-red-700"><Icon name="x" size={14} className="mt-0.5 flex-none" />{err}</p>}
-            <Btn type="submit" kind="primary" size="l" disabled={pending} className={`h-12 text-[15px] ${pending ? 'disabled:opacity-90 disabled:cursor-wait' : ''}`}>
+            {/* preventDefault on mousedown keeps focus in the field: otherwise its blur shows an error, shifts the button down and the click is lost. */}
+            <Btn type="submit" kind="primary" size="l" disabled={pending} onMouseDown={(e) => e.preventDefault()} className={`h-12 text-[15px] ${pending ? 'disabled:opacity-90 disabled:cursor-wait' : ''}`}>
               {pending && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
               {submitLabel}
             </Btn>
