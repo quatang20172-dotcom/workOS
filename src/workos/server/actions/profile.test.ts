@@ -1,0 +1,91 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { ProfileInput } from '@/workos/lib/profile'
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), find: vi.fn(), update: vi.fn(), updateGlobal: vi.fn(), create: vi.fn(), signedUrl: vi.fn() }))
+vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
+vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
+import { getOwnProfile, saveOwnProfile, saveOwnCapacity, uploadOwnAvatar } from './profile'
+const input = (): ProfileInput => ({ name: 'An Nguyễn', phone: '0901234567', zalo: '', title: '', businessName: 'An Studio', taxId: '0123456789001', industry: '', billingAddress: '', contacts: [], notifications: { draft: true, payment: true, marketing: false, inputRequired: true, delivery: true }, language: 'vi', timezone: 'Asia/Saigon', experience: '', portfolio: '', skills: [] })
+beforeEach(() => {
+  vi.resetAllMocks()
+  m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role: 'customer', active: true })
+  m.findByID.mockResolvedValue({ id: 'me', role: 'customer', name: 'An', email: 'an@example.com', password: 'secret', note: 'internal' })
+  m.findGlobal.mockResolvedValue({})
+  m.find.mockResolvedValue({ docs: [{ code: 'logo' }] })
+  m.update.mockResolvedValue({})
+  m.create.mockResolvedValue({ id: 'media' })
+  m.signedUrl.mockResolvedValue('https://signed.example/avatar')
+})
+it('reads a safe own projection with defaults and no mutation', async () => {
+  const view = await getOwnProfile()
+  expect(view).toMatchObject({ id: 'me', readOnly: false, capacity: 5, data: { timezone: 'Asia/Saigon', contacts: [] } })
+  expect(JSON.stringify(view)).not.toMatch(/secret|internal|password/)
+  expect(m.update).not.toHaveBeenCalled()
+})
+it('saves only the authenticated user and rejects identity or privilege fields before writing', async () => {
+  await saveOwnProfile(input())
+  expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ collection: 'users', id: 'me', data: expect.objectContaining({ name: 'An Nguyễn', taxId: '0123456789001', profileDetails: expect.objectContaining({ timezone: 'Asia/Saigon' }) }) }))
+  m.update.mockClear()
+  for (const patch of [{ id: 'other' }, { role: 'admin' }, { phone: '123' }, { taxId: '123' }, { contacts: [{ name: 'An', email: 'bad', role: '', phone: '', notify: true }] }]) await expect(saveOwnProfile({ ...input(), ...patch })).rejects.toThrow()
+  expect(m.update).not.toHaveBeenCalled()
+})
+it('denies anonymous, inactive and non-admin cross-profile requests', async () => {
+  for (const actor of [null, { id: 'me', collection: 'users', active: false }, { id: 'me', collection: 'other' }]) {
+    m.currentUser.mockResolvedValue(actor)
+    await expect(getOwnProfile()).rejects.toThrow()
+    await expect(saveOwnProfile(input())).rejects.toThrow()
+    await expect(uploadOwnAvatar({ dataUrl: '' })).rejects.toThrow()
+    await expect(saveOwnCapacity(7)).rejects.toThrow()
+  }
+  for (const role of ['customer', 'specialist', 'manager', 'finance', 'partner', 'agent']) {
+    m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role })
+    await expect(getOwnProfile('other')).rejects.toThrow('quyền')
+  }
+  expect(m.findByID).not.toHaveBeenCalled()
+  expect(m.update).not.toHaveBeenCalled()
+})
+it('permits admin to view staff only and never offers editing another profile', async () => {
+  m.currentUser.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin' })
+  m.findByID.mockResolvedValue({ id: 'staff', role: 'specialist', name: 'An', skills: ['logo'] })
+  expect(await getOwnProfile('staff')).toMatchObject({ id: 'staff', readOnly: true })
+  m.findByID.mockResolvedValue({ id: 'customer', role: 'customer' })
+  await expect(getOwnProfile('customer')).rejects.toThrow('quyền')
+  await expect(saveOwnProfile({ ...input(), id: 'staff' })).rejects.toThrow()
+  expect(m.update).not.toHaveBeenCalled()
+})
+it('keeps partner identity from authentication and validates catalog skills', async () => {
+  m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role: 'partner' })
+  expect((await getOwnProfile()).role).toBe('partner')
+  m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role: 'specialist' })
+  await saveOwnProfile({ ...input(), skills: ['logo'] })
+  expect(m.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ skills: ['logo'] }) }))
+  m.update.mockClear()
+  await expect(saveOwnProfile({ ...input(), skills: ['unknown'] })).rejects.toThrow('Kỹ năng')
+  expect(m.update).not.toHaveBeenCalled()
+})
+it('writes capacity into the B31 source preserving other people and schedules', async () => {
+  m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role: 'specialist' })
+  const planning = { defaultCapacity: 5, capacities: { other: 8 }, serviceSizes: {}, startHour: 9, endHour: 18, workDays: [1, 2, 3, 4, 5] }
+  m.findGlobal.mockResolvedValue({ productionPlanning: planning })
+  expect(await getOwnProfile()).toMatchObject({ capacity: 5, workingHours: expect.stringContaining('9:00–18:00') })
+  await saveOwnCapacity(7)
+  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ data: { productionPlanning: { ...planning, capacities: { other: 8, me: 7 } } } }))
+  m.updateGlobal.mockClear()
+  for (const value of [0, 101, NaN, 1.5]) await expect(saveOwnCapacity(value)).rejects.toThrow()
+  m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role: 'customer' })
+  await expect(saveOwnCapacity(7)).rejects.toThrow()
+  expect(m.updateGlobal).not.toHaveBeenCalled()
+})
+it('uploads avatar through the existing private media storage and saves only own pointer', async () => {
+  await uploadOwnAvatar({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=' })
+  expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ collection: 'brand-media', data: { customer: 'me' }, file: expect.objectContaining({ mimetype: 'image/png' }) }))
+  expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'me', data: { profileAvatar: 'media' } }))
+  m.findByID.mockImplementation(async ({ collection }) => collection === 'users' ? { id: 'me', role: 'customer', profileAvatar: 'media' } : { customer: 'me', storagePath: 'private/avatar' })
+  expect((await getOwnProfile()).avatarUrl).toBe('https://signed.example/avatar')
+  expect(m.signedUrl).toHaveBeenCalledWith('private/avatar', 300)
+  m.findByID.mockImplementation(async ({ collection }) => collection === 'users' ? { id: 'me', role: 'customer', profileAvatar: 'media' } : { customer: 'other', storagePath: 'private/other' })
+  expect((await getOwnProfile()).avatarUrl).toBeNull()
+})
+it('rejects invalid, oversized and cross-user avatar inputs before storage', async () => {
+  for (const data of [{ dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, { dataUrl: 'data:image/png;base64,??' }, { dataUrl: 'a'.repeat(2800001) }, { dataUrl: 'data:image/png;base64,iVBORw0KGgo=', userId: 'other' }]) await expect(uploadOwnAvatar(data)).rejects.toThrow()
+  expect(m.create).not.toHaveBeenCalled()
+})

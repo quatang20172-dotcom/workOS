@@ -14,7 +14,6 @@ vi.mock('../../store', () => ({
 vi.mock('@/workos/actions/appAuth', () => ({ updateAppProfile: m.updateAppProfile, completeAppOnboarding: m.completeAppOnboarding }))
 vi.mock('../../router', () => ({ navigate: m.navigate }))
 vi.mock('../../components/AccountData', () => ({ default: () => <section>Dữ liệu & quyền riêng tư</section> }))
-import Account from './Account'
 import Onboarding from './Onboarding'
 
 beforeEach(() => {
@@ -25,18 +24,6 @@ beforeEach(() => {
   m.syncApp.mockResolvedValue(undefined)
 })
 afterEach(cleanup)
-
-it('edits shared profile fields in Account and saves through updateAppProfile', async () => {
-  render(<Account />)
-  expect((screen.getByLabelText('Doanh nghiệp / thương hiệu (tùy chọn)') as HTMLInputElement).value).toBe('')
-  fireEvent.change(screen.getByLabelText('Ngành'), { target: { value: 'Bán lẻ' } })
-  fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0901234567' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-  await screen.findByRole('status')
-  expect(m.updateAppProfile).toHaveBeenCalledWith(expect.objectContaining({ contact: 'Alice', businessName: '', industry: 'Bán lẻ', phone: '0901234567' }))
-  expect(m.syncApp).toHaveBeenCalled()
-  expect(screen.getByText('Dữ liệu & quyền riêng tư')).toBeTruthy()
-})
 
 it.each([true, false])('finishes onboarding and selects a recommended package only when active=%s', async active => {
   m.catalog[0].active = active

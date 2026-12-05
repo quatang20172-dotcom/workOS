@@ -56,7 +56,7 @@ describe('B25 derived customer notifications', () => {
     expect(mergeDerivedNotifs(merged, 'c1', [{ ...quote, status: 'accepted' }], [], () => 'Logo').map(n => n.id)).toEqual(['x'])
   })
   it('notifies drafts to review and payments due', () => {
-    const order = { code: 'AIS-1', service: 'logo', brand: 'B', status: 'active', job: 'client_review', createdAt: 1, lastStep: 5 }
+    const order = { code: 'AIS-1', service: 'logo', brand: 'B', status: 'active', job: 'client_review', createdAt: Date.now(), lastStep: Date.now() }
     expect(deriveCustomerNotifs('c1', [], [order, { ...order, code: 'AIS-2', status: 'awaiting_final', job: 'accepted' }], String).map(n => n.text)).toEqual(['Bản nháp đơn AIS-1 đang chờ bạn duyệt', 'Đơn AIS-2 chờ thanh toán cuối để nhận tệp gốc'])
   })
 })

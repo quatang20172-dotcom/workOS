@@ -45,6 +45,7 @@ export default function Team() {
             <span className="text-xs text-ink-3 w-44">{m.skills.map((s) => CATALOG.find((c) => c.code === s)?.short).join(', ')}{m.skills.length > 0 && <span className="sr-only">,</span>}</span>
             <span className="text-xs w-24 text-right">{permissionsFor(m.role, m.permissions).length} quyền<span className="sr-only">,</span></span>
             <span className="text-xs w-20 text-right"><span className="sr-only">đang giữ </span>{load(m)}/{m.maxQueue} việc</span>
+            {db.session.staff === 'admin' && <a href={`#/ho-so/nhan-su/${encodeURIComponent(m.id)}`} className="text-xs text-accent min-h-11 inline-flex items-center">Xem hồ sơ</a>}
             {allowed && <ResetPasswordButton userId={m.id} />}
             {allowed && <Btn size="s" onClick={() => setEdit(m)}>Sửa</Btn>}
           </li>

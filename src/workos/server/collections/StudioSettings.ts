@@ -11,6 +11,7 @@ export const StudioSettings: GlobalConfig = {
     update: permitted('settings.manage'),
   },
   fields: [
+    { name: 'notificationOutbox', type: 'json' },
     { name: 'agentDefaults', type: 'json' },
     { name: 'settingsAudit', type: 'json' },
     { name: 'studioName', type: 'text' },

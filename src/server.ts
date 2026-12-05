@@ -60,6 +60,10 @@ export default {
         { status: 200 },
       );
     }
+    if (request.method === "POST" && url.pathname === "/api/jobs/notification-outbox") {
+      const { handleNotificationOutboxJob } = await import("./workos/server/notification-outbox-job.server");
+      return await handleNotificationOutboxJob(request);
+    }
     if (url.pathname === "/api/mcp") {
       const { handleMcpRequest } = await import("./workos/server/mcp.server");
       return await handleMcpRequest(request);

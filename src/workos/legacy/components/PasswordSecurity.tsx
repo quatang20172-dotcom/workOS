@@ -21,7 +21,7 @@ export function PasswordBoundary({ children }: { children: ReactNode }) {
   return children
 }
 
-export function PasswordPage({ required = false, onDone }: { required?: boolean; onDone?: () => void }) {
+export function PasswordPage({ required = false, onDone, embedded = false }: { required?: boolean; onDone?: () => void; embedded?: boolean }) {
   const { syncApp, logout } = useStore()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -31,7 +31,7 @@ export function PasswordPage({ required = false, onDone }: { required?: boolean;
   const [pending, start] = useTransition()
   const field = 'h-11 px-3 border border-line rounded-r text-sm w-full'
   return <Page max={600}>
-    <PageHead title="Mật khẩu" sub={required ? 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục.' : 'Đổi mật khẩu tài khoản của bạn.'} />
+    <PageHead title="Mật khẩu" level={embedded ? 2 : undefined} sub={required ? 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục.' : 'Đổi mật khẩu tài khoản của bạn.'} />
     <form className="grid gap-4" onSubmit={e => {
       e.preventDefault(); setError(''); setMessage('')
       if (next !== confirm) { setError('Xác nhận mật khẩu chưa khớp.'); return }

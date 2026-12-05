@@ -677,7 +677,7 @@ function useStoreImpl() {
       const previous = d.threads.find((item) => item.id === id || item.customer === id)
       const hydrated: Thread = { ...snapshot.thread, intake: previous?.intake ?? emptyIntake() }
       d.threads = [hydrated, ...d.threads.filter((item) => item.id !== id && item.customer !== id)]
-      d.notifs = mergeDerivedNotifs(d.notifs, id, d.quotes.filter((quote) => quote.customer === id), d.orders.filter((order) => order.customer === id), (code) => findService(code).name)
+      d.notifs = mergeDerivedNotifs(d.notifs, id, d.quotes.filter((quote) => quote.customer === id), d.orders.filter((order) => order.customer === id), (code) => findService(code).name, snapshot.settings.notificationOutbox)
     })
   }, [commit])
 

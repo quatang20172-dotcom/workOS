@@ -1,3 +1,4 @@
+import { NotificationOutboxPanel } from '../../components/NotificationOutboxPanel'
 import { useStore, type Settings as LegacySettings } from '../../store'
 import { useEffect, useState } from 'react'
 import { getAdminSettings, saveAdminSettings, checkPaymentSettings } from '@/workos/actions/adminSettings'
@@ -52,6 +53,7 @@ export default function Settings({ section = 'doanh-nghiep' }: { section?: strin
       <StickySaveBar><Btn type="submit" kind="primary" disabled={busy || !dirty || !parsed?.success}>{busy ? 'Đang lưu…' : 'Lưu mục này'}</Btn><Btn type="button" disabled={busy} onClick={() => { if (window.confirm('Khôi phục mặc định cho mục này? Thay đổi chỉ được áp dụng khi bạn lưu.')) setDraft(sectionValues(key!, {})) }}>Khôi phục mặc định</Btn>{dirty && <Btn type="button" onClick={() => setDraft(baseline)}>Hoàn tác</Btn>}<span role="status" className="text-xs">{dirty ? 'Có thay đổi chưa lưu' : savedAt ? `Đã lưu lúc ${savedAt}` : 'Chưa có thay đổi'}</span></StickySaveBar>
     </form>}
     {data && section === 'du-lieu' && <><Btn onClick={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(data.sections, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'studio-settings.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }}>Xuất cài đặt JSON</Btn><h2 className="text-sm">Nhật ký thay đổi cài đặt</h2>{!data.audit.length && <p>Chưa có thay đổi được ghi nhận.</p>}<ul className="grid gap-3">{data.audit.slice().reverse().map(a => <li key={a.id} className="border-b border-line text-sm pb-3 min-w-0"><b>{settingsSections[a.section]?.label ?? a.section}</b><p>{a.actor} · {new Date(a.at).toLocaleString('vi-VN')}</p><details><summary>Trước / sau</summary><pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify({ before: a.before, after: a.after }, null, 2)}</pre></details></li>)}</ul></>}
+    {key === 'thong-bao' && <NotificationOutboxPanel />}
     {key === 'doanh-nghiep' && <ProductionSettingsPanel />}
   </Page>
 }

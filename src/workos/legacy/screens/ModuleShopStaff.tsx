@@ -1,3 +1,4 @@
+import ProfileMenu from '../components/ProfileMenu'
 import { useCallback, useEffect, useState } from 'react'
 import { getShopPortal, shopUpdateLead } from '@/workos/actions/modules'
 import type { Lead } from '@/workos/lib/modules'
@@ -34,6 +35,7 @@ export default function ModuleShopStaff() {
     <header className="h-14 px-4 border-b border-line flex items-center gap-2 sticky top-0 bg-background z-10">
       {l ? <button type="button" onClick={() => setOpen(null)} aria-label="Quay lại" className="size-10 -ml-2 grid place-items-center"><Icon name="arrow" className="rotate-180" /></button> : <span className="size-7 rounded-r bg-ink text-white grid place-items-center"><Icon name="user" size={14} /></span>}
       <div className="min-w-0"><p className="text-sm font-medium leading-tight truncate">{l ? l.name : data.me.name}</p><p className="text-xs text-ink-3">{data.shop}</p></div>
+      <ProfileMenu />
       {!l && <button type="button" onClick={() => { void logoutAppUser().finally(() => { logout(); navigate('/nv') }) }} className="ml-auto text-[13px] text-ink-3 min-h-10">Đăng xuất</button>}
     </header>
     <main className="p-4 grid gap-3">

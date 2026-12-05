@@ -32,6 +32,8 @@ export const Users: CollectionConfig = {
     { name: 'mustChangePassword', type: 'checkbox', access: { create: () => false, update: () => false } },
     { name: 'name', type: 'text', required: true },
     { name: 'businessName', type: 'text' },
+    { name: 'profileDetails', type: 'json' },
+    { name: 'profileAvatar', type: 'text' },
     { name: 'phone', type: 'text' },
     { name: 'onboarded', type: 'checkbox', defaultValue: false },
     { name: 'goal7Days', type: 'textarea' },
@@ -54,6 +56,8 @@ export const Users: CollectionConfig = {
         { name: 'draft', type: 'checkbox', defaultValue: true },
         { name: 'payment', type: 'checkbox', defaultValue: true },
         { name: 'marketing', type: 'checkbox', defaultValue: false },
+        { name: 'inputRequired', type: 'checkbox', defaultValue: true },
+        { name: 'delivery', type: 'checkbox', defaultValue: true },
       ],
     },
     {

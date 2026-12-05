@@ -1,3 +1,5 @@
+import Profile from './screens/Profile'
+import ProfileMenu from './components/ProfileMenu'
 import PublicReview from './screens/PublicReview'
 import { Toaster } from 'sonner'
 import { SettingsLayout } from './components/SettingsLayout'
@@ -97,6 +99,12 @@ export function Router() {
     if (r[0] === 'app' && db.session.admin) navigate('/admin')
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
+  if (r[0] === 'ho-so') {
+    const targetId = r[1] === 'nhan-su' ? r[2] : undefined
+    const content = <Profile key={targetId ?? 'self'} targetId={targetId} section={targetId ? r[3] : r[1]} />
+    if (db.session.admin || db.session.client.loggedIn && !db.session.provider && !db.session.agent) return <Shell admin={db.session.admin} active="ho-so">{content}</Shell>
+    return <><header className="flex items-center justify-between gap-3 p-3 border-b border-line"><a href={db.session.provider ? '#/doi-tac' : db.session.agent ? '#/agent' : '#/nv'}>← Quay lại</a><ProfileMenu /></header>{content}</>
+  }
   if (r[0] === 'duyet' && r[1]) return <PublicReview key={r[1]} token={r[1]} />
   if (r[0] === 'dat-lai-mat-khau' || isPasswordRecoveryUrl()) return <ResetPassword />
   if (r[0] === 'doi-mat-khau') return <PasswordPage />
@@ -270,6 +278,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
           {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
           <div className="ml-auto flex items-center gap-1">
             
+            <ProfileMenu />
             <Bell admin={admin} />
           </div>
         </header>

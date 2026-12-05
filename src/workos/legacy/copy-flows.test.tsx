@@ -10,7 +10,7 @@ vi.mock('@/workos/actions/resources', () => ({ createResourcePurchase: vi.fn() }
 vi.mock('./components/WorkRequests', () => ({ WorkRequests: () => null }))
 vi.mock('./lib/useVoiceInput', () => ({ useVoiceInput: () => ({ stop: vi.fn(), toggle: vi.fn(), supported: false, listening: false, error: '' }) }))
 import Plans from './screens/client/Plans'
-import Account from './screens/client/Account'
+import AccountData from './components/AccountData'
 import Chat from './screens/client/Chat'
 import Onboarding from './screens/client/Onboarding'
 
@@ -34,11 +34,10 @@ it('distinguishes a new zero balance from credit already spent', () => {
   expect(screen.queryByText(/Chưa có credit/)).toBeNull()
   expect(screen.getByText('Số dư trả trước (credit)')).toBeTruthy()
 })
-it('requires two explicit deletion confirmations and initializes saved notification switches', async () => {
+it('requires two explicit deletion confirmations', async () => {
   m.mine.mockReturnValue({ ...m.mine(), customer: { ...m.mine().customer, notifications: { draft: false, payment: false, marketing: true } } })
-  render(<Account />)
+  render(<AccountData />)
   await screen.findByText('Chưa có yêu cầu.')
-  expect(screen.getAllByRole('switch').map(button => button.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
   fireEvent.click(screen.getByRole('button', { name: 'Yêu cầu xóa tài khoản' }))
   expect(m.deletion).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Tôi hiểu · Tiếp tục' }))

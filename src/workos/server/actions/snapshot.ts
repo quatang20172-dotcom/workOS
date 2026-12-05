@@ -19,6 +19,7 @@ type SnapshotPrice = {
 }
 
 type SnapshotSettings = {
+  notificationOutbox?: import('@/workos/lib/notification-outbox').OutboxSettings
   taxId?: string; supportContact?: string; notificationDefaults?: { draft: boolean; payment: boolean; marketing: boolean }
   depositPct: number; smallOrder: number; extraRevision: number; qrTtlMin: number; quoteTtlH: number
   modelBudgetPct: number; gateway: 'payOS' | 'SePay'; bankName: string; bankAccount: string

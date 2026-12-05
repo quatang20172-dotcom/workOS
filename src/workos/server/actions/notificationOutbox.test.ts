@@ -1,0 +1,41 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { outboxSettingsSchema } from '@/workos/lib/notification-outbox'
+const m = vi.hoisted(() => ({ user: vi.fn(), findByID: vi.fn(), updateGlobal: vi.fn(), enqueue: vi.fn(), settings: vi.fn(), process: vi.fn(), replace: vi.fn(), tick: vi.fn() }))
+vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.user } }))
+vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
+vi.mock('../notification-outbox.server', () => ({ enqueueCandidate: m.enqueue, outboxSettings: m.settings, processOutbox: m.process, replaceOutbox: m.replace, tickOutbox: m.tick, serializeOutbox: (work: () => Promise<unknown>) => work() }))
+import { runNotificationOutbox, saveNotificationOutbox, retryNotificationOutbox, testNotificationOutbox } from './notificationOutbox'
+beforeEach(() => {
+  vi.clearAllMocks(); m.user.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin', active: true })
+  m.settings.mockResolvedValue(outboxSettingsSchema.parse({})); m.replace.mockResolvedValue(true)
+})
+it('rejects guests, customers, staff and inactive admins before work', async () => {
+  for (const user of [null, { role: 'customer' }, { role: 'staff' }, { role: 'admin', active: false }]) {
+    m.user.mockResolvedValue(user)
+    await expect(runNotificationOutbox()).rejects.toThrow('Chỉ quản trị viên')
+    await expect(testNotificationOutbox({ event: 'quote_sent', channel: 'email' })).rejects.toThrow('Chỉ quản trị viên')
+  }
+  expect(m.tick).not.toHaveBeenCalled(); expect(m.enqueue).not.toHaveBeenCalled()
+})
+it('derives the test recipient from the authenticated admin', async () => {
+  await testNotificationOutbox({ event: 'quote_sent', channel: 'email', recipient: 'attacker' })
+  expect(m.enqueue).toHaveBeenCalledWith(expect.objectContaining({ recipient: 'admin', event: 'quote_sent', job: expect.stringMatching(/^test:/) }), outboxSettingsSchema.parse({}), true, 'email')
+  expect(m.process).toHaveBeenCalledOnce()
+})
+it('saves only parsed settings and rejects a stale baseline', async () => {
+  const expected = outboxSettingsSchema.parse({}), settings = outboxSettingsSchema.parse({ quote_sent: { email: false } })
+  await saveNotificationOutbox({ settings, expected })
+  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: false, data: { notificationOutbox: settings }, user: { id: 'admin', collection: 'users', role: 'admin', active: true } }))
+  m.settings.mockResolvedValue(settings)
+  await expect(saveNotificationOutbox({ settings, expected })).rejects.toThrow('đã thay đổi')
+})
+it('preserves attempts and backoff on manual retry, rejects sent/uncertain/exhausted rows', async () => {
+  const base = { id: 'a'.repeat(48), status: 'failed', attempts: 3, nextAttemptAt: '2099-01-01T00:00:00Z' }
+  m.findByID.mockResolvedValue(base)
+  await retryNotificationOutbox({ id: base.id })
+  expect(m.replace).toHaveBeenCalledWith(base, expect.objectContaining({ status: 'pending', attempts: 3, nextAttemptAt: base.nextAttemptAt }))
+  for (const change of [{ attempts: 5 }, { status: 'sent' }, { status: 'uncertain' }, { status: 'sending' }]) {
+    m.findByID.mockResolvedValue({ ...base, ...change })
+    await expect(retryNotificationOutbox({ id: base.id })).rejects.toThrow('Không thể gửi lại')
+  }
+})

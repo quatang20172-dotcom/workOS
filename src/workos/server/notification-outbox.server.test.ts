@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { OutboxEntry } from '@/workos/lib/notification-outbox'
+import { notificationContent, outboxSettingsSchema } from '@/workos/lib/notification-outbox'
+const m = vi.hoisted(() => ({ find: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), send: vi.fn(), configuration: vi.fn(), from: vi.fn() }))
+vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
+vi.mock('./local-backend.server', () => ({ getBackendAdmin: async () => m, isLocalBackendMode: () => false }))
+vi.mock('./notification-adapters.server', async importOriginal => ({ ...await importOriginal<typeof import('./notification-adapters.server')>(), sendNotification: m.send, channelConfiguration: m.configuration }))
+import { DeliveryFailure } from './notification-adapters.server'
+import { enqueueCandidate, processOutbox, reconcileOutbox } from './notification-outbox.server'
+const now = Date.parse('2026-12-05T12:00:00Z')
+let rows: Map<string, OutboxEntry>, orders: Record<string, unknown>[], settings: ReturnType<typeof outboxSettingsSchema.parse>
+const candidate = { event: 'quote_sent' as const, job: 'quote:q', recipient: 'c', payload: notificationContent('quote_sent', 'BG-1', true) }
+function database() {
+  let op = '', value: OutboxEntry | undefined
+  const filters: Record<string, unknown> = {}
+  const query = {
+    insert: (v: { data: OutboxEntry }) => { op = 'insert'; value = structuredClone(v.data); return query },
+    update: (v: { data: OutboxEntry }) => { op = 'update'; value = structuredClone(v.data); return query },
+    select: () => query,
+    eq: (key: string, v: unknown) => { filters[key] = v; return query },
+    maybeSingle: async () => ({ data: rows.has(String(filters.id)) ? { id: filters.id } : null, error: null }),
+    then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) => Promise.resolve().then(() => {
+      if (op === 'insert' && value) {
+        if (rows.has(value.id)) return { error: { message: 'duplicate' } }
+        rows.set(value.id, value); return { error: null }
+      }
+      if (op === 'update' && value) {
+        if (JSON.stringify(rows.get(String(filters.id))) !== filters.data) return { data: [], error: null }
+        rows.set(value.id, value); return { data: [{ id: value.id }], error: null }
+      }
+      return { data: [], error: null }
+    }).then(resolve, reject),
+  }
+  return query
+}
+beforeEach(() => {
+  vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(now); vi.spyOn(Date, 'now').mockReturnValue(now)
+  rows = new Map(); orders = []; settings = outboxSettingsSchema.parse({})
+  m.from.mockImplementation(database)
+  m.find.mockImplementation(async ({ collection }: { collection: string }) => ({ docs: collection === 'notification-outbox' ? [...rows.values()].map(r => structuredClone(r)) : collection === 'quotes' ? [{ id: 'q', code: 'BG-1', customer: 'c', status: 'sent', createdAt: new Date(now).toISOString() }] : collection === 'orders' ? orders : [] }))
+  m.findGlobal.mockImplementation(async () => ({ notificationOutbox: settings }))
+  m.findByID.mockResolvedValue({ id: 'c', active: true, email: 'c@example.com' })
+  m.configuration.mockReturnValue(''); m.send.mockResolvedValue({ providerId: 'provider-id' })
+})
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
+it('reconciles events, inserts once and never resets a sent record on replay', async () => {
+  await reconcileOutbox(); expect(rows.size).toBe(3)
+  await processOutbox()
+  expect(m.send).toHaveBeenCalledTimes(2) // ZNS starts disabled.
+  await reconcileOutbox(); await processOutbox()
+  expect(m.send).toHaveBeenCalledTimes(2)
+  expect([...rows.values()].filter(r => r.status === 'sent').every(r => r.attempts === 1)).toBe(true)
+})
+it('keeps unconfigured email without external delivery or consuming attempts', async () => {
+  m.configuration.mockReturnValue('Chưa cấu hình email.')
+  await enqueueCandidate(candidate, settings, false, 'email')
+  await processOutbox(); await processOutbox()
+  expect([...rows.values()][0]).toMatchObject({ status: 'unconfigured', attempts: 0, lastError: 'Chưa cấu hình email.' })
+  expect(m.send).not.toHaveBeenCalled()
+  m.configuration.mockReturnValue(''); await processOutbox()
+  expect([...rows.values()][0].status).toBe('sent')
+})
+it('retries known failures with exponential backoff and stops at five total attempts', async () => {
+  m.send.mockRejectedValue(new DeliveryFailure('Nhà cung cấp từ chối.'))
+  await enqueueCandidate(candidate, settings, false, 'email')
+  let stamp = now
+  for (let attempts = 1; attempts <= 5; attempts++) {
+    vi.mocked(Date.now).mockReturnValue(stamp)
+    await processOutbox()
+    const row = [...rows.values()][0]
+    expect(row).toMatchObject({ attempts, status: 'failed' })
+    expect(Date.parse(row.nextAttemptAt) - stamp).toBe(60000 * 2 ** (attempts - 1))
+    await processOutbox(); expect(m.send).toHaveBeenCalledTimes(attempts)
+    stamp = Date.parse(row.nextAttemptAt)
+  }
+  vi.mocked(Date.now).mockReturnValue(stamp + 86400000); await processOutbox()
+  expect(m.send).toHaveBeenCalledTimes(5)
+})
+it('does not race two workers into duplicate sends', async () => {
+  await enqueueCandidate(candidate, settings, false, 'email')
+  await Promise.all([processOutbox(), processOutbox()])
+  expect(m.send).toHaveBeenCalledTimes(1)
+})
+it('suppresses stale reminders and newly disabled preferences', async () => {
+  await enqueueCandidate({ ...candidate, event: 'deposit_reminder', job: 'order:deleted' }, settings, false, 'email')
+  await processOutbox(); expect([...rows.values()][0].status).toBe('canceled')
+  await enqueueCandidate(candidate, settings, false, 'email')
+  settings.quote_sent.email = false; await processOutbox()
+  expect([...rows.values()].find(r => r.event === 'quote_sent')?.status).toBe('disabled')
+  expect(m.send).not.toHaveBeenCalled()
+})
+it('holds ambiguous delivery and interrupted sending for reconciliation', async () => {
+  await enqueueCandidate(candidate, settings, false, 'email')
+  m.send.mockRejectedValue(new DeliveryFailure('Cần đối soát.', true)); await processOutbox()
+  expect([...rows.values()][0].status).toBe('uncertain')
+  vi.mocked(Date.now).mockReturnValue(now + 86400000); await processOutbox()
+  expect(m.send).toHaveBeenCalledTimes(1)
+  const row = [...rows.values()][0]; rows.set(row.id, { ...row, status: 'sending', updatedAt: new Date(now).toISOString() })
+  await processOutbox(); expect(rows.get(row.id)?.status).toBe('uncertain')
+})

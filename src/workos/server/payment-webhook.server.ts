@@ -80,5 +80,6 @@ export async function handlePaymentWebhookRequest(request: Request): Promise<Res
     return Response.json({ ok: false, error: result.error }, { status: 409 })
   }
 
+  await (await import('./notification-action-hooks.server')).recordNotificationEvents()
   return Response.json({ ok: true, paymentId: payment.id, alreadyPaid: result.alreadyPaid ?? false }, { status: 200 })
 }

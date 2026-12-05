@@ -103,6 +103,8 @@ export function isTabSlug(section: string, slug: string) {
 export const ROUTE_PERMISSION = Object.fromEntries(ADMIN_NAV.map(n => [n.id, n.tabs.length ? n.tabs.flatMap(t => t.permissions) : n.permissions])) as Record<string, StaffPermission[]>
 export function resolveAlias(parts: readonly string[]): string[] | null {
   const [portal, section, ...tail] = parts
+  if (portal === 'app' && section === 'tai-khoan' && (!tail.length || tail[0] === 'ho-so')) return ['ho-so', 'ca-nhan']
+  if (portal === 'app' && section === 'tai-khoan' && tail[0] === 'bao-mat') return ['ho-so', 'bao-mat']
   if (portal === 'admin' && section === 'cai-dat' && tail[0] === 'chung') return [portal, section, 'doanh-nghiep', ...tail.slice(1)]
   // Old/printed links used #/admin/san-xuat/*; the production hub lives at #/admin/viec/*.
   if (portal === 'admin' && section === 'san-xuat') return [portal, 'viec', ...(tail[0] === 'viec' ? ['bang-viec', ...tail.slice(1)] : tail)]

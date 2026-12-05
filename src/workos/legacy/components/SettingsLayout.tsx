@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { NavTab } from '../nav'
 
-export function SettingsLayout({ tabs, value, children }: { tabs: NavTab[]; value: string; children: ReactNode }) {
+export function SettingsLayout({ tabs, value, children, baseHref = '#/admin/cai-dat', navigationLabel = 'Mục cài đặt' }: { tabs: NavTab[]; value: string; children: ReactNode; baseHref?: string; navigationLabel?: string }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   return <div className="grid md:grid-cols-[210px_minmax(0,1fr)] gap-5 min-w-0">
-    <nav aria-label="Mục cài đặt" className={`${mobileOpen ? 'max-md:hidden' : ''} grid content-start gap-1 p-3`}>{tabs.map(tab => <a key={tab.slug} aria-current={tab.slug === value ? 'page' : undefined} className={`min-h-11 rounded-r px-3 py-3 text-sm ${tab.slug === value ? 'bg-hover' : ''}`} href={`#/admin/cai-dat/${tab.slug}`} onClick={() => setMobileOpen(true)}>{tab.label}</a>)}</nav>
+    <nav aria-label={navigationLabel} className={`${mobileOpen ? 'max-md:hidden' : ''} grid content-start gap-1 p-3`}>{tabs.map(tab => <a key={tab.slug} aria-current={tab.slug === value ? 'page' : undefined} className={`min-h-11 rounded-r px-3 py-3 text-sm ${tab.slug === value ? 'bg-hover' : ''}`} href={`${baseHref}/${tab.slug}`} onClick={() => setMobileOpen(true)}>{tab.label}</a>)}</nav>
     <div className={`${mobileOpen ? '' : 'max-md:hidden'} min-w-0`}><button type="button" className="md:hidden min-h-11 px-4 text-sm" onClick={() => setMobileOpen(false)}>← Các mục cài đặt</button>{children}</div>
   </div>
 }

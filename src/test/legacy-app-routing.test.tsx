@@ -223,7 +223,7 @@ describe('B25 public routes and customer order counts', () => {
     render(<App />)
     const current = screen.getByRole('navigation', { name: 'Các mục trong trang' }).querySelector('a[aria-current="page"]')!
     expect(current.textContent).toBe('Bảo mật')
-    expect(current.getAttribute('href')).toBe('#/app/tai-khoan/bao-mat')
+    expect(current.getAttribute('href')).toBe('#/ho-so/bao-mat')
     expect(screen.getByTestId('PasswordPage')).toBeTruthy()
   })
 })
