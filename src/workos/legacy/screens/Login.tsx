@@ -1,8 +1,8 @@
 import { useState, useTransition } from 'react'
-import { loginAppUser, registerAppUser } from '@/workos/actions/appAuth'
+import { getPasswordSupport, loginAppUser, registerAppUser } from '@/workos/actions/appAuth'
 import { navigate } from '../router'
 import { useStore } from '../store'
-import { Btn, Icon } from '../ui'
+import { Btn, Icon, Modal } from '../ui'
 import { loginDestination } from '@/workos/lib/login-destination'
 
 export default function Login({ admin = false, portal }: { admin?: boolean; portal?: 'agent' | 'shop' }) {
@@ -13,6 +13,8 @@ export default function Login({ admin = false, portal }: { admin?: boolean; port
   const [name, setName] = useState('')
   const [businessName, setBusinessName] = useState('')
   const [err, setErr] = useState('')
+  const [forgot, setForgot] = useState(false)
+  const [support, setSupport] = useState('')
   const [pending, startTransition] = useTransition()
 
   const submit = () => {
@@ -22,6 +24,8 @@ export default function Login({ admin = false, portal }: { admin?: boolean; port
         ? await registerAppUser({ email, password, name, businessName })
         : await loginAppUser({ email, password, staff: admin, portal })
       if (!result.ok) { setErr(result.error); return }
+      setPassword('')
+      if (result.mustChangePassword) { navigate('/doi-mat-khau'); return }
       if (result.role !== 'customer' && result.role !== 'partner' && result.role !== 'shop' && result.role !== 'agent' && result.role !== 'shop_owner') {
         adminLogin(result.role)
       } else {
@@ -55,6 +59,15 @@ export default function Login({ admin = false, portal }: { admin?: boolean; port
             {err && <p role="alert" className="text-[13px] text-warn bg-warn/10 rounded-r px-3 py-2">{err}</p>}
             <Btn type="submit" kind="primary" size="l" disabled={pending || !email || password.length < 8}>{pending ? 'Đang xử lý…' : mode === 'register' && !admin && !portal ? 'Tạo tài khoản' : 'Đăng nhập'}</Btn>
           </form>
+          {mode === 'login' && <button type="button" className="text-sm text-accent text-left min-h-11" onClick={() => {
+            setForgot(true); setSupport('')
+            void getPasswordSupport().then(result => setSupport(result.contact)).catch(() => undefined)
+          }}>Quên mật khẩu?</button>}
+          {forgot && <Modal title="Quên mật khẩu?" onClose={() => setForgot(false)}>
+            <p className="text-sm">Liên hệ Studio qua Zalo/email để được cấp mật khẩu tạm.</p>
+            {support ? <p className="text-sm whitespace-pre-wrap">{support}</p> : <p className="text-sm text-ink-3">Vui lòng liên hệ Studio qua kênh bạn đang trao đổi. Thông tin Zalo/email hỗ trợ chưa được cấu hình.</p>}
+            <Btn onClick={() => setForgot(false)}>Đóng</Btn>
+          </Modal>}
           <div className="flex flex-wrap gap-4 text-[13px] text-accent"><a href="#/agent/dang-nhap">Đăng nhập agent</a><a href="#/cua-hang/dang-nhap">Đăng nhập cửa hàng</a></div>
           <p className="text-xs text-ink-3 text-center">Bằng việc tiếp tục, bạn đồng ý với điều khoản dịch vụ và chính sách quyền riêng tư.</p>
         </div>

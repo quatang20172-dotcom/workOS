@@ -6,7 +6,7 @@ import type { StaffRole } from '@/workos/lib/staffPermissions'
 import { isLocalBackendMode, localSignInWithPassword, localSignUpWithPassword } from '../local-backend.server'
 
 export type AppAuthResult =
-  | { ok: true; email: string; name: string; role: 'customer' | 'partner' | 'shop' | 'shop_owner' | 'agent' | StaffRole; localToken?: string }
+  | { ok: true; email: string; name: string; role: 'customer' | 'partner' | 'shop' | 'shop_owner' | 'agent' | StaffRole; localToken?: string; mustChangePassword?: boolean }
   | { ok: false; error: string }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -59,9 +59,10 @@ export async function localSignUp(input: {
 
 /** Called after the browser has signed in with Lovable Cloud auth; validates the profile for this portal. */
 export async function loginAppUser(input: { staff?: boolean; portal?: 'agent' | 'shop' }): Promise<AppAuthResult> {
-  const user = await appAuth.currentUser() as unknown as { id: string; email?: string; name?: string; role?: 'customer' | 'agent' | StaffRole; active?: boolean } | null
+  const user = await appAuth.currentUser({ allowPasswordChange: true }) as unknown as { id: string; email?: string; name?: string; role?: 'customer' | 'agent' | StaffRole; active?: boolean; mustChangePassword?: boolean } | null
   if (!user) return { ok: false, error: 'Email hoặc mật khẩu không đúng.' }
   if (user.active === false) return { ok: false, error: 'Tài khoản đã bị khóa. Vui lòng liên hệ admin.' }
+  if (user.mustChangePassword === true) return { ok: true, email: user.email ?? '', name: user.name ?? '', role: user.role ?? 'customer', mustChangePassword: true }
   const payload = await getPayloadClient()
   if (user.role === 'agent') return { ok: true, email: user.email ?? '', name: user.name ?? '', role: 'agent' }
   if (input.portal === 'agent') return { ok: false, error: 'Tài khoản chưa được gắn với agent.' }
@@ -136,3 +137,5 @@ export async function updateAppProfile(input: {
   })
   return { ok: true }
 }
+
+export { changeOwnPassword, resetUserPassword, getAccountSecurity, getPasswordSupport } from './accountSecurity'

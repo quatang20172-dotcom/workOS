@@ -1,3 +1,4 @@
+import { canHandleDataRequests } from '../collections/DataRequests'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
@@ -16,7 +17,8 @@ export async function listPendingWork(): Promise<PendingWorkResult> {
   const canOrders = hasStaffPermission(user, 'work.read') || hasStaffPermission(user, 'work.manage') || hasStaffPermission(user, 'approvals.manage')
   const canTools = hasStaffPermission(user, 'agents.manage') && hasStaffPermission(user, 'agents.read') && hasStaffPermission(user, 'conversations.manage')
   const canJobs = hasStaffPermission(user, 'work.manage') && hasStaffPermission(user, 'agents.read') && hasStaffPermission(user, 'conversations.manage')
-  const staff = canOrders || canTools || canJobs
+  const canData = canHandleDataRequests(user)
+  const staff = canOrders || canTools || canJobs || canData
   const rows = async (collection: string, where?: Record<string, unknown>): Promise<Row[]> =>
     (await payload.find({ collection, where, overrideAccess: true, depth: 0, limit: 0 })).docs
   if (!staff) {
@@ -91,6 +93,12 @@ export async function listPendingWork(): Promise<PendingWorkResult> {
           waitingSince: pendingTimestamp(call.createdAt), dueAt: null, href: `#/admin/trung-tam-agent/${encodeURIComponent(str(call.id))}` })
       }
     }
+  }
+  if (canData) for (const request of await rows('data-requests', { kind: { equals: 'delete' }, status: { equals: 'open' } })) {
+    if (request.kind !== 'delete' || request.status !== 'open') continue
+    add({ id: `data-request:${str(request.id)}`, kind: 'data-request', title: 'Yêu cầu xóa tài khoản',
+      customer: ref(request.customer), responsible: null, responsibleLabel: 'Quản trị dữ liệu Studio',
+      waitingSince: pendingTimestamp(request.createdAt), dueAt: null, href: '#/admin/hop-thu/viec-cho' })
   }
   const ids = [...new Set(items.flatMap(item => [item.customer, item.responsible ?? '']).filter(Boolean))]
   const profiles = staff && ids.length ? await rows('users', { id: { in: ids } }) : []

@@ -1,3 +1,4 @@
+import { ResetPasswordButton } from '../../components/PasswordSecurity'
 import { BrandKitPanel } from '../client/BrandKits'
 import { useState, useEffect, useTransition } from 'react'
 import { adjustManagedCredit, updateManagedCustomer } from '@/workos/actions/staff'
@@ -110,6 +111,7 @@ function CustomerPanel({ id, workspaces }: { id: string; workspaces: SalesWorksp
           <button type="button" onClick={close} aria-label="Đóng" className="ml-auto size-10 grid place-items-center rounded-r hover:bg-soft text-ink-3"><Icon name="x" /></button>
         </div>
         <div className="flex gap-2 flex-wrap"><Btn kind="primary" onClick={() => navigate(`/admin/hop-thu/${c.id}`)}><Icon name="chat" size={14} /> Mở hội thoại</Btn>{canStaff(db, 'customers.credit') && <Btn onClick={() => setCredit(true)}>Điều chỉnh credit</Btn>}</div>
+        {canStaff(db, 'customers.read') && canStaff(db, 'settings.manage') && <ResetPasswordButton key={id} userId={id} />}
         <div role="tablist" aria-label="Chi tiết khách"><Btn role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Thông tin</Btn><Btn role="tab" aria-selected={tab === 'brand'} onClick={() => setTab('brand')}>Thương hiệu</Btn></div>
         {tab === 'brand' && <BrandKitPanel key={id} customer={id} staff readOnly={!canStaff(db, 'work.manage')} />}
         {tab === 'info' && <div className="grid gap-5">

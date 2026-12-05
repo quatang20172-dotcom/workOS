@@ -31,6 +31,7 @@ export type CustomerSnapshot = {
   user: { id: string; email: string; name: string; businessName: string; phone: string }
   settings: SnapshotSettings
   customer: {
+    notifications?: { draft: boolean; payment: boolean; marketing: boolean }
     goal7Days?: string
     id: string; name: string; contact: string; email: string; phone: string; industry: string; taxId: string
     channel: 'email' | 'zalo' | 'phone'; createdAt: number; tags: string[]; note: string
@@ -232,6 +233,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       goal7Days: customer.goal7Days ?? '',
       industry: customer.industry ?? '',
       taxId: customer.taxId ?? '',
+      notifications: { draft: customer.notificationPreferences?.draft ?? true, payment: customer.notificationPreferences?.payment ?? true, marketing: customer.notificationPreferences?.marketing ?? false },
       channel: customer.preferredChannel ?? 'email',
       createdAt: time(customer.createdAt),
       tags: Array.isArray(customer.tags) ? customer.tags : [],
@@ -520,6 +522,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     user: { id: user.id, email: user.email, name: user.name, businessName: user.businessName ?? '', phone: user.phone ?? '' },
     settings: settingsResult,
     customer: {
+      notifications: { draft: user.notificationPreferences?.draft ?? true, payment: user.notificationPreferences?.payment ?? true, marketing: user.notificationPreferences?.marketing ?? false },
       id: user.id, name: user.businessName || user.name, contact: user.name, email: user.email, phone: user.phone ?? '',
       goal7Days: user.goal7Days ?? '',
       industry: user.industry ?? '', taxId: user.taxId ?? '', channel: user.preferredChannel ?? 'email', createdAt: time(user.createdAt), tags: [], note: '',

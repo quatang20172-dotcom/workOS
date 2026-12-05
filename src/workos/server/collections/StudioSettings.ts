@@ -11,6 +11,8 @@ export const StudioSettings: GlobalConfig = {
     update: permitted('settings.manage'),
   },
   fields: [
+    // TODO(Long): set support Zalo/email in Studio settings.
+    { name: 'supportContact', type: 'text' },
     { name: 'depositPct', type: 'number', required: true, min: 20, max: 100, defaultValue: 50 },
     { name: 'smallOrder', type: 'number', required: true, min: 0, max: 10_000_000, defaultValue: 500_000 },
     { name: 'extraRevision', type: 'number', required: true, min: 0, max: 5_000_000, defaultValue: 200_000 },

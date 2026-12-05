@@ -748,7 +748,7 @@ const localAdminClient = {
         if (!res.ok) return { data: { user: null }, error: { message: res.error } }
         return { data: { user: res.user }, error: null }
       },
-      async updateUserById(id: string, input: { email?: string }) {
+      async updateUserById(id: string, input: { email?: string; password?: string }) {
         const store = loadStore()
         const user = store.authUsers.find((u) => u.id === id)
         if (!user) return { data: { user: null }, error: { message: 'User not found' } }
@@ -758,6 +758,11 @@ const localAdminClient = {
             return { data: { user: null }, error: { message: 'Email đã tồn tại.' } }
           }
           user.email = email
+          persistStore()
+        }
+        if (input.password !== undefined) {
+          user.passwordSalt = randomBytes(16).toString('hex')
+          user.passwordHash = hashPassword(input.password, user.passwordSalt)
           persistStore()
         }
         return { data: { user: { id: user.id, email: user.email, user_metadata: user.user_metadata } }, error: null }

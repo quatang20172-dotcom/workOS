@@ -62,3 +62,8 @@ export async function logoutAppUser() {
 }
 
 export const updateAppProfile: typeof S.updateAppProfile = (...args: unknown[]) => rpc('appAuth', 'updateAppProfile', args) as never
+
+export const changeOwnPassword: typeof S.changeOwnPassword = (...args: unknown[]) => rpc('appAuth', 'changeOwnPassword', args) as never
+export const resetUserPassword: typeof S.resetUserPassword = (...args: unknown[]) => rpc('appAuth', 'resetUserPassword', args) as never
+export const getAccountSecurity: typeof S.getAccountSecurity = (...args: unknown[]) => rpc('appAuth', 'getAccountSecurity', args) as never
+export const getPasswordSupport: typeof S.getPasswordSupport = (...args: unknown[]) => rpc('appAuth', 'getPasswordSupport', args) as never

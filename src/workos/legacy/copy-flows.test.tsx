@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ mine: vi.fn(), store: vi.fn(), navigate: vi.fn(), send: vi.fn() }))
+const m = vi.hoisted(() => ({ mine: vi.fn(), store: vi.fn(), navigate: vi.fn(), send: vi.fn(), requests: vi.fn(), deletion: vi.fn() }))
 vi.mock('./store', () => ({ useMine: m.mine, useStore: m.store }))
 vi.mock('./router', () => ({ navigate: m.navigate }))
+vi.mock('@/workos/actions/dataRequests', () => ({ listOwnDataRequests: m.requests, requestAccountDeletion: m.deletion, exportOwnData: vi.fn() }))
 vi.mock('@/workos/actions/appAuth', () => ({ logoutAppUser: vi.fn(), updateAppProfile: vi.fn() }))
 vi.mock('@/workos/actions/payment', () => ({ cancelManagedSubscription: vi.fn(), createManagedPlanPayment: vi.fn() }))
 vi.mock('@/workos/actions/resources', () => ({ createResourcePurchase: vi.fn() }))
@@ -15,6 +16,8 @@ import Onboarding from './screens/client/Onboarding'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  m.requests.mockResolvedValue([])
+  m.deletion.mockResolvedValue({ id: 'delete-1' })
   m.mine.mockReturnValue({ customer: { id: 'customer', name: 'Long', contact: 'Long', industry: '' }, credit: 0, ledger: [], thread: { intake: {}, messages: [] } })
   m.store.mockReturnValue({ db: { session: { client: { email: 'customer@example.test' } } }, syncApp: vi.fn(), send: m.send })
   Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, writable: true, value: vi.fn() })
@@ -31,13 +34,21 @@ it('distinguishes a new zero balance from credit already spent', () => {
   expect(screen.queryByText(/Chưa có credit/)).toBeNull()
   expect(screen.getByText('Số dư trả trước (credit)')).toBeTruthy()
 })
-it('opens the assistant for each privacy request without claiming receipt', () => {
+it('requires two explicit deletion confirmations and initializes saved notification switches', async () => {
+  m.mine.mockReturnValue({ ...m.mine(), customer: { ...m.mine().customer, notifications: { draft: false, payment: false, marketing: true } } })
   render(<Account />)
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu xuất dữ liệu qua Trợ lý' }))
-  expect(m.navigate).toHaveBeenLastCalledWith('/app/chat/xuat-du-lieu')
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu xóa dữ liệu qua Trợ lý' }))
-  expect(m.navigate).toHaveBeenLastCalledWith('/app/chat/xoa-du-lieu')
-  expect(screen.queryByText(/72 giờ|Đã ghi nhận/)).toBeNull()
+  await screen.findByText('Chưa có yêu cầu.')
+  expect(screen.getAllByRole('switch').map(button => button.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+  fireEvent.click(screen.getByRole('button', { name: 'Yêu cầu xóa tài khoản' }))
+  expect(m.deletion).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Tôi hiểu · Tiếp tục' }))
+  expect(m.deletion).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Gửi yêu cầu xóa' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Nhập XÓA để gửi yêu cầu'), { target: { value: 'XÓA' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu xóa' }))
+  await waitFor(() => expect(m.deletion).toHaveBeenCalledWith({ confirmation: 'XÓA' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(m.navigate).not.toHaveBeenCalled()
 })
 it('prefills editable privacy drafts and sends only after the customer submits', () => {
   const view = render(<Chat request="xuat-du-lieu" />)

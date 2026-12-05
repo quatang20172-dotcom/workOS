@@ -1,4 +1,4 @@
-export type PendingWorkKind = 'question' | 'tool' | 'review' | 'job'
+export type PendingWorkKind = 'question' | 'tool' | 'review' | 'job' | 'data-request'
 export type PendingWorkItem = {
   id: string
   kind: PendingWorkKind

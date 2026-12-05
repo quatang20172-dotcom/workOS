@@ -1,3 +1,4 @@
+import { PasswordBoundary, PasswordPage } from './components/PasswordSecurity'
 import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavItem as NavMenuItem, type NavTab } from './nav'
 import { findService } from './lib/catalog'
 import { getResourceStorefront } from '@/workos/actions/resources'
@@ -55,7 +56,7 @@ const staffOf = (db: { staff: { id: string; name: string; role: keyof typeof ROL
 }
 
 export default function App() {
-  return <StoreProvider><Router /></StoreProvider>
+  return <StoreProvider><PasswordBoundary><Router /></PasswordBoundary></StoreProvider>
 }
 
 function NoAccess() {
@@ -81,6 +82,7 @@ function Router() {
     if (r[0] === 'app' && db.session.admin) navigate('/admin')
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
+  if (r[0] === 'doi-mat-khau') return <PasswordPage />
   if (r[0] === 'dang-nhap') return <Login />
   if (r[0] === 'tai-nguyen') return <Resources selectedSlug={r[1]} />
   if (r[0] === 'nv') return <ModuleShopStaff />
@@ -147,7 +149,7 @@ function Router() {
     : a === 'goi' ? <Plans />
     : a === 'tai-nguyen' ? <Resources embedded selectedSlug={id} />
     : a === 'thuong-hieu' ? <BrandKits />
-    : a === 'tai-khoan' ? <HubPage title="Tài khoản" base="#/app/tai-khoan" tabs={CLIENT_NAV.find(n => n.id === 'tai-khoan')!.tabs} value={id ?? 'ho-so'}>{!id || id === 'ho-so' ? <Account /> : id === 'goi-thang' ? <Plans /> : <NotFound />}</HubPage>
+    : a === 'tai-khoan' ? <HubPage title="Tài khoản" base="#/app/tai-khoan" tabs={CLIENT_NAV.find(n => n.id === 'tai-khoan')!.tabs} value={id ?? 'ho-so'}>{!id || id === 'ho-so' ? <Account /> : id === 'goi-thang' ? <Plans /> : id === 'bao-mat' ? <PasswordPage /> : <NotFound />}</HubPage>
     : <NotFound />
   return <Shell active={a ?? ''}>{v}</Shell>
 }
@@ -221,6 +223,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         <div className="flex items-center gap-2.5 px-2 pt-3 border-t border-line">
           <span className="size-7 rounded-full bg-hover grid place-items-center text-xs font-medium text-ink-2 flex-none">{admin ? staffOf(db).initials : (me.customer.name || 'K').split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>
           <div className="min-w-0"><p className="font-medium text-[13px] leading-tight truncate">{admin ? staffOf(db).name : me.customer.name || 'Khách mới'}</p><p className="text-xs text-ink-3">{admin ? staffOf(db).role : me.credit > 0 ? `Credit ${me.credit.toLocaleString('vi-VN')}đ` : 'Khách hàng'}</p></div>
+          {admin && <a href="#/doi-mat-khau" className="text-xs text-accent">Đổi mật khẩu</a>}
           <button type="button" title="Đăng xuất" aria-label="Đăng xuất" onClick={async () => { await logoutAppUser(); logout(); navigate(admin ? '/admin/dang-nhap' : '/dang-nhap') }} className="ml-auto text-xs text-ink-3 hover:text-ink">Đăng xuất</button>
         </div>
       </aside>

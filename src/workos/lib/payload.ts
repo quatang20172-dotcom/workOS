@@ -1,3 +1,5 @@
+import { DataRequests } from '@/workos/server/collections/DataRequests'
+import { PasswordAttempts, SecurityAudit } from '@/workos/server/collections/AccountSecurity'
 import { BriefMedia } from '@/workos/server/collections/BriefMedia'
 import { BrandKits, BrandMedia, BrandDefaults } from '@/workos/server/collections/BrandKits'
 import { Payload } from '@/workos/server/payload-lite'
@@ -27,7 +29,7 @@ let instance: Payload | null = null
 
 export async function getPayloadClient() {
   instance ??= new Payload(
-    [BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, ReviewRounds, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
+    [DataRequests, PasswordAttempts, SecurityAudit, BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, ReviewRounds, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
     [StudioSettings] as never,
   )
   return instance

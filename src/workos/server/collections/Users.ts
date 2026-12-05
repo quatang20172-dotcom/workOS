@@ -10,6 +10,10 @@ export const Users: CollectionConfig = {
   },
   auth: true,
   hooks: { beforeChange: [({ data, originalDoc, req }) => {
+    if (!req.context.trustedPasswordWrite) {
+      if (originalDoc) data.mustChangePassword = originalDoc.mustChangePassword === true
+      else delete data.mustChangePassword
+    }
     if (!req.user || req.user.role === 'admin') return data
     if (originalDoc?.role === 'admin' || data.role === 'admin' || data.permissions?.includes('team.manage')) throw new APIError('Chỉ admin được quản lý quyền quản trị.', 403)
     return data
@@ -21,6 +25,7 @@ export const Users: CollectionConfig = {
     update: ownerOrAnyPermitted(['team.manage'], 'id'),
   },
   fields: [
+    { name: 'mustChangePassword', type: 'checkbox', access: { create: () => false, update: () => false } },
     { name: 'name', type: 'text', required: true },
     { name: 'businessName', type: 'text' },
     { name: 'phone', type: 'text' },

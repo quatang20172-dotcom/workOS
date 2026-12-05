@@ -1,3 +1,4 @@
+import { ResetPasswordButton } from '../../components/PasswordSecurity'
 import { useEffect, useState, useTransition } from 'react'
 import { listManagedStaff, saveManagedStaff } from '@/workos/actions/staff'
 import { AgentOperatorInvite } from '../../components/AgentOperatorInvite'
@@ -36,6 +37,7 @@ export default function Team() {
             <span className="text-xs text-ink-3 w-44">{m.skills.map((s) => CATALOG.find((c) => c.code === s)?.short).join(', ')}</span>
             <span className="text-xs w-24 text-right">{permissionsFor(m.role, m.permissions).length} quyền</span>
             <span className="text-xs w-20 text-right">{load(m)} việc đang xử lý / tối đa {m.maxQueue}</span>
+            <ResetPasswordButton userId={m.id} />
             <Btn size="s" onClick={() => setEdit(m)}>Sửa</Btn>
           </li>
         ))}

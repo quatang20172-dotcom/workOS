@@ -7,7 +7,7 @@ export type NavDB = Pick<DB, 'session' | 'staff' | 'me' | 'sales'> & { hasResour
 const tab = (slug: string, label: string, component: string, ...permissions: StaffPermission[]): NavTab => ({ slug, label, component, permissions })
 const item = (id: string, label: string, group: string, icon: string, tabs: NavTab[], permissions: StaffPermission[] = []): NavItem =>
   ({ id, label, short: label, group, icon, tabs, permissions, href: '#/admin' + (id ? '/' + id : '') })
-const inbox: StaffPermission[] = ['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage']
+const inbox: StaffPermission[] = ['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage', 'settings.manage']
 export const ADMIN_NAV: NavItem[] = [
   item('', 'Tổng quan', 'Vận hành', 'grid', [], ['dashboard.view']),
   item('hop-thu', 'Cần xử lý', 'Vận hành', 'chat', [
@@ -49,7 +49,7 @@ export const CLIENT_NAV: NavItem[] = [
   item('don-hang', 'Đơn hàng', 'Không gian làm việc', 'file', [tab('don', 'Đơn', 'Orders'), tab('bao-gia', 'Báo giá', 'Quotes')]),
   item('chat', 'Trợ lý', 'Không gian làm việc', 'chat', []),
   item('thuong-hieu', 'Thương hiệu', 'Không gian làm việc', 'file', []),
-  item('tai-khoan', 'Tài khoản', 'Không gian làm việc', 'user', [tab('ho-so', 'Hồ sơ', 'Account'), tab('goi-thang', 'Gói tháng', 'Plans')]),
+  item('tai-khoan', 'Tài khoản', 'Không gian làm việc', 'user', [tab('ho-so', 'Hồ sơ', 'Account'), tab('goi-thang', 'Gói tháng', 'Plans'), tab('bao-mat', 'Mật khẩu', 'PasswordPage')]),
 ].map(n => ({ ...n, href: n.href.replace('/admin', '/app') }))
 
 const roleSections: Record<StaffRole, string[]> = {
@@ -72,7 +72,7 @@ export function menuFor(db: NavDB): NavItem[] {
     return [...CLIENT_NAV, ...utilities]
   }
   const role = db.staff.find(m => m.id === db.session.member)?.role ?? db.session.staff
-  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id)).map(n => {
+  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id) || n.id === 'hop-thu' && canNav(db, ['customers.read']) && canNav(db, ['settings.manage'])).map(n => {
     const tabs = n.tabs.filter(t => canNav(db, t.permissions) && (role !== 'finance' || n.id !== 'viec' || t.slug === 'don-hang'))
     const label = role === 'specialist' && !n.id ? 'Việc của tôi' : n.label
     return { ...n, label, short: label, tabs }

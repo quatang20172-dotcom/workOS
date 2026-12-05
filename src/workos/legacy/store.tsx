@@ -63,6 +63,7 @@ export interface Msg { id: string; from: 'ai' | 'me' | 'owner'; text: string; t:
 export interface Thread { id: string; customer: string; messages: Msg[]; intake: IntakeState; handoff: boolean; takeover: boolean; unread: number; note: string }
 export interface Notif { id: string; t: number; text: string; href: string; read: boolean; forAdmin?: boolean; customer?: string; provider?: string }
 export interface Customer {
+  notifications?: { draft: boolean; payment: boolean; marketing: boolean }
   businessName?: string
   goal7Days?: string
   id: string; name: string; contact: string; email: string; phone: string; industry: string; taxId: string

@@ -292,6 +292,7 @@ export default function Landing() {
             {db.session.client.loggedIn ? t.enter : t.login}
           </Btn>
           <Btn
+            kind="plain"
             onClick={() => navigate(start)}
             className="rounded-full border-studio-lime bg-studio-lime text-studio-dark hover:bg-white max-md:px-3"
           >
@@ -623,14 +624,15 @@ export default function Landing() {
             {t.finalTitle}
           </h2>
           <p className="mx-auto mt-7 max-w-lg text-sm text-studio-dark/60">{t.finalBody}</p>
-          <Btn
+          {/* Plain button: Btn's ghost kind forces bg-white, which hid the white label (B12 screenshot bug). */}
+          <button
+            type="button"
             onClick={() => navigate(start)}
-            size="l"
-            className="mt-9 rounded-full border-studio-dark bg-studio-dark px-6 text-white hover:bg-studio-purple"
+            className="mt-9 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-studio-dark bg-studio-dark px-6 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-studio-purple"
           >
             {t.finalCta}
             <Icon name="arrow" size={15} />
-          </Btn>
+          </button>
         </section>
       </main>
 

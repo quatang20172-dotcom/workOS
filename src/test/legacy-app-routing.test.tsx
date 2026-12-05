@@ -16,6 +16,8 @@ vi.mock('@/workos/legacy/store', () => ({
   canStaff: (db: NavDB, permission: string) => Boolean(db && permission),
 }))
 vi.mock('@/workos/actions/appAuth', () => ({ logoutAppUser: vi.fn() }))
+// Security boundary behavior is covered separately; these tests isolate hash routing.
+vi.mock('@/workos/legacy/components/PasswordSecurity', () => ({ PasswordBoundary: ({ children }: { children: ReactNode }) => children, PasswordPage: () => <div data-testid="PasswordPage" /> }))
 vi.mock('@/workos/actions/modules', () => ({ getModules: vi.fn(async () => ({ sales: [] })) }))
 vi.mock('@/workos/actions/resources', () => ({ getResourceStorefront: vi.fn(async () => []) }))
 vi.mock('@/workos/legacy/components/PendingWork', () => ({

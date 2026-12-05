@@ -33,11 +33,15 @@ async function loadOrCreateProfile(authUserId: string, email: string, metadata: 
 }
 
 export const appAuth = {
-  async currentUser(): Promise<User | null> {
+  async currentUser(options?: { allowPasswordChange?: boolean }): Promise<User | null> {
     const ctx = authStore.getStore()
     if (!ctx?.authUserId || !ctx.email) return null
     await getPayloadClient()
-    return loadOrCreateProfile(ctx.authUserId, ctx.email, ctx.metadata)
+    const user = await loadOrCreateProfile(ctx.authUserId, ctx.email, ctx.metadata)
+    if (user?.mustChangePassword === true && !options?.allowPasswordChange) {
+      throw new Error('Vui lòng đổi mật khẩu tạm trước khi tiếp tục.')
+    }
+    return user
   },
   async logout() {},
 }

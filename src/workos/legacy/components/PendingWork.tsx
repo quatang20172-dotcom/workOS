@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { handleDataRequest } from '@/workos/actions/dataRequests'
 import { listPendingWork } from '@/workos/actions/pendingWork'
 import type { PendingWorkKind, PendingWorkResult } from '@/workos/lib/pending-work'
 import { Btn, DetailLayout, Empty, ListToolbar, Skeleton } from '../ui'
 
-const labels: Record<PendingWorkKind, string> = { question: 'Câu hỏi', tool: 'Duyệt công cụ', review: 'Vòng duyệt', job: 'Cần can thiệp' }
+const labels: Record<PendingWorkKind, string> = { question: 'Câu hỏi', tool: 'Duyệt công cụ', review: 'Vòng duyệt', job: 'Cần can thiệp', 'data-request': 'Yêu cầu dữ liệu' }
 
 export function usePendingWork() {
   const [data, setData] = useState<PendingWorkResult | null>(null)
@@ -71,9 +72,28 @@ export default function PendingWork({ customer = false, compact = false }: { cus
             <p>Phụ trách: {current.responsibleLabel}</p>
             <p>Chờ {age(current.waitingSince)}</p>
             <p className={current.overdue ? 'text-warn' : 'text-ink-3'}>{current.dueAt ? `${current.overdue ? 'Quá hạn' : 'Hạn'}: ${new Date(current.dueAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : 'Chưa đặt hạn'}</p>
+            {current.kind === 'data-request' && <DataRequestControls id={current.id.slice('data-request:'.length)} onDone={reload} />}
             <a className="text-accent underline min-h-11 inline-flex items-center" href={current.href}>Mở xử lý</a>
           </div>
         </DetailLayout>}
       </div>}
   </section>
+}
+
+function DataRequestControls({ id, onDone }: { id: string; onDone: () => void }) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const submit = async (status: 'done' | 'rejected') => {
+    setPending(true); setError('')
+    try { await handleDataRequest({ id, status, note: reason }); onDone() }
+    catch (e) { setError(e instanceof Error ? e.message : 'Chưa thể xử lý yêu cầu.') }
+    finally { setPending(false) }
+  }
+  return <div className="grid gap-2">
+    <p className="text-xs text-ink-3">Chỉ đánh dấu sau khi Studio đã xử lý dữ liệu theo quy định. Thao tác này không tự xóa tài khoản.</p>
+    <label className="grid gap-1">Ghi chú / lý do từ chối<textarea value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} className="border border-line rounded-r p-2" /></label>
+    <div className="flex gap-2 flex-wrap"><Btn disabled={pending} onClick={() => void submit('done')}>Đánh dấu đã xử lý</Btn><Btn disabled={pending || !reason.trim()} onClick={() => void submit('rejected')}>Từ chối kèm lý do</Btn></div>
+    {error && <p role="alert" className="text-xs text-warn">{error}</p>}
+  </div>
 }
