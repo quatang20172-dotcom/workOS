@@ -106,3 +106,19 @@ it('does not keep the previous failed run after a linked task is retried', async
   db['work-requests'][0].status = 'running'
   expect((await listPendingWork()).items.filter(i => i.kind === 'job')).toEqual([])
 })
+
+it('adds unassigned deposits older than four hours to staff attention and removes them after assignment', async () => {
+  m.currentUser.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin' })
+  db.orders = [{ id: 'unassigned', code: 'AIS-U', status: 'active', jobState: 'queued', customer: 'c1', dueAt: '2099-01-01' }]
+  db.payments = [{ order: 'unassigned', kind: 'deposit', status: 'paid', paidAt: new Date(Date.now() - 5 * 3600000).toISOString() }]
+  const item = (await listPendingWork()).items.find(i => i.id === 'unassigned:unassigned')
+  expect(item).toMatchObject({ kind: 'job', responsible: null, href: '#/admin/viec/AIS-U', waitingSince: db.payments[0].paidAt })
+  db.orders[0].reviewer = 'specialist'
+  expect((await listPendingWork()).items.some(i => i.id === 'unassigned:unassigned')).toBe(false)
+})
+it('does not expose unassigned-deposit staff attention or payment evidence to customers', async () => {
+  db.orders = [{ id: 'unassigned', code: 'AIS-U', status: 'active', jobState: 'queued', customer: 'c1' }]
+  db.payments = [{ order: 'unassigned', kind: 'deposit', status: 'paid', paidAt: '2000-01-01' }]
+  expect((await listPendingWork()).items).toEqual([])
+  expect(m.find).not.toHaveBeenCalledWith(expect.objectContaining({ collection: 'payments' }))
+})

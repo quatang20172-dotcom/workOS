@@ -1,3 +1,5 @@
+import { SlaBadge, WorkloadPanel, useProductionPlanning } from '../../components/ProductionPlanning'
+import type { ProductionOrder } from '@/workos/lib/production-planning'
 import { ReviewRoundSummary } from '../../components/ReviewRoundPanel'
 import { useEffect, useState } from 'react'
 import { ListToolbar } from '../../components/ListToolbar'
@@ -22,6 +24,8 @@ const priority = (o: Order, now: number) => (reviewLate(o, now) || o.dueAt < now
 
 export default function Jobs({ mine = false }: { mine?: boolean }) {
   const { db } = useStore()
+  const planning = useProductionPlanning()
+  const slaFor = (code: string) => planning.data?.orders.find(o => o.code === code)
   const [stage, setStage] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('stage') || '')
   useEffect(() => { const update = () => setStage(new URLSearchParams(window.location.hash.split('?')[1] || '').get('stage') || ''); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update) }, [])
   const [view, setView] = useState<'board' | 'list'>('board')
@@ -37,7 +41,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
   const now = Date.now()
   const active = db.orders.filter((o) => o.status !== 'canceled')
   const late = active.filter((o) => (reviewLate(o, now) || o.dueAt < now) && !['accepted', 'completed'].includes(o.job))
-  const attention = active.filter((o) => needsAttention(o, now) && !['accepted', 'completed'].includes(o.job))
+  const attention = active.filter((o) => (needsAttention(o, now) || !!slaFor(o.code)?.unassignedSince || ['late', 'tight'].includes(slaFor(o.code)?.risk ?? '')) && !['accepted', 'completed'].includes(o.job))
   const orders = active.filter(o => !stage || o.job === stage).filter(o => (service === 'all' || o.service === service) && (assignee === 'all' || (assignee === 'unassigned' ? !o.reviewer : o.reviewer === assignee)))
     .filter(o => filter === 'all' || filter === 'attention' && attention.includes(o) || filter === 'late' && late.includes(o) || filter === 'mine' && o.reviewer === db.session.member)
   const filters: { id: Filter; label: string; count: number }[] = [
@@ -59,6 +63,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
         <div className="p-4 grid gap-1 bg-white"><dt className="text-xs text-ink-3">Quá hạn</dt><dd className={`text-2xl font-medium tabular-nums ${late.length ? 'text-warn' : ''}`}>{late.length}</dd><dd className="text-xs text-ink-3">{late.length ? 'ưu tiên xử lý ngay' : 'mọi việc đúng tiến độ'}</dd></div>
         <div className="p-4 grid gap-1 bg-white"><dt className="text-xs text-ink-3">Giá trị đang chạy</dt><dd className="text-2xl font-medium tabular-nums">{vnd(active.filter((o) => !['accepted', 'completed'].includes(o.job)).reduce((sum, o) => sum + o.price.total, 0))}</dd><dd className="text-xs text-ink-3">tổng giá trị đơn chưa hoàn tất</dd></div>
       </dl>
+      <WorkloadPanel state={planning} />
       <ListToolbar filters={filters} value={filter} onChange={setFilter}>
         <select aria-label="Dịch vụ" value={service} onChange={e => setService(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi dịch vụ</option>{serviceOptions.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
         <select aria-label="Người phụ trách" value={assignee} onChange={e => setAssignee(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi người phụ trách</option><option value="unassigned">Chưa phân công</option>{db.staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -76,19 +81,19 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
                   <div className="min-w-0"><p className="text-[13px] font-medium">{name}</p><p className="text-xs text-ink-3 truncate">{note}</p></div>
                   <span className="ml-auto min-w-6 h-6 px-1.5 rounded-full bg-white border border-line grid place-items-center text-xs tabular-nums">{list.length}</span>
                 </div>
-                {list.length ? list.map((o) => <Card key={o.code} o={o} now={now} />) : <div className="border border-dashed border-line rounded-r2 p-3 text-xs text-ink-3 text-center">Không có việc</div>}
+                {list.length ? list.map((o) => <Card key={o.code} o={o} now={now} sla={slaFor(o.code)} />) : <div className="border border-dashed border-line rounded-r2 p-3 text-xs text-ink-3 text-center">Không có việc</div>}
               </section>
             )
           })}
           </div>
         </div>
       ) : (
-        <><div className="md:hidden grid gap-3">{orders.map(o=><Card key={o.code} o={o} now={now}/>)}{!orders.length&&<p className="text-sm text-ink-3">Chưa có đơn hàng.</p>}</div><table className="max-md:hidden w-full text-[13px] border-collapse">
+        <><div className="md:hidden grid gap-3">{orders.map(o=><Card key={o.code} o={o} now={now} sla={slaFor(o.code)}/>)}{!orders.length&&<p className="text-sm text-ink-3">Chưa có đơn hàng.</p>}</div><table className="max-md:hidden w-full text-[13px] border-collapse">
           <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Dịch vụ</th><th>Trợ lý AI</th><th>Trạng thái nội bộ</th><th>Tầng duyệt · người giữ · quá hạn</th><th className="text-right">Giá trị</th><th className="text-right">Đã thu</th></tr></thead>
           <tbody>{orders.map((o) => (
             <tr key={o.code} onClick={() => navigate(`/admin/viec/${o.code}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
               <td className="font-mono text-xs">{o.code}</td><td>{findService(o.service)!.name} · {o.brand}</td><td>{personas[findService(o.service)!.agent].name}</td>
-              <td>{o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : JOB_STAGE_LABELS[o.job]}</td><td><ReviewRoundSummary o={o} /></td><td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
+              <td>{o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : JOB_STAGE_LABELS[o.job]}</td><td><ReviewRoundSummary o={o} /><SlaBadge order={slaFor(o.code)} /></td><td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
             </tr>
           ))}</tbody>
         </table></>
@@ -97,7 +102,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
   )
 }
 
-function Card({ o, now }: { o: Order; now: number }) {
+function Card({ o, now, sla }: { o: Order; now: number; sla?: ProductionOrder }) {
   const svc = findService(o.service)!
   const { db } = useStore()
   const overdue = (reviewLate(o, now) || o.dueAt < now) && !['accepted', 'completed'].includes(o.job)
@@ -118,6 +123,8 @@ function Card({ o, now }: { o: Order; now: number }) {
         <span className="px-1.5 py-0.5 rounded bg-soft text-ink-2 truncate">{status}</span>
         <span className={`ml-auto inline-flex items-center gap-1 tabular-nums ${overdue ? 'text-warn font-medium' : 'text-ink-3'}`}><Icon name="clock" size={12} />{overdue ? left(o.dueAt - now) : day(o.dueAt)}</span>
       </div>
+      <SlaBadge order={sla} />
+      {sla?.unassignedSince && <span className="text-xs text-warn">Chưa phân công hơn 4 giờ sau cọc</span>}
       <ReviewRoundSummary o={o} />
       {['running', 'revision_requested'].includes(o.job) && <div className="grid gap-1"><div className="flex text-[11px] text-ink-3"><span>Tiến độ agent</span><span className="ml-auto tabular-nums">{o.progress}%</span></div><div className="h-1 rounded-sm bg-hover overflow-hidden"><i className="block h-full bg-accent transition-[width] duration-700" style={{ width: `${o.progress}%` }} /></div></div>}
       <div className="pt-2 border-t border-line flex items-center gap-2">

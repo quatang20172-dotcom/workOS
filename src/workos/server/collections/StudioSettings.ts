@@ -11,6 +11,7 @@ export const StudioSettings: GlobalConfig = {
     update: permitted('settings.manage'),
   },
   fields: [
+    { name: 'productionPlanning', type: 'json' },
     { name: 'supportContact', type: 'text' },
     { name: 'taxId', type: 'text' },
     { name: 'notificationDefaults', type: 'group', fields: [

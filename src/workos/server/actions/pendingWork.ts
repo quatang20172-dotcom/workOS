@@ -1,3 +1,4 @@
+import { unassignedDepositSince } from '../collections/production-planning-policy'
 import { canHandleDataRequests } from '../collections/DataRequests'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -35,7 +36,14 @@ export async function listPendingWork(): Promise<PendingWorkResult> {
   const now = Date.now()
   const add = (item: Omit<PendingWorkItem, 'overdue'>) => items.push({ ...item, overdue: !!item.dueAt && Date.parse(item.dueAt) < now })
   const orderLink = (o: Row, review = false) => customer ? `#/app/don-hang/${encodeURIComponent(str(o.code))}${review ? '/sua' : ''}` : `#/admin/${review && hasStaffPermission(user, 'approvals.manage') ? 'duyet' : 'viec'}/${encodeURIComponent(str(o.code))}`
+  const depositPayments = canOrders && orders.length ? await rows('payments', { kind: { equals: 'deposit' }, status: { equals: 'paid' } }) : []
   for (const order of orders) {
+    const unassignedSince = canOrders ? unassignedDepositSince(order, depositPayments, now) : null
+    if (unassignedSince) add({
+      id: `unassigned:${str(order.id)}`, kind: 'job', title: 'Chưa phân công sau hơn 4 giờ nhận cọc',
+      orderCode: str(order.code), customer: ref(order.customer), responsible: null, responsibleLabel: 'Điều phối Studio',
+      waitingSince: unassignedSince, dueAt: pendingTimestamp(order.dueAt), href: orderLink(order),
+    })
     const input = order.inputRequest && typeof order.inputRequest === 'object' ? order.inputRequest as Row : {}
     if (order.jobState === 'input_required' && !input.a) add({
       id: `question:${str(order.id)}`, kind: 'question', title: 'Trả lời câu hỏi của Studio',

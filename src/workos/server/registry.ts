@@ -1,3 +1,5 @@
+import * as reviewLinks from './actions/reviewLinks'
+import * as productionPlanning from './actions/productionPlanning'
 import * as dataRequests from './actions/dataRequests'
 import * as pendingWork from './actions/pendingWork'
 import * as brief from './actions/brief'
@@ -21,4 +23,4 @@ import * as billing from './actions/billing'
 import * as workforce from './actions/workforce'
 import * as operations from './actions/operations'
 
-export const registry: Record<string, Record<string, unknown>> = { dataRequests, pendingWork, brief, brand, appAuth, aiFeedback, resourceAdmin, commerce, conversation, payment, resources, review, reviewRounds, snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations }
+export const registry: Record<string, Record<string, unknown>> = { reviewLinks, productionPlanning, dataRequests, pendingWork, brief, brand, appAuth, aiFeedback, resourceAdmin, commerce, conversation, payment, resources, review, reviewRounds, snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations }

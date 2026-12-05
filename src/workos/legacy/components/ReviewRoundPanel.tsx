@@ -1,3 +1,4 @@
+import { createReviewLink, revokeReviewLink } from '@/workos/actions/reviewLinks'
 import { useEffect, useState } from 'react'
 import { acceptReviewMinorChanges, decideReviewRound, listReviewRounds, openReviewRound, setReviewDue } from '@/workos/actions/reviewRounds'
 import type { ReviewRound, ReviewStatus } from '@/workos/server/collections/review-round-policy'
@@ -17,6 +18,8 @@ export function ReviewRoundSummary({ o }: { o: Order }) {
 export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Order; staff?: boolean; readOnly?: boolean }) {
   const { db, syncApp } = useStore()
   const [rounds, setRounds] = useState<(ReviewRound & { overdue: boolean })[]>([])
+  const [shareLink, setShareLink] = useState('')
+  const [shareExpiry, setShareExpiry] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -31,6 +34,7 @@ export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Or
     void listReviewRounds(o.code).then(r => { if (alive) setRounds(r) }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'Không tải được vòng duyệt.') }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [o.code, o.version, o.job, revision])
+  useEffect(() => { setShareLink(''); setShareExpiry('') }, [o.code, o.version])
   const current = rounds.filter(r => r.version === o.version)
   const qc = current.find(r => r.stage === 'internal_qc')
   const client = current.find(r => r.stage === 'client')
@@ -52,6 +56,16 @@ export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Or
         {round.note && <p className="text-sm whitespace-pre-wrap">{round.note}</p>}
         {round.minorChangesStatus && <p className="text-xs">{round.minorChangesStatus === 'accepted' ? 'Studio đã chấp thuận sửa nhỏ miễn phí.' : 'Sửa nhỏ chờ Studio chấp thuận miễn phí; đơn tiếp tục bàn giao.'}</p>}
       </>}
+      {canManage && active && client?.status === 'pending' && <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2"><button className="min-h-11 border border-line rounded-r px-3" disabled={busy} onClick={() => void perform(async () => {
+          const result = await createReviewLink({ code: o.code, roundId: client.id })
+          // Keep the bearer link only in this mounted panel, never in browser storage.
+          const url = `${window.location.origin}${window.location.pathname}#/duyet/${result.token}`
+          setShareLink(url); setShareExpiry(result.expiresAt)
+        })}>Tạo link duyệt</button><button className="min-h-11 border border-line rounded-r px-3" disabled={busy} onClick={() => void perform(async () => { await revokeReviewLink({ code: o.code, roundId: client.id }); setShareLink(''); setShareExpiry('') })}>Thu hồi link duyệt</button></div>
+        <p className="text-xs">Ai có link đều xem và duyệt được. Link hết hạn sau 7 ngày. Tạo mới sẽ thay thế link cũ.</p>
+        {shareLink && <><label className="grid gap-1 text-sm">Link duyệt<input className="min-h-11 border border-line rounded-r p-2 w-full" readOnly value={shareLink} onFocus={e => e.currentTarget.select()} /></label><p className="text-xs">Hết hạn: {new Date(shareExpiry).toLocaleString('vi-VN')}</p></>}
+      </div>}
       {canManage && active && o.version > 0 && !qc && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'internal_qc' }))}>Mở vòng Kiểm tra nội bộ</Btn>}
       {canManage && active && qc?.status === 'approved' && !client && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'client' }))}>Mở vòng khách duyệt</Btn>}
       {round?.status === 'pending' && active && ((canQC && round.stage === 'internal_qc') || (!staff && round.stage === 'client')) && <>

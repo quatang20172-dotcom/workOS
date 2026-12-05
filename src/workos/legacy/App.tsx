@@ -1,3 +1,4 @@
+import PublicReview from './screens/PublicReview'
 import { Toaster } from 'sonner'
 import { SettingsLayout } from './components/SettingsLayout'
 import { MobileMoreSheet } from './components/MobileMoreSheet'
@@ -96,6 +97,7 @@ export function Router() {
     if (r[0] === 'app' && db.session.admin) navigate('/admin')
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
+  if (r[0] === 'duyet' && r[1]) return <PublicReview key={r[1]} token={r[1]} />
   if (r[0] === 'dat-lai-mat-khau' || isPasswordRecoveryUrl()) return <ResetPassword />
   if (r[0] === 'doi-mat-khau') return <PasswordPage />
   if (r[0] === 'dang-ky') return <Login key="register" initialMode="register" />

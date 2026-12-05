@@ -1,3 +1,4 @@
+import { ProductionSettingsPanel } from '../../components/ProductionPlanning'
 import { useState, useTransition } from 'react'
 import { updateManagedSettings } from '@/workos/actions/staff'
 import { defaultSettings, useStore, type Settings as S } from '../../store'
@@ -57,6 +58,8 @@ export default function Settings({ section = 'doanh-nghiep' }: { section?: strin
         <p className="text-xs text-ink-3">Khách hiện tại giữ tùy chọn riêng. Bật tùy chọn không thay thế việc kết nối kênh gửi.</p>
         {(['draft', 'payment', 'marketing'] as const).map((key, i) => <Row key={key} label={['Bản nháp cần duyệt', 'Thanh toán', 'Tin ưu đãi'][i]}><Toggle label={['Bản nháp cần duyệt', 'Thanh toán', 'Tin ưu đãi'][i]} on={(f.notificationDefaults ?? { draft: true, payment: true, marketing: false })[key]} onChange={value => set('notificationDefaults', { draft: true, payment: true, marketing: false, ...f.notificationDefaults, [key]: value })} /></Row>)}
       </section>
+
+      {section === 'doanh-nghiep' && <ProductionSettingsPanel />}
 
       <StickySaveBar reason={saving ? 'Đang lưu cài đặt…' : !dirty ? 'Chưa có thay đổi để lưu.' : undefined}>
         <Btn kind="primary" disabled={!dirty || saving} onClick={() => startSaving(async () => {
