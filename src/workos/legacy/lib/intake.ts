@@ -36,12 +36,12 @@ export function nextReply(message: string, prev: IntakeState, services: Service[
 
   if (!s.service) {
     const hit = services.find((c) => c.keywords.test(m))
-    if (!hit) return { text: 'Bạn đang cần làm gì ạ? Các dịch vụ hiện có:', state: s, chips: services.map((c) => c.short) }
+    if (!hit) return { text: 'Bạn đang cần làm gì ạ? Các dịch vụ hiện có:', state: s, chips: services.map((c) => c.name) }
     s.service = hit.code
     return { text: `Dạ, ${hit.name} — ${hit.desc} Thương hiệu hoặc tên quán của bạn là gì ạ?`, state: s }
   }
   const svc = findService(s.service)
-  if (!svc) return { text: 'Dịch vụ này đang tạm ẩn; bạn chọn dịch vụ khác nhé.', state: emptyIntake(), chips: services.map(c => c.short) }
+  if (!svc) return { text: 'Dịch vụ này đang tạm ẩn; bạn chọn dịch vụ khác nhé.', state: emptyIntake(), chips: services.map(c => c.name) }
 
   if (!s.brand) {
     const b = m.match(/(?:thương hiệu|tên|quán|shop|tiệm)\s*(?:là|:)?\s*(.+)/i)?.[1] ?? m

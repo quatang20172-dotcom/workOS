@@ -45,7 +45,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
 
       {o.packageSnapshot && <section className="border border-line rounded-r2 p-4 mb-4 text-sm grid gap-2" aria-label="Gói đã chốt">
         <h2>{o.packageSnapshot.name} · {vnd(o.packageSnapshot.price)}</h2>
-        <p>{o.packageSnapshot.includedRevisions} vòng sửa · Mục tiêu {o.packageSnapshot.slaDays} ngày · Cọc {o.packageSnapshot.depositPct}%</p>
+        <p>{o.packageSnapshot.includedRevisions} lượt sửa · Mục tiêu {o.packageSnapshot.slaDays} ngày · Cọc {o.packageSnapshot.depositPct}%</p>
         <ul className="list-disc pl-5">{o.packageSnapshot.deliverables.map(d => <li key={d}>{d}</li>)}</ul>
       </section>}
       <Banner o={o} onPay={() => navigate(pending ? `/app/thanh-toan/${pending.id}` : `/app/don-hang/${o.code}/thanh-toan`)} onCancel={() => setCancel(true)} />

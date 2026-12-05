@@ -6,6 +6,7 @@ import { findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
 import { QuoteLines } from '../../components/QuoteLines'
+import { BriefSummary } from '../../components/BriefFields'
 import { Btn, DetailLayout, Icon, Modal, Page, PageHead, StatusDot, day, left, vnd } from '../../ui'
 
 const REASONS = ['Giá cao hơn dự kiến', 'Cần thêm thời gian cân nhắc', 'Muốn đổi phạm vi công việc', 'Lý do khác']
@@ -84,7 +85,7 @@ export default function QuoteDetail({ code }: { code: string }) {
             {briefOpen && (
               <dl className="px-5 pb-4 text-[13px]">
                 {[['Thương hiệu', q.brand], ['Mô tả', q.style], ['Giao hàng', q.rush ? 'Gấp trong 24 giờ' : `Tiêu chuẩn ${svc.slaDays} ngày`], ['Bàn giao', svc.deliverables.join(' · ')]].map(([k, v]) => (
-                  <div key={k} className="grid grid-cols-[100px_1fr] gap-3 py-2 border-t border-line"><dt className="text-ink-3">{k}</dt><dd>{v}</dd></div>
+                  <div key={k} className="grid grid-cols-[100px_1fr] gap-3 py-2 border-t border-line max-sm:grid-cols-1 max-sm:gap-1"><dt className="text-ink-3">{k}</dt><dd className="whitespace-pre-wrap break-words">{k === 'Mô tả' && q.briefFormSnapshot && q.briefAnswers ? <BriefSummary form={q.briefFormSnapshot} answers={q.briefAnswers} fallback={q.style} /> : v}</dd></div>
                 ))}
               </dl>
             )}

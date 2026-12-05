@@ -88,7 +88,7 @@ const INITIAL_SEED_DOCS: Array<{ collection: string; id: string; data: Record<st
       code: 'video',
       name: 'Video AI 15 giây',
       shortName: 'Video AI',
-      description: 'Video dọc 9:16 cho TikTok/Reels, dựng bằng AI từ ảnh và ý tưởng của chị.',
+      description: 'Video dọc 9:16 cho TikTok/Reels, dựng bằng AI từ ảnh và ý tưởng của bạn.',
       basePrice: 990000,
       rushSurcharge: 300000,
       includedRevisions: 2,
@@ -117,7 +117,7 @@ const INITIAL_SEED_DOCS: Array<{ collection: string; id: string; data: Record<st
       slaDays: 5,
       active: true,
       deliverables: [
-        { label: 'Trang hoàn chỉnh trên tên miền của chị' },
+        { label: 'Trang hoàn chỉnh trên tên miền của bạn' },
         { label: 'Tài khoản quản trị' },
         { label: 'Hướng dẫn chỉnh nội dung' },
       ],

@@ -97,6 +97,7 @@ export default function Chat({ request }: { request?: string }) {
                 {m.from === 'owner' && <span className="text-xs text-ink-3 -mb-1.5"><b className="text-ink">Studio</b> · Chuyên viên</span>}
                 {m.from === 'me' ? <p className="bg-soft px-3 py-2 rounded-r2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text}</p> : <p className="text-sm leading-relaxed pt-px whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text}</p>}
                 {m.quoteCode && <InlineQuote code={m.quoteCode} />}
+                {m.links && m.links.length > 0 && <div className="flex flex-wrap gap-1.5">{m.links.map((link) => <a key={link.href} href={link.href} className="inline-flex min-h-[30px] max-md:min-h-11 items-center gap-1 rounded-r border border-line px-2.5 text-[13px] text-accent hover:bg-soft">{link.label}<Icon name="arrow" size={12} /></a>)}</div>}
                 {m.resources?.map((resource) => <InlineResource key={resource.slug} resource={resource} />)}
                 <span className="text-xs text-ink-3">{when(m.t)}</span>
               </div>

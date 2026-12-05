@@ -52,3 +52,14 @@ it('keeps the brief available after the quote action fails', async () => {
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Gói dịch vụ đã tắt.')
   expect((screen.getByLabelText('Mục tiêu *') as HTMLInputElement).value).toBe('Launch')
 })
+it('B25: a pre-selected (suggested) package stays editable and "Quay lại" returns to the chooser', async () => {
+  m.catalog.push(service('sme-weekly')); hydrateCatalog(m.catalog)
+  render(<NewWork code="sme-weekly" />)
+  const select = screen.getByLabelText('Dịch vụ') as HTMLSelectElement
+  expect(select.disabled).toBe(false)
+  expect(select.value).toBe('sme-weekly')
+  fireEvent.change(select, { target: { value: 'logo' } })
+  expect(select.value).toBe('logo')
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
+  expect(await screen.findByRole('button', { name: 'Chọn Logo' })).toBeTruthy()
+})

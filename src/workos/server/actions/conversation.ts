@@ -227,7 +227,7 @@ export async function updateStaffConversation(customerID: string, patch: { takeo
         conversation: conversation.id,
         customer: customerID,
         sender: 'assistant',
-        text: 'Em là trợ lý AI, em tiếp tục hỗ trợ chị ạ. Chị cần gì thêm cứ nhắn em nhé.',
+        text: 'Trợ lý AI tiếp tục hỗ trợ bạn ạ. Bạn cần gì thêm cứ nhắn Studio nhé.',
       },
       context: { trustedSender: 'assistant' },
       depth: 0,

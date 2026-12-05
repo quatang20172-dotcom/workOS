@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
-import { getPasswordSupport, loginAppUser, registerAppUser } from '@/workos/actions/appAuth'
+import { getPasswordSupport, loginAppUser, registerAppUser, requestPasswordReset } from '@/workos/actions/appAuth'
+import { SIGNUP_CONFIRM_NOTICE } from '@/workos/lib/auth-errors'
 import { navigate } from '../router'
 import { useStore } from '../store'
 import { Btn, Icon, Modal } from '../ui'
@@ -55,6 +56,9 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
   const [slow, setSlow] = useState(false)
   const [forgot, setForgot] = useState(false)
   const [support, setSupport] = useState('')
+  const [notice, setNotice] = useState('')
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetState, setResetState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; text?: string }>({ kind: 'idle' })
   const [pending, startTransition] = useTransition()
   const inFlight = useRef(false)
   const refs = { name: useRef<HTMLInputElement>(null), email: useRef<HTMLInputElement>(null), password: useRef<HTMLInputElement>(null) }
@@ -88,7 +92,10 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
         const result = register
           ? await registerAppUser({ email: email.trim(), password, name: name.trim(), businessName: businessName.trim() })
           : await loginAppUser({ email: email.trim(), password, staff: admin, portal: portal === 'agent' || portal === 'shop' ? portal : undefined })
-        if (!result.ok) { setErr(friendlyAuthError(result.error)); return }
+        if (!result.ok) {
+          if (result.error === SIGNUP_CONFIRM_NOTICE) { setNotice(result.error); setMode('login'); setAttempted(false); setTouched({}); return }
+          setErr(friendlyAuthError(result.error)); return
+        }
         setPassword('')
         if (result.mustChangePassword) { navigate('/doi-mat-khau'); return }
         if (result.role !== 'customer' && result.role !== 'partner' && result.role !== 'shop' && result.role !== 'agent' && result.role !== 'shop_owner') {
@@ -108,7 +115,7 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
     })
   }
 
-  const switchMode = (next: 'login' | 'register') => { setMode(next); setErr(''); setAttempted(false); setTouched({}) }
+  const switchMode = (next: 'login' | 'register') => { setMode(next); setErr(''); setNotice(''); setAttempted(false); setTouched({}) }
   const field = (invalid: boolean) => `h-11 w-full rounded-r border px-3 text-sm outline-none transition-colors placeholder:text-ink-3/70 focus:border-accent focus:ring-2 focus:ring-accent/15 ${invalid ? 'border-red-500' : 'border-line'}`
   const strength = passwordStrength(password)
   const submitLabel = pending
@@ -182,6 +189,7 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
                 </p>
               </div>}
             </div>
+            {notice && <p role="status" className="flex items-start gap-2 rounded-r bg-soft px-3 py-2 text-[13px] text-ink-2"><Icon name="check" size={14} className="mt-0.5 flex-none text-ok" />{notice}</p>}
             {err && <p role="alert" className="flex items-start gap-2 rounded-r bg-red-50 px-3 py-2 text-[13px] text-red-700"><Icon name="x" size={14} className="mt-0.5 flex-none" />{err}</p>}
             {/* preventDefault on mousedown keeps focus in the field: otherwise its blur shows an error, shifts the button down and the click is lost. */}
             <Btn type="submit" kind="primary" size="l" disabled={pending} onMouseDown={(e) => e.preventDefault()} className={`h-12 text-[15px] ${pending ? 'disabled:opacity-90 disabled:cursor-wait' : ''}`}>
@@ -192,12 +200,25 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
             {!pending && attempted && !ready && <p className="sr-only" role="status">Vui lòng sửa các ô được đánh dấu.</p>}
           </form>
           {mode === 'login' && <button type="button" className="text-sm text-accent text-left min-h-11 justify-self-start" onClick={() => {
-            setForgot(true); setSupport('')
+            setForgot(true); setSupport(''); setResetState({ kind: 'idle' }); setResetEmail(EMAIL_PATTERN.test(email.trim()) ? email.trim() : '')
             void getPasswordSupport().then(result => setSupport(result.contact)).catch(() => undefined)
           }}>Quên mật khẩu?</button>}
           {forgot && <Modal title="Quên mật khẩu?" onClose={() => setForgot(false)}>
-            <p className="text-sm">Liên hệ Studio qua Zalo/email để được cấp mật khẩu tạm.</p>
-            {support ? <p className="text-sm whitespace-pre-wrap">{support}</p> : <p className="text-sm text-ink-3">Vui lòng liên hệ Studio qua kênh bạn đang trao đổi. Thông tin Zalo/email hỗ trợ chưa được cấu hình.</p>}
+            {resetState.kind === 'sent' ? <p role="status" className="text-sm">{resetState.text}</p> : <form className="grid gap-3" noValidate onSubmit={(e) => {
+              e.preventDefault()
+              if (!EMAIL_PATTERN.test(resetEmail.trim())) { setResetState({ kind: 'error', text: 'Email chưa đúng định dạng, ví dụ: ban@example.com.' }); return }
+              setResetState({ kind: 'sending' })
+              void requestPasswordReset(resetEmail).then(result => setResetState(result.ok
+                ? { kind: 'sent', text: `Nếu ${resetEmail.trim()} đã có tài khoản, Studio vừa gửi liên kết đặt lại mật khẩu. Hệ thống email đang giới hạn nên thư có thể đến chậm hoặc không đến; sau 10 phút chưa thấy (kể cả mục Spam), bạn liên hệ Studio nhé.` }
+                : { kind: 'error', text: result.error })).catch(() => setResetState({ kind: 'error', text: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại sau ít phút.' }))
+            }}>
+              <p className="text-sm text-ink-2">Nhập email đăng nhập, Studio sẽ gửi liên kết để bạn tạo mật khẩu mới.</p>
+              <label htmlFor="reset-email" className="sr-only">Email đặt lại mật khẩu</label>
+              <input id="reset-email" type="email" inputMode="email" autoComplete="email" value={resetEmail} onChange={(e) => { setResetEmail(e.target.value); if (resetState.kind === 'error') setResetState({ kind: 'idle' }) }} placeholder="ban@example.com" className={field(resetState.kind === 'error')} />
+              {resetState.kind === 'error' && <p role="alert" className="text-[13px] text-red-600">{resetState.text}</p>}
+              <Btn type="submit" kind="primary" disabled={resetState.kind === 'sending'}>{resetState.kind === 'sending' && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}{resetState.kind === 'sending' ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}</Btn>
+            </form>}
+            {support && <div className="grid gap-1 border-t border-line pt-3"><p className="text-[13px] text-ink-3">Cần hỗ trợ ngay? Liên hệ Studio:</p><p className="text-sm whitespace-pre-wrap">{support}</p></div>}
             <Btn onClick={() => setForgot(false)}>Đóng</Btn>
           </Modal>}
           <details className="group rounded-r border border-line text-[13px]">

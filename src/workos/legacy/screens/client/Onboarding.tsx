@@ -1,6 +1,6 @@
 import ProfileForm from '../../components/ProfileForm'
 import { recommendPackage, smePackage } from '@/workos/lib/sme-packages'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { completeAppOnboarding, updateAppProfile } from '@/workos/actions/appAuth'
 import { navigate } from '../../router'
 import { useMine, useStore, type Customer } from '../../store'
@@ -14,6 +14,12 @@ export default function Onboarding({ orderIntent = false }: { orderIntent?: bool
   const [f, setF] = useState<Partial<Customer>>({ goal7Days: me.customer.goal7Days, name: me.customer.businessName ?? '', contact: me.customer.contact, industry: me.customer.industry || '', taxId: me.customer.taxId, phone: me.customer.phone, channel: me.customer.channel })
   const [err, setErr] = useState('')
   const [saving, startSaving] = useTransition()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!saving) { setSlow(false); return }
+    const timer = setTimeout(() => setSlow(true), 4000)
+    return () => clearTimeout(timer)
+  }, [saving])
   const next = () => {
     if (step === 0) { if (!f.contact?.trim()) return setErr('Bạn cho Studio biết tên của bạn nhé.'); if (f.name?.trim() && f.name.trim().length < 2) return setErr('Tên doanh nghiệp cần ít nhất 2 ký tự hoặc để trống.'); if (f.taxId && !/^\d{10}(-\d{3})?$/.test(f.taxId)) return setErr('Mã số thuế gồm 10 số (hoặc 10 số kèm -xxx).'); setStep(1); return }
     if ((f.channel ?? 'email') !== 'email' && !/^0\d{9}$/.test(f.phone ?? '')) return setErr('Số điện thoại gồm 10 số, bắt đầu bằng 0.')
@@ -43,8 +49,9 @@ export default function Onboarding({ orderIntent = false }: { orderIntent?: bool
           {err && <p role="alert" className="text-[13px] text-red-600">{err}</p>}
           <div className="flex gap-2">
             {step === 1 && <Btn size="l" onClick={() => setStep(0)}><Icon name="back" size={14} /> Quay lại</Btn>}
-            <Btn type="submit" kind="primary" size="l" className="flex-1" disabled={saving}>{saving ? 'Đang lưu…' : step === 0 ? 'Tiếp tục' : 'Đặt việc đầu tiên'}</Btn>
+            <Btn type="submit" kind="primary" size="l" className="flex-1" disabled={saving} aria-busy={saving}>{saving && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}{saving ? 'Đang lưu…' : step === 0 ? 'Tiếp tục' : 'Đặt việc đầu tiên'}</Btn>
           </div>
+          {saving && slow && <p role="status" className="text-center text-[12.5px] text-ink-3">Máy chủ đang khởi động, có thể mất 15–20 giây. Vui lòng không tải lại trang.</p>}
           <button type="button" disabled={saving} onClick={() => startSaving(async () => {
             setErr('')
             try {

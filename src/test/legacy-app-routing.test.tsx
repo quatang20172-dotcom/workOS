@@ -51,6 +51,7 @@ vi.mock('@/workos/legacy/screens/admin/Finance', () => ({ default: (props: { sel
 vi.mock('@/workos/legacy/screens/admin/Services', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Services">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/admin/ResourceProducts', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ResourceProducts">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/admin/Settings', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Settings">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ResetPassword', () => ({ default: () => <div data-testid="ResetPassword" />, isPasswordRecoveryUrl: () => new URLSearchParams(location.search).get('reset') === '1' }))
 vi.mock('@/workos/legacy/screens/Login', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Login">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/client/Onboarding', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Onboarding">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/client/Plans', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Plans">{JSON.stringify(props)}</div> }))
@@ -182,5 +183,47 @@ describe('B22 portal entry points', () => {
     render(<App />)
     expect(screen.getByTestId('Onboarding').textContent).toContain('"orderIntent":true')
     expect(screen.queryByTestId('Packages')).toBeNull()
+  })
+})
+
+describe('B25 public routes and customer order counts', () => {
+  it('aliases #/dang-ky to sign-up and shows a 404 for unknown public routes', async () => {
+    window.history.replaceState(null, '', '/#/dang-ky')
+    render(<App />)
+    expect(screen.getByTestId('Login').textContent).toContain('"initialMode":"register"')
+    window.location.hash = '/khong-ton-tai'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Không tìm thấy trang' })).toBeTruthy())
+    expect(screen.getByRole('link', { name: 'Về trang chủ' }).getAttribute('href')).toBe('#/')
+    window.location.hash = '/bang-gia'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.getByTestId('Landing')).toBeTruthy())
+  })
+  it('opens the reset page for #/dat-lai-mat-khau and Supabase recovery links', () => {
+    window.history.replaceState(null, '', '/?reset=1#access_token=x&type=recovery')
+    render(<App />)
+    expect(screen.getByTestId('ResetPassword')).toBeTruthy()
+    cleanup()
+    window.history.replaceState(null, '', '/#/dat-lai-mat-khau')
+    render(<App />)
+    expect(screen.getByTestId('ResetPassword')).toBeTruthy()
+  })
+  it('labels the account security tab "Bảo mật" and counts quotes on the matching hub tab', () => {
+    state.db.session.admin = false
+    const quotes = state.db.quotes
+    state.db.quotes = [{ code: 'BG-1', customer: 'customer', status: 'sent' }] as never
+    window.history.replaceState(null, '', '/#/app/don-hang/don')
+    render(<App />)
+    const tabs = screen.getByRole('navigation', { name: 'Các mục trong trang' })
+    expect(tabs.querySelector('a[href="#/app/don-hang/bao-gia"]')!.textContent).toContain('1')
+    expect(tabs.querySelector('a[href="#/app/don-hang/don"]')!.textContent).toBe('Đơn')
+    state.db.quotes = quotes
+    cleanup()
+    window.history.replaceState(null, '', '/#/app/tai-khoan/bao-mat')
+    render(<App />)
+    const current = screen.getByRole('navigation', { name: 'Các mục trong trang' }).querySelector('a[aria-current="page"]')!
+    expect(current.textContent).toBe('Bảo mật')
+    expect(current.getAttribute('href')).toBe('#/app/tai-khoan/bao-mat')
+    expect(screen.getByTestId('PasswordPage')).toBeTruthy()
   })
 })

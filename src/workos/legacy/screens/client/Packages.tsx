@@ -23,7 +23,7 @@ export default function Packages() {
           <p className="text-sm">Thành phần: {pack.components.map(c => c === 'post' ? 'Nội dung và thiết kế social' : c === 'qc' ? 'Kiểm tra chất lượng' : 'Landing page').join(' + ')}</p>
           <ul className="list-disc pl-5 text-sm">{(service.deliverables?.map(d => d.label) ?? pack.deliverables).map(d => <li key={d}>{d}</li>)}</ul>
           <p>{vnd(service.basePrice)} · Cọc {vnd(Math.round(service.basePrice * pack.depositPct / 100))} ({pack.depositPct}%)</p>
-          <p className="text-sm">Mục tiêu {service.slaDays ?? pack.slaDays} ngày · {service.includedRevisions} vòng sửa</p>
+          <p className="text-sm">Mục tiêu {service.slaDays ?? pack.slaDays} ngày · {service.includedRevisions} lượt sửa</p>
           <Btn kind="primary" onClick={() => setSelected(service.code)}>Chọn gói</Btn>
         </article>
       })}
@@ -32,6 +32,6 @@ export default function Packages() {
       <table className="w-full text-sm text-left"><caption className="text-left py-2">So sánh gói dịch vụ</caption><thead><tr>{['Gói', 'Giá VND', 'Cọc 50%', 'Ngày mục tiêu', 'Vòng sửa'].map(h => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead>
       <tbody>{packages.map(s => <tr key={s.code} className="border-t border-line"><th className="p-2">{s.name}</th><td className="p-2">{vnd(s.basePrice)}</td><td className="p-2">{vnd(Math.round(s.basePrice / 2))}</td><td className="p-2">{s.slaDays}</td><td className="p-2">{s.includedRevisions}</td></tr>)}</tbody></table>
     </div>}
-    {selected && packages.some(p => p.code === selected) && <CreateBriefQuote key={selected} serviceCode={selected} onClose={() => setSelected('')} />}
+    {selected && packages.some(p => p.code === selected) && <CreateBriefQuote key={selected} serviceCode={selected} onClose={() => setSelected('')} closeLabel="Quay lại" />}
   </Page>
 }

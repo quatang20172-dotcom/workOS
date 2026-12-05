@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client'
+import { SIGNUP_CONFIRM_NOTICE, resetRequestErrorMessage, signUpErrorMessage } from '@/workos/lib/auth-errors'
 import type * as S from '../server/actions/appAuth'
 import { rpc, setClientLocalToken } from '../rpc.functions'
 import type { AppAuthResult, LocalAuthAttemptResult } from '../server/actions/appAuth'
@@ -50,9 +51,26 @@ export async function registerAppUser(input: { email: string; password: string; 
     password: input.password,
     options: { emailRedirectTo: window.location.origin, data: { name, ...(businessName ? { businessName } : {}) } },
   })
-  if (error) return { ok: false, error: /registered|exists/i.test(error.message) ? 'Email này đã có tài khoản.' : 'Chưa thể tạo tài khoản. Vui lòng thử lại.' }
-  if (!data.session) return { ok: false, error: 'Đã tạo tài khoản. Vui lòng mở email xác nhận rồi quay lại đăng nhập.' }
+  if (error) {
+    console.warn('[auth] sign-up failed:', error.status ?? '', (error as { code?: string }).code ?? '', error.message)
+    return { ok: false, error: signUpErrorMessage(error as { message?: string; code?: string; status?: number }) }
+  }
+  // With email confirmation on, Supabase hides duplicates by returning a user without identities.
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { ok: false, error: signUpErrorMessage({ code: 'user_already_exists' }) }
+  if (!data.session) return { ok: false, error: SIGNUP_CONFIRM_NOTICE }
   return rpc<AppAuthResult>('appAuth', 'loginAppUser', [{}])
+}
+
+/** Sends a Supabase password-reset link; the link opens /?reset=1 (Supabase appends its tokens as a #fragment), which renders the reset page. */
+export async function requestPasswordReset(email: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const value = email.trim().toLowerCase()
+  if (!emailPattern.test(value)) return { ok: false, error: 'Email chưa đúng định dạng.' }
+  const { error } = await supabase.auth.resetPasswordForEmail(value, { redirectTo: `${window.location.origin}/?reset=1` })
+  if (error) {
+    console.warn('[auth] reset request failed:', error.status ?? '', (error as { code?: string }).code ?? '', error.message)
+    return { ok: false, error: resetRequestErrorMessage(error as { message?: string; code?: string; status?: number }) }
+  }
+  return { ok: true }
 }
 
 export async function logoutAppUser() {

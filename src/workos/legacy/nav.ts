@@ -54,7 +54,7 @@ export const CLIENT_NAV: NavItem[] = [
   item('don-hang', 'Đơn hàng', 'Không gian làm việc', 'file', [tab('don', 'Đơn', 'Orders'), tab('bao-gia', 'Báo giá', 'Quotes'), tab('viec-qua-chat', 'Việc qua chat', 'WorkRequests')]),
   item('chat', 'Trợ lý', 'Không gian làm việc', 'chat', []),
   item('thuong-hieu', 'Thương hiệu', 'Không gian làm việc', 'file', []),
-  item('tai-khoan', 'Tài khoản', 'Không gian làm việc', 'user', [tab('ho-so', 'Hồ sơ', 'Account'), tab('goi-thang', 'Gói tháng', 'Plans'), tab('bao-mat', 'Mật khẩu', 'PasswordPage')]),
+  item('tai-khoan', 'Tài khoản', 'Không gian làm việc', 'user', [tab('ho-so', 'Hồ sơ', 'Account'), tab('goi-thang', 'Gói tháng', 'Plans'), tab('bao-mat', 'Bảo mật', 'PasswordPage')]),
 ].map(n => ({ ...n, href: n.href.replace('/admin', '/app') }))
 
 const roleSections: Record<StaffRole, string[]> = {

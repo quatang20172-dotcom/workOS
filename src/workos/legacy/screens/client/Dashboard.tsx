@@ -8,15 +8,21 @@ import { Avatar, Bar, Box, Btn, Empty, Icon, Page, PageHead, StatusDot, day, lef
 export function todosOf(db: Mine) {
   const out: { id: string; title: string; sub: string; cta: string; href: string; tone: 'accent' | 'warn' }[] = []
   for (const o of db.orders) {
-    if (o.job === 'client_review') out.push({ id: o.code + 'r', title: `Duyệt bản nháp ${findService(o.service)!.short.toLowerCase()} v${o.version}`, sub: `${o.code} · ${o.brand}`, cta: 'Xem bản nháp', href: `#/app/don-hang/${o.code}/ban-nhap`, tone: 'accent' })
+    if (o.job === 'client_review') out.push({ id: o.code + 'r', title: `Duyệt bản nháp ${findService(o.service)!.name.toLocaleLowerCase("vi-VN")} v${o.version}`, sub: `${o.code} · ${o.brand}`, cta: 'Xem bản nháp', href: `#/app/don-hang/${o.code}/ban-nhap`, tone: 'accent' })
     if (o.status === 'awaiting_deposit' || o.status === 'awaiting_final') {
       const p = db.payments.find((x) => x.orderCode === o.code && x.status === 'pending')
       const amt = o.status === 'awaiting_deposit' ? o.price.depositAmount : o.price.total - o.paid
-      out.push({ id: o.code + 'p', title: o.status === 'awaiting_deposit' ? `Thanh toán cọc ${findService(o.service)!.short.toLowerCase()}` : 'Thanh toán phần còn lại để mở tệp gốc', sub: `${o.code} · ${vnd(amt)}${p ? ' · mã QR ' + left(p.expiresAt - Date.now()) : ''}`, cta: 'Thanh toán', href: p ? `#/app/thanh-toan/${p.id}` : `#/app/don-hang/${o.code}/thanh-toan`, tone: 'warn' })
+      out.push({ id: o.code + 'p', title: o.status === 'awaiting_deposit' ? `Thanh toán cọc ${findService(o.service)!.name.toLocaleLowerCase("vi-VN")}` : 'Thanh toán phần còn lại để mở tệp gốc', sub: `${o.code} · ${vnd(amt)}${p ? ' · mã QR ' + left(p.expiresAt - Date.now()) : ''}`, cta: 'Thanh toán', href: p ? `#/app/thanh-toan/${p.id}` : `#/app/don-hang/${o.code}/thanh-toan`, tone: 'warn' })
     }
   }
-  for (const q of db.quotes) if (q.status === 'sent') out.push({ id: q.code, title: `Xem báo giá ${findService(q.service)!.short.toLowerCase()}`, sub: `${q.code} · ${vnd(q.price.total)} · ${left(q.expiresAt - Date.now())}`, cta: 'Xem báo giá', href: `#/app/bao-gia/${q.code}`, tone: 'accent' })
+  for (const q of db.quotes) if (q.status === 'sent') out.push({ id: q.code, title: `Xem báo giá ${findService(q.service)!.name.toLocaleLowerCase("vi-VN")}`, sub: `${q.code} · ${vnd(q.price.total)} · ${left(q.expiresAt - Date.now())}`, cta: 'Xem báo giá', href: `#/app/bao-gia/${q.code}`, tone: 'accent' })
   return out
+}
+
+/** Only asks for profile fields that are really empty (B25: industry already saved must not be asked again). */
+export function missingProfile(customer: { industry?: string; phone?: string }) {
+  const missing = [!customer.industry?.trim() && 'ngành', !customer.phone?.trim() && 'số điện thoại'].filter(Boolean) as string[]
+  return missing.length ? `Bổ sung ${missing.join(' và ')} để Studio tư vấn đúng nhu cầu.` : ''
 }
 
 export default function Dashboard() {
@@ -38,7 +44,7 @@ export default function Dashboard() {
         end={<Btn kind="primary" onClick={() => navigate('/app/dat-viec')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>}
       />
       <PendingWork customer />
-      {(!db.customer.industry || !db.customer.phone) && <Box title="Hoàn tất hồ sơ"><p className="p-4 text-sm">Bổ sung ngành và số điện thoại để Studio tư vấn đúng nhu cầu. <a className="text-accent underline" href="#/app/tai-khoan/ho-so">Cập nhật hồ sơ</a></p></Box>}
+      {missingProfile(db.customer) && <Box title="Hoàn tất hồ sơ"><p className="p-4 text-sm">{missingProfile(db.customer)} <a className="text-accent underline" href="#/app/tai-khoan/ho-so">Cập nhật hồ sơ</a></p></Box>}
 
       <Box title="Việc cần bạn làm" count={todos.length}>
         {todos.length === 0 ? (

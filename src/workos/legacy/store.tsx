@@ -3,6 +3,8 @@ import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATALOG, hydrateCatalog, findPlan, findService, personas, QC_CHECKS, type PersonaId, type Service, type ServiceCode } from './lib/catalog'
 import { emptyIntake, nextReply, type IntakeState } from './lib/intake'
+import { statusReply, type StatusLink } from './lib/assistant-status'
+import { mergeDerivedNotifs, rememberReadNotifs } from './lib/derived-notifs'
 import { price, type PriceResult } from './lib/pricing'
 import { JOB_STAGE_LABELS, transition, type JobEvent, type JobState } from './lib/job-machine'
 import { adapterFor } from './lib/runtime'
@@ -59,7 +61,7 @@ export interface Payment {
   amount: number; ref: string; status: 'pending' | 'paid' | 'expired'; createdAt: number; expiresAt: number; paidAt?: number
   resourceSlug?: string; resourceName?: string
 }
-export interface Msg { id: string; from: 'ai' | 'me' | 'owner'; text: string; t: number; quoteCode?: string; chips?: string[]; resources?: ResourceRecommendation[] }
+export interface Msg { id: string; from: 'ai' | 'me' | 'owner'; text: string; t: number; quoteCode?: string; chips?: string[]; resources?: ResourceRecommendation[]; links?: StatusLink[] }
 export interface Thread { id: string; customer: string; messages: Msg[]; intake: IntakeState; handoff: boolean; takeover: boolean; unread: number; note: string }
 export interface Notif { id: string; t: number; text: string; href: string; read: boolean; forAdmin?: boolean; customer?: string; provider?: string }
 export interface Customer {
@@ -188,7 +190,7 @@ function makePayment(d: DB, customer: string, kind: PaymentKind, amount: number,
   d.payments.unshift(p)
   return p
 }
-function notify(d: DB, text: string, href: string, opt: { forAdmin?: boolean; customer?: string; provider?: string } = {}) {
+function notify(d: DB, text: string, href: string, opt: { forAdmin?: boolean; customer?: string; provider?: string; id?: string } = {}) {
   d.notifs.unshift({ id: uid(), t: Date.now(), text, href, read: false, ...opt })
 }
 /** Hành động rủi ro mà mỗi loại việc chạm tới khi gần xong. */
@@ -672,6 +674,7 @@ function useStoreImpl() {
       const previous = d.threads.find((item) => item.id === id || item.customer === id)
       const hydrated: Thread = { ...snapshot.thread, intake: previous?.intake ?? emptyIntake() }
       d.threads = [hydrated, ...d.threads.filter((item) => item.id !== id && item.customer !== id)]
+      d.notifs = mergeDerivedNotifs(d.notifs, id, d.quotes.filter((quote) => quote.customer === id), d.orders.filter((order) => order.customer === id), (code) => findService(code).name)
     })
   }, [commit])
 
@@ -770,11 +773,13 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
                 text: `Em tìm thấy ${recommendations.length} coupon đang còn mã phù hợp trong kho tài nguyên. Giá và điều kiện bên dưới lấy trực tiếp từ hệ thống; mã chỉ được cấp sau khi thanh toán.`,
                 state: th.intake,
               }
-            : nextReply(t, th.intake, activeServices(d))
+            : statusReply(t, th.intake, { quotes: d.quotes.filter((q) => q.customer === me), orders: d.orders.filter((o) => o.customer === me), services: activeServices(d) })
+              ?? nextReply(t, th.intake, activeServices(d))
           assistantText = r.text
           handoff = Boolean(r.handoff)
           th.intake = r.state
-          const msg: Msg = { id: uid(), from: 'ai', text: r.text, t: Date.now(), chips: r.chips, resources: recommendations.length ? recommendations : undefined }
+          const extra = r as { quoteCode?: string; links?: StatusLink[] }
+          const msg: Msg = { id: uid(), from: 'ai', text: r.text, t: Date.now(), chips: r.chips, resources: recommendations.length ? recommendations : undefined, quoteCode: extra.quoteCode, links: extra.links }
           if (r.readyToQuote && findService(r.state.service!).briefForm) {
             assistantText = 'Bạn mở mục Báo giá → Yêu cầu báo giá để điền brief theo dịch vụ, chọn thương hiệu và tải tư liệu nhé.'
             msg.text = assistantText
@@ -784,7 +789,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
             msg.quoteCode = q.code
             quoteCode = q.code
             quoteInput = { code: q.code, serviceCode: q.service, brand: q.brand, brief: q.style, options: q.options, rush: q.rush }
-            notify(d, `Báo giá ${q.code} đã sẵn sàng`, `#/app/bao-gia/${q.code}`, { customer: me })
+            notify(d, `Báo giá ${q.code} đã sẵn sàng`, `#/app/bao-gia/${q.code}`, { customer: me, id: `d:quote:${q.code}` })
             notify(d, `${customerName(d, me)} nhận báo giá ${q.code} · ${vndS(q.price.total)}`, '#/admin/don-hang', { forAdmin: true })
           }
           if (r.handoff) { th.handoff = true; th.unread++; notify(d, `${customerName(d, me)} cần chuyên viên trả lời`, `#/admin/hop-thu/${me}`, { forAdmin: true }) }
@@ -800,7 +805,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
       commit((d) => {
         const th = thread(d, d.me)
         th.intake = emptyIntake(); th.handoff = false
-        th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Dạ, mình bắt đầu yêu cầu mới nhé. Bạn cần làm gì ạ?', chips: activeServices(d).map((c) => c.short) })
+        th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Dạ, mình bắt đầu yêu cầu mới nhé. Bạn cần làm gì ạ?', chips: activeServices(d).map((c) => c.name) })
       })
     },
     ownerSend(threadId: string, text: string, quoteCode?: string) {
@@ -1108,7 +1113,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
     /** Chuyên viên soạn kiến thức giúp khách — luôn ở trạng thái đề xuất, khách tự duyệt. */
     staffSuggest(customer: string, item: { kind: KItem['kind']; title: string; body: string }) { commit((d) => { d.sales.find((x) => x.customer === customer)!.knowledge.unshift({ ...item, id: uid(), t: Date.now(), comments: [], status: 'proposed', source: 'studio' }); notify(d, `Studio đề xuất kiến thức mới: ${item.title}`, '#/app/agent/kien-thuc', { customer }); audit(d, 'admin', 'sales', `Đề xuất kiến thức “${item.title}”`, customer) }) },
 
-    readNotifs(admin: boolean) { commit((d) => d.notifs.forEach((n) => { if (admin ? n.forAdmin : !n.forAdmin && !n.provider && n.customer === d.me) n.read = true })) },
+    readNotifs(admin: boolean) { commit((d) => { d.notifs.forEach((n) => { if (admin ? n.forAdmin : !n.forAdmin && !n.provider && n.customer === d.me) n.read = true }); if (!admin) rememberReadNotifs(d.me, d.notifs.filter((n) => n.read && n.customer === d.me).map((n) => n.id)) }) },
     readProviderNotifs() { commit((d) => d.notifs.forEach((n) => { if (n.provider === d.session.provider) n.read = true })) },
     reset(empty = false) { const d = seed(empty); if (!empty) { d.session.admin = ref.current.session.admin; d.session.staff = ref.current.session.staff; d.session.provider = ref.current.session.provider } ref.current = d; setDb(d) },
   }

@@ -39,6 +39,7 @@ import Services from './screens/admin/Services'
 import ResourceProducts from './screens/admin/ResourceProducts'
 import Settings from './screens/admin/Settings'
 import Login from './screens/Login'
+import ResetPassword, { isPasswordRecoveryUrl } from './screens/ResetPassword'
 import Onboarding from './screens/client/Onboarding'
 import Plans from './screens/client/Plans'
 import Account from './screens/client/Account'
@@ -70,6 +71,13 @@ function NotFound() {
   return <div className="p-10 grid gap-2 justify-items-start"><h1 className="text-xl">Không tìm thấy trang</h1><a href="#/app" className="text-accent text-[13px] font-medium">Về tổng quan</a></div>
 }
 
+// Hash routes that render the public landing page (anchors such as #/bang-gia scroll inside it).
+const PUBLIC_LANDING_ROUTES = new Set(['', 'trang-chu', 'bang-gia', 'dich-vu', 'mau', 'quy-trinh', 'cau-hoi', 'faq', 'lien-he', 'mau-san-pham', 'duyet-boi-nguoi'])
+
+function PublicNotFound() {
+  return <main className="min-h-dvh grid place-items-center p-6"><div className="grid gap-3 justify-items-center text-center max-w-sm"><p className="font-mono text-xs text-ink-3">404</p><h1 className="text-xl">Không tìm thấy trang</h1><p className="text-sm text-ink-3">Đường dẫn có thể đã thay đổi hoặc gõ chưa đúng.</p><div className="flex flex-wrap gap-2 justify-center"><a href="#/" className="inline-flex min-h-11 items-center rounded-r bg-accent px-4 text-sm font-medium text-white">Về trang chủ</a><a href="#/dang-nhap" className="inline-flex min-h-11 items-center rounded-r border border-line px-4 text-sm">Đăng nhập</a></div></div></main>
+}
+
 export function Router() {
   const r = useRoute()
   const { db } = useStore()
@@ -84,7 +92,9 @@ export function Router() {
     if (r[0] === 'app' && db.session.admin) navigate('/admin')
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
+  if (r[0] === 'dat-lai-mat-khau' || isPasswordRecoveryUrl()) return <ResetPassword />
   if (r[0] === 'doi-mat-khau') return <PasswordPage />
+  if (r[0] === 'dang-ky') return <Login key="register" initialMode="register" />
   if (r[0] === 'dang-nhap') return <Login key={r[1] ?? 'login'} initialMode={r[1] === 'dat-viec' ? 'register' : 'login'} orderIntent={r[1] === 'dat-viec'} />
   if (r[0] === 'tai-nguyen') return <Resources selectedSlug={r[1]} />
   if (r[0] === 'dieu-khoan') return <Legal kind="terms" />
@@ -94,7 +104,7 @@ export function Router() {
   if (r[0] === 'doi-tac') return db.session.provider ? <ModulePartners partner section={r[1] ?? ''} selected={r[1] === 'viec' ? r[2] : undefined} /> : <Login portal="partner" />
   if (r[0] === 'agent') return r[1] !== 'dang-nhap' && (db.session.agent || db.session.admin && canStaff(db, 'agents.read')) ? <ModuleAgentConsole id={r[1]} /> : <Login portal="agent" />
   if (r[0] === 'cua-hang') return r[1] !== 'dang-nhap' && db.session.client.loggedIn && !db.session.agent ? <ShopInvoices /> : <Login portal="shop" />
-  if (r[0] !== 'app' && r[0] !== 'admin') return <Landing />
+  if (r[0] !== 'app' && r[0] !== 'admin') return r[0] && !r[0].includes('=') && !PUBLIC_LANDING_ROUTES.has(r[0]) ? <PublicNotFound /> : <Landing />
 
   if (r[0] === 'admin') {
     if (r[1] === 'dang-nhap' || !db.session.admin) return <Login admin />
@@ -150,7 +160,7 @@ export function Router() {
     : a === 'chat' ? <Chat request={id} />
     : a === 'bao-gia' ? (id ? <QuoteDetail code={id} /> : <Quotes />)
     : a === 'thanh-toan' && id ? <Payment id={id} />
-    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' || id === 'viec-qua-chat' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : id === 'viec-qua-chat' ? <WorkRequests selectedId={tab} /> : <Orders />}</HubPage> : <OrderDetail code={id} tab={tab} />)
+    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' || id === 'viec-qua-chat' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={orderHubTabs(db)} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : id === 'viec-qua-chat' ? <WorkRequests selectedId={tab} /> : <Orders />}</HubPage> : <OrderDetail code={id} tab={tab} />)
     : a === 'agent' ? <ModuleSales />
     : a === 'dat-viec' ? <NewWork key={id ?? ''} code={id} />
     : a === 'goi' ? <Plans />
@@ -161,6 +171,17 @@ export function Router() {
   return <Shell active={a ?? ''}>{v}</Shell>
 }
 
+
+/** Customer "Đơn hàng" counts, shared by the sidebar badge and the hub tabs so both always show the same numbers. */
+export function customerOrderCounts(db: { me: string; orders: { customer: string; job: string; status: string }[]; quotes: { customer: string; status: string }[] }) {
+  const orders = db.orders.filter(o => o.customer === db.me).filter(o => o.job === 'client_review' || o.status === 'awaiting_deposit' || o.status === 'awaiting_final').length
+  const quotes = db.quotes.filter(q => q.customer === db.me && q.status === 'sent').length
+  return { orders, quotes, total: orders + quotes }
+}
+function orderHubTabs(db: Parameters<typeof customerOrderCounts>[0]) {
+  const counts = customerOrderCounts(db)
+  return CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs.map(tab => ({ ...tab, count: tab.slug === 'don' ? counts.orders : tab.slug === 'bao-gia' ? counts.quotes : undefined }))
+}
 
 function AttentionHub({ tabs, value, children }: { tabs: NavTab[]; value: string; children: ReactNode }) {
   const { db } = useStore()
@@ -181,8 +202,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
   const { data: pendingWork } = usePendingWork()
   const pendingCount = pendingWork?.items.filter(item => !admin || item.responsible === pendingWork?.userId).length ?? 0
   const [more, setMore] = useState(false)
-  const needAction = me.orders.filter((o) => o.job === 'client_review' || o.status === 'awaiting_deposit' || o.status === 'awaiting_final').length
-  const openQuotes = me.quotes.filter((q) => q.status === 'sent').length
+  const orderCounts = customerOrderCounts(db)
   const termsReq = db.sales.filter((a) => a.termsRequested).length
   const newLeads = me.sales?.leads.filter((l) => l.status === 'new').length ?? 0
   const overdue = db.orders.filter(o => o.status === 'active' && !['accepted', 'completed'].includes(o.job) && o.dueAt < Date.now()).length
@@ -203,7 +223,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
   const navDB = { ...db, ...utilities }
   const counts: Record<string, number> = admin
     ? { 'hop-thu': pendingCount, viec: overdue, 'khach-hang': termsReq }
-    : { '': pendingCount, 'don-hang': needAction + openQuotes, agent: newLeads }
+    : { '': pendingCount, 'don-hang': orderCounts.total, agent: newLeads }
   const flat = menuFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))
   const groups: [string, NavItem[]][] = [...new Set(flat.map(n => n.group))].map(g => [g, flat.filter(n => n.group === g)])
   const tabs = mobileTabsFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))

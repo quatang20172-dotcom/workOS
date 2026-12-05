@@ -318,7 +318,7 @@ export async function persistStaffQuote(input: QuoteInput & { customerID: string
       conversation: conversation.id,
       customer: customer.id,
       sender: 'owner',
-      text: 'Em gửi chị báo giá theo trao đổi nhé:',
+      text: 'Studio gửi bạn báo giá theo trao đổi nhé:',
       quote: quote.id,
     },
     context: { trustedSender: 'owner' },
