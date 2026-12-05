@@ -298,11 +298,16 @@ function Bell({ admin }: { admin: boolean }) {
     : db.notifs.filter((n) => !n.forAdmin && n.customer === db.me)
   const list = notifications.slice(0, 8)
   const unread = notifications.filter((n) => !n.read).length
+  const route = useRoute().join('/')
+  // Close on navigation and Esc, so the popover never lingers over the next screen.
+  useEffect(() => { setOpen(false) }, [route])
   useEffect(() => {
     if (!open) return
     const on = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     addEventListener('mousedown', on)
-    return () => removeEventListener('mousedown', on)
+    addEventListener('keydown', esc)
+    return () => { removeEventListener('mousedown', on); removeEventListener('keydown', esc) }
   }, [open])
   return (
     <div className="relative" ref={box}>

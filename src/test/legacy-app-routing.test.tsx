@@ -227,3 +227,39 @@ describe('B25 public routes and customer order counts', () => {
     expect(screen.getByTestId('PasswordPage')).toBeTruthy()
   })
 })
+
+describe('B26 admin quotes, search and bell', () => {
+  const quote = { code: 'BG-C97FF07F', customer: 'c1', service: 'logo', brand: 'Hark Test', status: 'sent', createdAt: Date.now() - 60_000, expiresAt: Date.now() + 3600_000, price: { total: 990_000, depositAmount: 495_000 } }
+  beforeEach(() => {
+    state.db.quotes = [quote] as never
+    state.db.customers = [{ id: 'c1', name: 'Hark Test', contact: 'Khách', email: 'e2e@example.com', phone: '', createdAt: Date.now() - 120_000 }] as never
+    localStorage.clear()
+  })
+  afterEach(() => { state.db.quotes = []; state.db.customers = [] })
+  it('finds a quote code in global search and opens the admin quote page', () => {
+    render(<App />)
+    fireEvent.focus(screen.getByRole('searchbox'))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'BG-C97FF07F' } })
+    expect(screen.getByRole('link', { name: /BG-C97FF07F · Báo giá Hark Test · Đang chờ/ })).toHaveAttribute('href', '#/admin/bao-gia/BG-C97FF07F')
+  })
+  it('aliases #/admin/san-xuat/viec to the jobs board instead of a stale 404', async () => {
+    window.history.replaceState(null, '', '/#/admin/san-xuat/viec')
+    render(<App />)
+    await waitFor(() => expect(window.location.hash).toBe('#/admin/viec/bang-viec'))
+    expect(screen.getByTestId('Jobs')).toBeTruthy()
+  })
+  it('shows derived admin notifications, marks them read and closes on Esc and navigation', async () => {
+    render(<App />)
+    const bell = screen.getByRole('button', { name: 'Thông báo, 2 tin mới' })
+    fireEvent.click(bell)
+    expect(screen.getByRole('link', { name: /Báo giá mới BG-C97FF07F/ })).toHaveAttribute('href', '#/admin/bao-gia/BG-C97FF07F')
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }))
+    expect(screen.getByRole('button', { name: 'Thông báo' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByText('Xem tất cả ở Tổng quan')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }))
+    window.location.hash = '/admin/khach-hang/danh-sach'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.queryByText('Xem tất cả ở Tổng quan')).toBeNull())
+  })
+})
