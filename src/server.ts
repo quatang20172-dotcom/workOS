@@ -60,6 +60,10 @@ export default {
         { status: 200 },
       );
     }
+    if (url.pathname === "/api/mcp") {
+      const { handleMcpRequest } = await import("./workos/server/mcp.server");
+      return await handleMcpRequest(request);
+    }
     if (request.method === "POST" && url.pathname === "/api/webhooks/payment") {
       const { handlePaymentWebhookRequest } = await import("./workos/server/payment-webhook.server");
       return await handlePaymentWebhookRequest(request);
