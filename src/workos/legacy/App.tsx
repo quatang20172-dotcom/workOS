@@ -1,3 +1,4 @@
+import { KnowledgeLibrary } from './components/KnowledgeLibrary'
 import Workflows from './screens/admin/Workflows'
 import Profile from './screens/Profile'
 import ProfileMenu from './components/ProfileMenu'
@@ -21,7 +22,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { navigate, useRoute } from './router'
 import { canStaff, StoreProvider, useMine, useStore } from './store'
 import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
-import { Btn, HubPage, CountBadge, Icon, when } from './ui'
+import { Btn, Page, HubPage, CountBadge, Icon, when } from './ui'
 import Landing from './screens/Landing'
 import Legal from './screens/Legal'
 import Dashboard from './screens/client/Dashboard'
@@ -164,6 +165,7 @@ export function Router() {
       : key === 'Reports' ? <Reports />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />
+      : key === 'KnowledgeLibrary' ? <KnowledgeLibrary />
       : key === 'Settings' ? <Settings section={selectedTab.slug} /> : key === 'Team' ? <Team /> : <NotFound />
     return <Shell admin active={a}>{a === 'hop-thu'
       ? <AttentionHub tabs={tabs} value={selectedTab.slug}>{content}</AttentionHub>
@@ -184,7 +186,8 @@ export function Router() {
     : a === 'dat-viec' ? <NewWork key={id ?? ''} code={id} />
     : a === 'goi' ? <Plans />
     : a === 'tai-nguyen' ? <Resources embedded selectedSlug={id} />
-    : a === 'thuong-hieu' ? <BrandKits />
+    : a === 'thuong-hieu' ? <><BrandKits /><div className="px-4 pb-6"><a className="text-sm underline" href="#/app/kien-thuc">Kiến thức thương hiệu cho trợ lý AI →</a></div></>
+    : a === 'kien-thuc' ? <Page><KnowledgeLibrary portal /></Page>
     : a === 'tai-khoan' ? <HubPage title="Tài khoản" base="#/app/tai-khoan" tabs={CLIENT_NAV.find(n => n.id === 'tai-khoan')!.tabs} value={id ?? 'ho-so'}>{!id || id === 'ho-so' ? <Account /> : id === 'goi-thang' ? <Plans /> : id === 'bao-mat' ? <PasswordPage /> : <NotFound />}</HubPage>
     : <NotFound />
   return <Shell active={a ?? ''}>{v}</Shell>

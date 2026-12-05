@@ -1,4 +1,5 @@
 import { AgentImprovementPanel } from './AgentImprovementPanel'
+import { KnowledgeLibrary } from './KnowledgeLibrary'
 import { useState } from 'react'
 import { runAgent, saveAgentConfig, setDefaultAgent, type AgentConfig } from '@/workos/actions/modules'
 import type { ModuleSnapshot } from '@/workos/lib/modules'
@@ -10,7 +11,7 @@ import { AgentCostReport } from './AgentCostReport'
 import { moduleArea, moduleField } from './ModuleWorkspace'
 import { useUnsavedSettings } from './useUnsavedSettings'
 import { agentSummary } from '@/workos/lib/agent-settings'
-const tabs = ['Cấu hình', 'Chạy thử', 'Lịch sử chạy', 'Bộ nhớ', 'Chi phí', 'Phản hồi', 'Đề xuất', 'Bài kiểm tra', 'Phiên bản']
+const tabs = ['Cấu hình', 'Chạy thử', 'Lịch sử chạy', 'Bộ nhớ', 'Chi phí', 'Phản hồi', 'Đề xuất', 'Bài kiểm tra', 'Phiên bản', 'Kiến thức']
 export function AgentSettingsDetail({ agent, data, reload }: { agent: AgentConfig; data: ModuleSnapshot; reload: () => Promise<unknown> }) {
   const [tab, setTab] = useState(0)
   const [draft, setDraft] = useState(agent)
@@ -50,7 +51,8 @@ export function AgentSettingsDetail({ agent, data, reload }: { agent: AgentConfi
     </fieldset><AgentToolsPanel agents={[agent]} /></div>}
     {tab === 1 && <div className="grid gap-3 mt-4"><label className="grid gap-2 text-sm">Prompt mẫu<textarea className={moduleArea} rows={6} value={prompt} onChange={e => setPrompt(e.target.value)} /></label><p className="text-xs">Lượt thử thực thi thật qua máy chủ và quyền công cụ đã cấp; có thể phát sinh phí. Không có đơn: biến thương hiệu/dịch vụ sẽ ghi chưa có dữ liệu.</p><Btn disabled={busy || !agent.enabled || !prompt.trim() || !data.permissions.includes('work.manage')} onClick={() => { if (window.confirm('Chạy thử thật với quyền công cụ hiện tại? Có thể phát sinh chi phí nhà cung cấp.')) void perform(async () => { const result = await runAgent({ agent: agent.id, input: prompt }); setOutput(result.output || result.error); setNotice('Đã gửi lượt chạy. Xem chi phí được ghi nhận tại tab Chi phí; số liệu chưa có sẽ được đánh dấu thiếu.') }) }}>Xác nhận và chạy thử</Btn>{output && <pre className="whitespace-pre-wrap break-words text-sm">{output}</pre>}</div>}
     {tab === 2 && <ul className="grid gap-3 mt-4">{!ownRuns.length && <li>Chưa có lượt chạy.</li>}{ownRuns.map(r => <li key={r.id} className="border-b border-line pb-3 text-sm"><p>{new Date(r.createdAt).toLocaleString('vi-VN')} · {{ running: 'Đang chạy', completed: 'Hoàn tất', failed: 'Lỗi', canceled: 'Đã hủy' }[r.status]} · Đơn: {r.order ?? 'Không gắn đơn'}</p><p>{r.remoteCostUsd !== undefined ? `$${r.remoteCostUsd}` : r.cost ? `${r.cost.credits} credit (${r.cost.source === 'estimated' ? 'ước tính' : 'xác nhận'})` : 'Chi phí chưa xác nhận'}</p><details><summary>Kết quả / lỗi</summary><p className="whitespace-pre-wrap break-words">{r.output || r.error || 'Đang chờ'}</p></details></li>)}</ul>}
-    {tab >= 5 && <AgentImprovementPanel key={agent.id} agent={agent.id} tab={tab - 5} manage={canManage} />}
+    {tab >= 5 && tab < 9 && <AgentImprovementPanel key={agent.id} agent={agent.id} tab={tab - 5} manage={canManage} />}
+    {tab === 9 && <KnowledgeLibrary agentId={agent.id} />}
     {tab === 3 && <AgentMemoryPanel data={scoped} />}{tab === 4 && <AgentCostReport agent={agent.id} />}
   </DetailLayout>
 }

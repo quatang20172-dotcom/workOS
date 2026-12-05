@@ -1,4 +1,5 @@
 import * as agentImprovement from './actions/agentImprovement'
+import * as knowledge from './actions/knowledge'
 import * as workflow from './actions/workflow'
 import * as profile from './actions/profile'
 import { withNotificationEvents } from './notification-action-hooks.server'
@@ -31,4 +32,4 @@ import * as billing from './actions/billing'
 import * as workforce from './actions/workforce'
 import * as operations from './actions/operations'
 
-export const registry: Record<string, Record<string, unknown>> = { agentImprovement, legal, workflow: withNotificationEvents('workflow', workflow), profile, postCompletion, adminSettings, reviewLinks, productionPlanning, dataRequests, pendingWork, brief, brand, appAuth, aiFeedback, resourceAdmin, commerce: withNotificationEvents('commerce', commerce), conversation, payment: withNotificationEvents('payment', payment), resources, review, reviewRounds: withNotificationEvents('reviewRounds', reviewRounds), snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations, notificationOutbox }
+export const registry: Record<string, Record<string, unknown>> = { knowledge, agentImprovement, legal, workflow: withNotificationEvents('workflow', workflow), profile, postCompletion, adminSettings, reviewLinks, productionPlanning, dataRequests, pendingWork, brief, brand, appAuth, aiFeedback, resourceAdmin, commerce: withNotificationEvents('commerce', commerce), conversation, payment: withNotificationEvents('payment', payment), resources, review, reviewRounds: withNotificationEvents('reviewRounds', reviewRounds), snapshot, staff, catalog, modules, delivery, agentMemory, workforce, billing, operations, notificationOutbox }

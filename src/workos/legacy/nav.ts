@@ -41,6 +41,7 @@ export const ADMIN_NAV: NavItem[] = [
   item('agent', 'Studio AI', 'Hệ thống', 'spark', [
     tab('agent', 'Trợ lý AI', 'ModuleAgents', 'agents.read'),
     tab('ket-noi', 'Kết nối', 'ModuleAgentsRuntime', 'agents.read'),
+    tab('kien-thuc', 'Kiến thức', 'KnowledgeLibrary', 'agents.read'),
   ]),
   item('cai-dat', 'Cài đặt', 'Hệ thống', 'shield', [
     tab('doanh-nghiep', 'Studio', 'Settings', 'settings.manage'),
