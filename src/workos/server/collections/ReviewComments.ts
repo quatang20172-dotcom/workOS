@@ -1,3 +1,4 @@
+import { validateProofAnnotation } from './proof-annotation-policy'
 import { validateReviewTimecode } from './review-timecode'
 import { APIError, type CollectionConfig } from '@/workos/server/payload-lite'
 import { customerOrPermitted, ownerOrAnyPermitted, ownerOrPermitted, permitted, permittedField } from '@/workos/server/appAccess'
@@ -56,9 +57,10 @@ export const ReviewComments: CollectionConfig = {
           data.authorRole = originalDoc.authorRole
         }
         const comment = { ...originalDoc, ...data }
-        const asset = comment.kind === 'timecode' && comment.assetId
+        const asset = comment.assetId
           ? await req.payload.findByID({ collection: 'order-assets', id: comment.assetId, overrideAccess: true, depth: 0 }) : undefined
         validateReviewTimecode(comment, asset, String(comment.order), comment.version)
+        validateProofAnnotation(comment, asset, String(comment.order), comment.version)
         return data
       },
     ],
@@ -83,6 +85,7 @@ export const ReviewComments: CollectionConfig = {
       fields: [
         { name: 'width', type: 'number', min: 0, max: 100 },
         { name: 'height', type: 'number', min: 0, max: 100 },
+        { name: 'proof', type: 'json' },
       ],
     },
     { name: 'text', type: 'textarea', required: true },

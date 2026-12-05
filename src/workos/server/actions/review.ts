@@ -1,5 +1,7 @@
 
 
+import { validateProofAnnotation } from '../collections/proof-annotation-policy'
+import { canChangeClientThread, type ProofContext } from '@/workos/lib/proof-annotation'
 import { validateReviewTimecode } from '../collections/review-timecode'
 import type { File } from '@/workos/server/payload-lite'
 import type { User } from '@/workos/server/types'
@@ -8,6 +10,7 @@ import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
 
 type ReviewAnnotationInput = {
+  proof?: ProofContext
   id: number
   x: number
   y: number
@@ -77,9 +80,10 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
   // Validate every timecode before uploading captures or writing any comments.
   try {
     for (const annotation of annotations) {
-      const asset = annotation.kind === 'timecode' && annotation.assetId
+      const asset = annotation.assetId
         ? await payload.findByID({ collection: 'order-assets', id: annotation.assetId, overrideAccess: true, depth: 0 }) : undefined
       validateReviewTimecode(annotation, asset, String(order.id), order.version)
+      validateProofAnnotation({ ...annotation, region: { ...annotation.region, proof: annotation.proof } }, asset, String(order.id), order.version)
     }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Video không hợp lệ.' }
@@ -115,6 +119,8 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
           { y: { equals: annotation.y } },
           { round: { equals: round.id } },
           { kind: { equals: annotation.kind ?? 'pin' } },
+          { assetKey: { equals: String(annotation.asset ?? 0) } },
+          { viewport: { equals: annotation.viewport ?? 'desktop' } },
           ...(annotation.kind === 'timecode' ? [
             { assetId: { equals: annotation.assetId } },
             { timeSec: { equals: annotation.timeSec } },
@@ -127,7 +133,7 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
       user: current,
       overrideAccess: false,
     })
-    if (duplicate.docs[0]) continue
+    if (duplicate.docs.some(c => c.assetId === annotation.assetId && JSON.stringify(c.region?.proof ?? null) === JSON.stringify(annotation.proof ?? null) && (annotation.kind !== 'region' || (c.region?.width === annotation.region?.width && c.region?.height === annotation.region?.height)))) continue
     await payload.create({
       collection: 'review-comments',
       data: {
@@ -144,7 +150,7 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
         endSec: annotation.endSec,
         x: annotation.x,
         y: annotation.y,
-        region: annotation.region,
+        region: annotation.proof ? { ...annotation.region, proof: annotation.proof } : annotation.region,
         text: annotation.text.trim(),
         status: 'open',
         authorRole: 'client',
@@ -224,7 +230,7 @@ export async function setManagedReviewStatus(
   if (!customer && !hasStaffPermission(current, 'work.manage')) return { ok: false, error: 'Bạn không có quyền cập nhật review.' }
   const { payload, comment } = await managedComment(code, commentKey, current)
   if (!comment) return { ok: false, error: 'Không tìm thấy comment.' }
-  if (customer && (comment.status !== 'confirming' || (status !== 'resolved' && status !== 'open'))) {
+  if (customer && !canChangeClientThread(comment.status, status)) {
     return { ok: false, error: 'Trạng thái review không hợp lệ.' }
   }
   await payload.update({
@@ -237,4 +243,15 @@ export async function setManagedReviewStatus(
     overrideAccess: false,
   })
   return { ok: true }
+}
+
+/** Return display names only after authorizing the order through existing collection access. */
+export async function listReviewParticipants(code: string): Promise<{ id: string; name: string }[]> {
+  const current = await appAuth.currentUser() as User | null
+  if (!current || current.collection !== 'users' || current.active === false) return []
+  const payload = await getPayloadClient()
+  const orders = await payload.find({ collection: 'orders', where: { code: { equals: code } }, limit: 1, depth: 0, user: current, overrideAccess: false })
+  if (!orders.docs[0]) return []
+  const users = await payload.find({ collection: 'users', where: { active: { equals: true } }, limit: 200, depth: 0, overrideAccess: true })
+  return users.docs.filter(user => user.active !== false && hasStaffPermission(user as User, 'work.manage')).map(user => ({ id: String(user.id), name: String(user.name ?? 'Studio') }))
 }

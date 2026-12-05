@@ -1,0 +1,16 @@
+import { expect, it } from 'vitest'
+import { validateProofAnnotation } from './proof-annotation-policy'
+const asset = { id: 'image', order: 'order', version: 1, kind: 'preview', mimeType: 'image/png' }
+const proof = { preset: 'mobile' as const, viewportWidth: 360, scrollY: 200, pageUrl: 'https://example.com/path' }
+const comment = { kind: 'region', x: 10, y: 20, assetId: 'image', region: { width: 30, height: 40, proof } }
+it('accepts scoped images, bounded geometry and website context', () => {
+  expect(() => validateProofAnnotation(comment, asset, 'order', 1)).not.toThrow()
+})
+it('rejects a foreign order, old version, originals and invalid geometry', () => {
+  for (const change of [{ order: 'other' }, { version: 2 }, { kind: 'original' }]) expect(() => validateProofAnnotation(comment, { ...asset, ...change }, 'order', 1)).toThrow()
+  expect(() => validateProofAnnotation({ ...comment, x: 90 }, asset, 'order', 1)).toThrow()
+  expect(() => validateProofAnnotation({ ...comment, y: NaN }, asset, 'order', 1)).toThrow()
+})
+it('rejects forged presets, unsafe website URLs and nonimage attachments', () => {
+  for (const patch of [{ viewportWidth: 500 }, { pageUrl: 'javascript:alert(1)' }, { scrollY: -1 }, { attachment: 'data:text/html;base64,AAAA' }]) expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, ...patch } } }, asset, 'order', 1)).toThrow()
+})

@@ -1,0 +1,25 @@
+import { expect, it } from 'vitest'
+import { canChangeClientThread, matchesThreadFilter, proofBox, proofFallback, proofPoint, proofUrl, proofWidths, revisionAnnotations } from './proof-annotation'
+it('keeps image percentages stable through zoom', () => {
+  expect(proofPoint({ x: 60, y: 45 }, { left: 10, top: 20, width: 100, height: 50 })).toEqual({ x: 50, y: 50 })
+  expect(proofPoint({ x: 110, y: 70 }, { left: 10, top: 20, width: 200, height: 100 })).toEqual({ x: 50, y: 50 })
+  expect(proofBox({ x: 90, y: 80 }, { x: 10, y: 20 })).toEqual({ x: 10, y: 20, width: 80, height: 60 })
+  expect(proofWidths.mobile).toBe(360)
+})
+it('filters states and allows resolve and reopen', () => {
+  expect(matchesThreadFilter('fixed', 'open')).toBe(true)
+  expect(matchesThreadFilter('resolved', 'open')).toBe(false)
+  expect(canChangeClientThread('open', 'resolved')).toBe(true)
+  expect(canChangeClientThread('resolved', 'open')).toBe(true)
+  expect(canChangeClientThread('open', 'fixed')).toBe(false)
+})
+it('converts annotations without losing website context', () => {
+  const proof = { preset: 'mobile' as const, viewportWidth: 360, scrollY: 200, pageUrl: 'https://example.com/path' }
+  expect(revisionAnnotations([{ text: ' fix ', proof, region: { x: 10, y: 20, width: 30, height: 40 } }, { text: ' ' }])).toEqual([{ text: 'fix', proof, region: { width: 30, height: 40 } }])
+})
+it('permits fallback even after iframe load and rejects unsafe URLs', () => {
+  expect(proofFallback('loaded', true)).toBe(true)
+  expect(proofFallback('error', false)).toBe(true)
+  expect(proofUrl('javascript:alert(1)')).toBeUndefined()
+  expect(proofUrl('https://example.com/path?q=1')).toBe('https://example.com/path?q=1')
+})

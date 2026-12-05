@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), signedUrl: vi.fn(), rpc: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), signedUrl: vi.fn(), create: vi.fn(), update: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }) }))
@@ -28,6 +28,8 @@ beforeEach(() => {
     if (collection === 'order-assets' && id === asset.id) return { ...asset }
     throw new Error('Missing')
   })
+  m.create.mockResolvedValue({ id: 'comment-a' })
+  m.update.mockResolvedValue({ id: 'comment-a' })
   m.signedUrl.mockResolvedValue('https://example.test/signed-preview')
   m.rpc.mockImplementation(async (fn, args) => {
     if (fn === 'workos_compare_document') {

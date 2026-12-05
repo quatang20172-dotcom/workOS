@@ -4,3 +4,5 @@ export const createReviewLink: typeof S.createReviewLink = (...args: unknown[]) 
 export const revokeReviewLink: typeof S.revokeReviewLink = (...args: unknown[]) => rpc('reviewLinks', 'revokeReviewLink', args) as never
 export const getPublicReview: typeof S.getPublicReview = (...args: unknown[]) => rpc('reviewLinks', 'getPublicReview', args) as never
 export const decidePublicReview: typeof S.decidePublicReview = (...args: unknown[]) => rpc('reviewLinks', 'decidePublicReview', args) as never
+
+export const updatePublicReviewThread: typeof S.updatePublicReviewThread = (...args: unknown[]) => rpc('reviewLinks', 'updatePublicReviewThread', args) as never

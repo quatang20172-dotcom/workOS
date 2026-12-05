@@ -1,3 +1,5 @@
+import { ProofCanvas, OrderProofCanvas } from '../../components/ProofCanvas'
+import { revisionAnnotations, type ProofContext } from '@/workos/lib/proof-annotation'
 import { ReviewThreads } from '../../components/ReviewThreads'
 import { listOrderAssets } from '@/workos/actions/delivery'
 import type { OrderAsset } from '@/workos/lib/order-delivery'
@@ -54,6 +56,10 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
   }
   const draft = initial()
   const [videos, setVideos] = useState<OrderAsset[]>([])
+  const [images, setImages] = useState<OrderAsset[]>([])
+  const [imageId, setImageId] = useState('')
+  const [website, setWebsite] = useState(false)
+  const imageAsset = images.find(a => a.id === imageId)
   const [videoId, setVideoId] = useState('')
   const [seekRequest, setSeekRequest] = useState(0)
   const videoAsset = videos.find(v => v.id === videoId)
@@ -91,8 +97,11 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     void listOrderAssets(o.code).then(files => {
       if (!alive) return
       const current = files.filter(f => f.version === o.version && f.kind === 'preview' && f.mimeType === 'video/mp4')
+      const pictures = files.filter(f => f.version === o.version && f.kind === 'preview' && f.mimeType.startsWith('image/'))
+      setImages(pictures)
+      setImageId(pictures[0]?.id ?? '')
       setVideos(current)
-      setVideoId(current[0]?.id ?? '')
+      setVideoId(pictures.length ? '' : current[0]?.id ?? '')
     }).catch(() => { if (alive) setErr('Không tải được danh sách video. Hãy tải lại trang.') })
     return () => { alive = false }
   }, [o.code, o.version])
@@ -158,8 +167,9 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     }
   }
   const submit = async () => {
-    const clean = annots.filter((a) => a.text.trim())
+    const clean = revisionAnnotations(annots)
     setSaving(true)
+    try {
     const persisted = await persistReviewBatch({
       order: {
         code: o.code,
@@ -171,7 +181,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
         dueAt: new Date(o.dueAt).toISOString(),
         version: o.version,
       },
-      annotations: clean.map((a) => ({ ...a, region: a.region ? { width: a.region.width, height: a.region.height } : undefined })),
+      annotations: clean,
       note,
       capture,
       captureAsset,
@@ -182,6 +192,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     await syncApp()
     localStorage.removeItem(key)
     navigate(`/app/don-hang/${o.code}/duyet`)
+    } catch { setConfirm(false); setErr('Không gửi được yêu cầu. Bạn thử lại; bản nháp vẫn được giữ.') } finally { setSaving(false) }
   }
   const frameWidth = viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-[720px]' : 'max-w-[980px]'
 
@@ -190,6 +201,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
       <h2 className="text-sm">Duyệt bản v{o.version} · Ghim góp ý hoặc chấp nhận bản nháp</h2>
 
       <ReviewRoundPanel o={o} />
+      <ReviewThreads o={o} role="client" />
       <VersionComparison code={o.code} version={o.version} />
       <div className="sticky top-[53px] z-20 -mx-8 max-md:-mx-4 px-8 max-md:px-4 py-2.5 bg-white/95 border-y border-line flex items-center gap-2 flex-wrap">
         <div role="group" aria-label="Công cụ góp ý" className="flex p-0.5 gap-0.5 border border-line rounded-r">
@@ -207,15 +219,23 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
       <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-6 max-xl:grid-cols-1">
         <section className="min-w-0 grid gap-3 content-start">
           <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Tệp cần duyệt">
-            {svc.deliverables.map((label, i) => <button key={label} type="button" onClick={() => { setVideoId(''); setAsset(i); setActive(null) }} aria-pressed={!videoId && asset === i} className={`flex-none min-h-9 px-3 border rounded-r text-[13px] ${!videoId && asset === i ? 'border-accent text-ink bg-accent/5' : 'border-line text-ink-2 hover:bg-soft'}`}>{label}<span className="ml-1.5 text-xs text-ink-3">{annots.filter((a) => (a.asset ?? 0) === i).length || ''}</span></button>)}
+            {svc.deliverables.map((label, i) => <button key={label} type="button" onClick={() => { setWebsite(false); setImageId(''); setVideoId(''); setAsset(i); setActive(null) }} aria-pressed={!videoId && asset === i} className={`flex-none min-h-9 px-3 border rounded-r text-[13px] ${!videoId && asset === i ? 'border-accent text-ink bg-accent/5' : 'border-line text-ink-2 hover:bg-soft'}`}>{label}<span className="ml-1.5 text-xs text-ink-3">{annots.filter((a) => (a.asset ?? 0) === i).length || ''}</span></button>)}
           </div>
 
-          {videos.length > 0 && <div className="flex gap-2 flex-wrap" aria-label="Video cần góp ý">{videos.map(v => <button type="button" key={v.id} aria-pressed={v.id === videoId} onClick={() => { setVideoId(v.id); setMode('pin'); setActive(null) }} className="border border-line rounded-r px-3 py-2 text-sm">{v.label}</button>)}</div>}
+          {videos.length > 0 && <div className="flex gap-2 flex-wrap" aria-label="Video cần góp ý">{videos.map(v => <button type="button" key={v.id} aria-pressed={v.id === videoId} onClick={() => { setWebsite(false); setImageId(''); setVideoId(v.id); setMode('pin'); setActive(null) }} className="border border-line rounded-r px-3 py-2 text-sm">{v.label}</button>)}</div>}
+          <div className="flex gap-2 flex-wrap" aria-label="Ảnh và website cần góp ý">{images.map(image => <button type="button" key={image.id} aria-pressed={image.id === imageId} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setWebsite(false); setVideoId(''); setImageId(image.id); setActive(null) }}>{image.label}</button>)}{o.service === 'landing' && <button type="button" className="min-h-11 border border-line rounded-r px-3" aria-pressed={website} onClick={() => { setWebsite(true); setImageId(''); setVideoId(''); setActive(null) }}>Website / ảnh chụp</button>}</div>
           {videoAsset ? <VideoProof key={videoAsset.id} code={o.code} asset={videoAsset} comments={annots.filter(a => a.assetId === videoAsset.id)} active={active} seekRequest={seekRequest} onSelect={setActive} showPins={showPins} onPin={(p, timeSec) => {
             const id = Date.now()
             setAnnots(list => [...list, { id, ...p, text: '', kind: 'timecode', timeSec, assetId: videoAsset.id, assetLabel: videoAsset.label, viewport, status: 'open', replies: [] }])
             setActive(id)
-          }} /> : <div className={`mx-auto w-full ${frameWidth} transition-[max-width] duration-300`}>
+          }} /> : imageAsset || website ? (() => {
+            const onAdd = (p: { x: number; y: number }, region: Annot['region'], proof: ProofContext) => {
+              const id = Date.now()
+              setAnnots(list => [...list, { id, ...p, kind: region ? 'region' : 'pin', region, proof, text: '', assetId: imageAsset?.id, assetLabel: imageAsset?.label ?? 'Website', asset, viewport: proof.preset, status: 'open', replies: [] }]); setActive(id)
+            }
+            const props = { label: imageAsset?.label ?? 'Website cần duyệt', pins: annots.filter(a => imageAsset ? a.assetId === imageAsset.id : Boolean(a.proof?.pageUrl)), active, onSelect: setActive, onAdd }
+            return imageAsset ? <OrderProofCanvas key={imageAsset.id} code={o.code} assetId={imageAsset.id} {...props} /> : <ProofCanvas website {...props} />
+          })() : <div className={`mx-auto w-full ${frameWidth} transition-[max-width] duration-300`}>
             <div className="rounded-t-r2 border border-line bg-side px-3 py-2 flex items-center gap-1.5 text-xs text-ink-3">
               <span className="size-2 rounded-full bg-line" /><span className="size-2 rounded-full bg-line" /><span className="size-2 rounded-full bg-line" />
               <span className="mx-auto truncate px-4">{o.service === 'landing' ? `preview.${o.brand.toLowerCase().replace(/\s+/g, '')}.vn` : `${svc.deliverables[asset]} · ${viewportLabel[viewport]}`}</span>
@@ -243,13 +263,13 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
               {visible.length === 0 && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs bg-white/90 rounded-r px-2.5 py-1 text-ink-2 inline-flex items-center gap-1.5 pointer-events-none"><Icon name={mode === 'pin' ? 'pin' : 'region'} size={13} /> {mode === 'pin' ? 'Bấm vào chỗ cần sửa' : 'Kéo quanh vùng cần sửa'}</span>}
             </div>
           </div>}
-          {!videoAsset && <div className="flex flex-wrap gap-2">
+          {!videoAsset && !imageAsset && !website && <div className="flex flex-wrap gap-2">
             <Btn onClick={() => add({ x: 50, y: 50 })}>Thêm góp ý ở giữa bản nháp</Btn>
             <Btn onClick={() => add({ x: 25, y: 25 }, { x: 25, y: 25, width: 50, height: 50 })}>Thêm vùng</Btn>
           </div>}
         </section>
 
-        <aside className="grid gap-4 content-start xl:sticky xl:top-[118px]">
+        <aside className="grid gap-4 content-start xl:sticky xl:top-[118px] max-xl:rounded-t-2xl max-xl:border max-xl:border-line max-xl:p-3">
           <div className={`flex items-center justify-between rounded-r2 px-4 py-3 text-[13px] ${left <= 1 ? 'bg-warn/10' : 'bg-soft'}`}>
             <span>Lượt sửa còn lại</span><b className="font-mono">{left} / {o.includedRevisions + o.extraRevisions}</b>
           </div>
@@ -266,7 +286,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
                 {sortReviewTimecodes(annots).map((a, i) => (
                   <li key={a.id} className={`border rounded-r2 p-3 grid gap-2 ${active === a.id ? 'border-accent bg-accent/[.025]' : 'border-line'}`}>
                     <div className="flex items-center gap-2 min-w-0">
-                    <button type="button" onClick={() => { setSeekRequest(n => n + 1); setVideoId(a.assetId ?? ''); setAsset(a.asset ?? 0); setViewport(a.viewport ?? 'desktop'); setActive(a.id) }} className="flex flex-1 min-w-0 items-center gap-2 text-left">
+                    <button type="button" onClick={() => { setSeekRequest(n => n + 1); setWebsite(Boolean(a.proof?.pageUrl)); setImageId(images.some(image => image.id === a.assetId) ? a.assetId! : ''); setVideoId(videos.some(video => video.id === a.assetId) ? a.assetId! : ''); setAsset(a.asset ?? 0); setViewport(a.viewport ?? 'desktop'); setActive(a.id) }} className="flex flex-1 min-w-0 items-center gap-2 text-left">
                       <span className="size-5 rounded-full bg-accent text-white text-xs grid place-items-center">{i + 1}</span>
                       <span className="text-xs text-ink-3 truncate">{a.kind === 'timecode' ? formatTimecode(a.timeSec ?? 0) : a.kind === 'region' ? 'Vùng' : 'Ghim'} · {a.assetLabel ?? svc.deliverables[0]} · {viewportLabel[a.viewport ?? 'desktop']}</span>
                     </button>
@@ -284,6 +304,8 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
                         }} />
                       </label>)}
                     </fieldset>}
+                    {a.proof?.pageUrl && <p className="text-xs break-all">{a.proof.pageUrl} · {a.proof.preset} · cuộn {a.proof.scrollY}px</p>}
+                    {a.kind === 'pin' && <div className="flex gap-2">{(['x', 'y'] as const).map(axis => <label key={axis} className="grid text-xs">{axis.toUpperCase()} (%)<input type="number" min={0} max={100} value={a[axis]} onChange={e => update(a.id, { [axis]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} className="min-h-11 w-24 border border-line rounded-r px-2" /></label>)}</div>}
                     {a.kind === 'timecode' && <label className="grid gap-1 text-xs text-ink-3">Kết thúc tại giây (tùy chọn)<input type="number" min={a.timeSec ?? 0} step="0.01" value={a.endSec ?? ''} onChange={e => update(a.id, { endSec: e.target.value === '' ? undefined : Number(e.target.value) })} className="border border-line rounded-r px-2 py-1" /></label>}
                     <textarea aria-label={`Nội dung góp ý ${i + 1}`} value={a.text} onFocus={() => setActive(a.id)} onChange={(e) => update(a.id, { text: e.target.value })} rows={3} placeholder="Vị trí này cần thay đổi gì?" className="w-full resize-none text-[13px] outline-none bg-transparent placeholder:text-ink-3" />
                     {active === a.id && <button type="button" onClick={voice.toggle} disabled={!voice.supported} className={`justify-self-start min-h-7 px-2 rounded-r inline-flex items-center gap-1.5 text-xs ${voice.listening ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={13} />{voice.listening ? 'Đang nghe…' : 'Nói góp ý'}</button>}
@@ -298,7 +320,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
             <textarea value={note} onChange={(e) => { setNote(e.target.value); setErr('') }} rows={3} placeholder="Ví dụ: màu tổng thể ấm hơn một chút" className="w-full border border-line rounded-r2 p-2.5 text-[13px] outline-none focus:border-[#d4d4d4] resize-none placeholder:text-ink-3" />
           </label>
           {(err || voice.error) && <p role="alert" className="text-[13px] text-warn">{err || voice.error}</p>}
-          <Btn kind="primary" size="l" disabled={!annots.some((a) => a.text.trim()) && note.trim().length < 10} onClick={() => setConfirm(true)}>Gửi {annots.filter((a) => a.text.trim()).length || ''} yêu cầu sửa</Btn>
+          <Btn kind="primary" size="l" disabled={!annots.some((a) => a.text.trim()) && note.trim().length < 10} onClick={() => setConfirm(true)}>Gửi yêu cầu chỉnh sửa ({annots.filter((a) => a.text.trim()).length} ghi chú)</Btn>
           <p className="text-xs text-ink-3">Mọi góp ý trong lần gửi này chỉ tính là 1 lượt sửa. Thay đổi ngoài phạm vi có thể cần báo giá mới.</p>
         </aside>
       </div>
