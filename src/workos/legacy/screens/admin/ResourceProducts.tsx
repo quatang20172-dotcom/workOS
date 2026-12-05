@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { addCouponCodes, deleteAdminProduct, listAdminProducts, saveAdminProduct, type AdminProduct, type ProductInput } from '@/workos/actions/resourceAdmin'
-import { Btn, Empty, FileInput, Modal, Page, PageHead, SkRows, vnd } from '../../ui'
+import { Btn, Empty, FileInput, ListToolbar, Modal, Page, PageHead, SkRows, vnd } from '../../ui'
 
 type Upload = { name: string; type: string; dataUrl: string }
 const typeLabel = { file: 'Tệp tải xuống', coupon: 'Coupon / mã ưu đãi', deal: 'Deal / liên kết' } as const
@@ -13,6 +13,7 @@ const input = 'h-9 px-2.5 border border-line rounded-r text-[13px] outline-none 
 export default function ResourceProducts() {
   const [rows, setRows] = useState<AdminProduct[] | null>(null)
   const [services, setServices] = useState<{ id: string; name: string }[]>([])
+  const [search, setSearch] = useState('')
   const [err, setErr] = useState('')
   const [edit, setEdit] = useState<(ProductInput & { fileName?: string; coverUrl?: string }) | null>(null)
   const [codesFor, setCodesFor] = useState<AdminProduct | null>(null)
@@ -20,11 +21,12 @@ export default function ResourceProducts() {
   useEffect(() => { void load() }, [])
   return (
     <Page max={1180}>
-      <PageHead title="Kho tài nguyên" sub="Thêm tệp, coupon và deal để bán trong Kho tài nguyên của khách." end={<Btn kind="primary" onClick={() => setEdit({ ...blank })}>+ Thêm sản phẩm</Btn>} />
+      <PageHead title="Kho tài nguyên" sub="Thêm tệp, coupon và deal để bán trong Kho tài nguyên của khách." />
+      <ListToolbar search={<input aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm…" value={search} onChange={e => setSearch(e.target.value)} className={input} />} actions={<Btn kind="primary" onClick={() => setEdit({ ...blank })}>Thêm sản phẩm</Btn>} />
       {err && <p role="alert" className="text-[13px] text-warn mb-3">{err}</p>}
-      {!rows ? <SkRows n={4} /> : rows.length === 0 ? <Empty text="Chưa có sản phẩm nào trong kho." cta={<Btn kind="primary" onClick={() => setEdit({ ...blank })}>Thêm sản phẩm đầu tiên</Btn>} /> : (
+      {!rows ? <SkRows n={4} /> : rows.length === 0 ? <Empty text="Chưa có sản phẩm nào trong kho." hint="Dùng nút Thêm sản phẩm phía trên để bắt đầu." /> : !rows.some(p => p.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))) ? <Empty text="Không có sản phẩm phù hợp." hint="Thử từ khóa khác." /> : (
         <div className="border border-line rounded-r2 divide-y divide-line">
-          {rows.map((p) => (
+          {rows.filter(p => p.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))).map((p) => (
             <div key={p.id} className="flex items-center gap-4 p-4 max-md:flex-wrap">
               {p.coverUrl ? <img src={p.coverUrl} alt="" className="size-14 rounded-r object-cover border border-line" /> : <span className="size-14 rounded-r bg-soft" />}
               <div className="min-w-0 flex-1">
