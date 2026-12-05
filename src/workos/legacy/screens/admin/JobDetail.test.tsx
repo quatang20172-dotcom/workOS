@@ -1,5 +1,7 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { getModules } from '@/workos/actions/modules'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ store: vi.fn() }))
 vi.mock('../../store', async importOriginal => ({ ...await importOriginal<typeof import('../../store')>(), useStore: mocks.store }))
 vi.mock('@/workos/actions/modules', () => ({ getModules: vi.fn(), runAgent: vi.fn(), postPartnerOffer: vi.fn() }))
@@ -16,4 +18,24 @@ it('shows all six tabs for work.read without cancel or upload controls', () => {
   expect(overview).not.toContain('Hủy việc')
   expect(renderToStaticMarkup(<JobDetail o={o} tab="tep" />)).not.toContain('Upload control')
   expect(renderToStaticMarkup(<JobDetail o={o} tab="invalid" />)).toContain('Tiến độ việc')
+})
+
+
+afterEach(cleanup)
+it('defaults a landing draft to planning instead of QA and displays the selected estimate', async () => {
+  const db = { session: { staff: 'manager', member: 'staff' }, staff: [{ id: 'staff', role: 'manager', permissions: ['work.read', 'work.manage'] }], customers: [], payments: [] } as unknown as DB
+  mocks.store.mockReturnValue({ db })
+  vi.mocked(getModules).mockResolvedValue({ agents: [
+    { id: 'qa', name: 'Lan', role: 'QA', enabled: true, purpose: 'quality' },
+    { id: 'web', name: 'Minh', role: 'Landing page', enabled: true, purpose: 'planning' },
+  ], runs: [{ agent: 'web', status: 'completed', cost: { credits: 2 } }] } as unknown as Awaited<ReturnType<typeof getModules>>)
+  const o = { code: 'AIS-1', service: 'landing', brand: 'Studio', status: 'active', job: 'queued', style: 'Brief', version: 0, events: [], price: { total: 100 }, paid: 0, dueAt: 0, includedRevisions: 1, revisionsUsed: 0, extraRevisions: 0 } as unknown as Order
+  render(<JobDetail o={o} />)
+  const select = await screen.findByLabelText('Giao trợ lý AI xử lý đơn')
+  await waitFor(() => expect(select).toHaveValue('web'))
+  expect(screen.getByText(/2 credit nhà cung cấp/)).toBeTruthy()
+  expect(screen.getByText('Chưa có bản nháp')).toBeTruthy()
+  expect(screen.queryByText('v0')).toBeNull()
+  fireEvent.change(select, { target: { value: 'qa' } })
+  expect(screen.getByText(/chưa có dữ liệu giá/)).toBeTruthy()
 })

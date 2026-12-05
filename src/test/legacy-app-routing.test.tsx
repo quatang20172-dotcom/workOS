@@ -250,14 +250,15 @@ describe('B26 admin quotes, search and bell', () => {
   })
   it('shows derived admin notifications, marks them read and closes on Esc and navigation', async () => {
     render(<App />)
-    const bell = screen.getByRole('button', { name: 'Thông báo, 2 tin mới' })
+    const bell = screen.getByRole('button', { name: 'Thông báo hoạt động, 2 chưa đọc' })
     fireEvent.click(bell)
+    expect(screen.getByText(/Hoạt động mới trong 14 ngày/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /Báo giá mới BG-C97FF07F/ })).toHaveAttribute('href', '#/admin/bao-gia/BG-C97FF07F')
     fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }))
-    expect(screen.getByRole('button', { name: 'Thông báo' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Thông báo hoạt động' })).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByText('Xem tất cả ở Tổng quan')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo hoạt động' }))
     window.location.hash = '/admin/khach-hang/danh-sach'
     fireEvent(window, new HashChangeEvent('hashchange'))
     await waitFor(() => expect(screen.queryByText('Xem tất cả ở Tổng quan')).toBeNull())

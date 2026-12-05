@@ -132,3 +132,17 @@ describe('Customer sign-up form (B24)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Không kết nối được máy chủ')
   })
 })
+
+
+it('returns staff to a gated job tab after signing in and refreshing the session', async () => {
+  const original = window.location.hash
+  try {
+    window.history.replaceState(null, '', '/#/admin/viec/AIS-1/thanh-toan')
+    m.login.mockResolvedValue({ ok: true, email: 'staff@example.com', role: 'manager' })
+    render(<Login admin />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'staff@example.com' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    fireEvent.click(within(document.querySelector('form')!).getByRole('button', { name: 'Đăng nhập' }))
+    await waitFor(() => expect(m.navigate).toHaveBeenCalledWith('/admin/viec/AIS-1/thanh-toan'))
+  } finally { window.history.replaceState(null, '', '/' + original) }
+})

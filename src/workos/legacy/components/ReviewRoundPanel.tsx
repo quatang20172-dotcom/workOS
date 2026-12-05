@@ -11,7 +11,7 @@ export function ReviewRoundSummary({ o }: { o: Order }) {
   const round = current?.find(r => r.stage === 'client') ?? current?.find(r => r.stage === 'internal_qc')
   if (!round) return <span className="text-xs text-ink-3">Chưa mở vòng duyệt</span>
   const holder = round.stage === 'client' ? 'Khách hàng' : db.staff.find(s => s.id === o.reviewer)?.name ?? 'Studio chưa phân công'
-  return <span className="block text-xs">{round.stage === 'client' ? 'Khách duyệt' : 'QC nội bộ'} · {labels[round.status]} · {holder}{round.status === 'pending' && round.dueAt && Date.parse(round.dueAt) < Date.now() && <strong className="text-warn"> · Quá hạn phản hồi</strong>}</span>
+  return <span className="block text-xs">{round.stage === 'client' ? 'Khách duyệt' : 'Kiểm tra nội bộ'} · {labels[round.status]} · {holder}{round.status === 'pending' && round.dueAt && Date.parse(round.dueAt) < Date.now() && <strong className="text-warn"> · Quá hạn phản hồi</strong>}</span>
 }
 
 export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Order; staff?: boolean; readOnly?: boolean }) {
@@ -44,15 +44,15 @@ export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Or
   const decide = (decision: Exclude<ReviewStatus, 'pending'>) => round && perform(() => decideReviewRound({ code: o.code, roundId: round.id, decision, note }))
   const active = !readOnly && !['completed', 'canceled', 'awaiting_deposit'].includes(o.status)
   return <section className="border border-line rounded-r2 p-4 grid gap-3" aria-label="Vòng duyệt">
-    <h3 className="text-sm">Vòng duyệt · v{o.version}</h3>
+    <h3 className="text-sm">Vòng duyệt · {o.version > 0 ? `Bản ${o.version}` : 'Chưa có bản nháp'}</h3>
     {loading ? <p role="status">Đang tải vòng duyệt…</p> : <>
-      {!round && <p className="text-xs text-ink-3">{staff ? 'Chưa mở vòng duyệt cho phiên bản này.' : 'Chờ Studio hoàn tất QC và mở vòng khách.'}</p>}
-      {round && <><p className="text-sm">{round.stage === 'internal_qc' ? 'QC nội bộ · Studio' : 'Duyệt khách hàng · Khách hàng'} · {labels[round.status]}</p>
+      {!round && <p className="text-xs text-ink-3">{staff ? 'Chưa mở vòng duyệt cho phiên bản này.' : 'Chờ Studio hoàn tất kiểm tra chất lượng và mở vòng khách.'}</p>}
+      {round && <><p className="text-sm">{round.stage === 'internal_qc' ? 'Kiểm tra nội bộ · Studio' : 'Duyệt khách hàng · Khách hàng'} · {labels[round.status]}</p>
         <p className={`text-xs ${round.overdue ? 'text-warn' : 'text-ink-3'}`}>{round.overdue && 'Quá hạn phản hồi · '}{round.dueAt ? `Hạn phản hồi: ${new Date(round.dueAt).toLocaleString('vi-VN')}` : 'Chưa đặt hạn phản hồi'}</p>
         {round.note && <p className="text-sm whitespace-pre-wrap">{round.note}</p>}
         {round.minorChangesStatus && <p className="text-xs">{round.minorChangesStatus === 'accepted' ? 'Studio đã chấp thuận sửa nhỏ miễn phí.' : 'Sửa nhỏ chờ Studio chấp thuận miễn phí; đơn tiếp tục bàn giao.'}</p>}
       </>}
-      {canManage && active && o.version > 0 && !qc && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'internal_qc' }))}>Mở vòng QC nội bộ</Btn>}
+      {canManage && active && o.version > 0 && !qc && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'internal_qc' }))}>Mở vòng Kiểm tra nội bộ</Btn>}
       {canManage && active && qc?.status === 'approved' && !client && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'client' }))}>Mở vòng khách duyệt</Btn>}
       {round?.status === 'pending' && active && ((canQC && round.stage === 'internal_qc') || (!staff && round.stage === 'client')) && <>
         <label className="grid gap-1 text-sm">Ghi chú quyết định<textarea maxLength={3000} value={note} onChange={e => setNote(e.target.value)} className="border border-line rounded-r p-2" rows={3} /></label>
@@ -63,7 +63,7 @@ export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Or
       </>}
       {!readOnly && canManage && round?.minorChangesStatus === 'pending_studio' && o.status !== 'canceled' && <Btn disabled={busy} onClick={() => void perform(() => acceptReviewMinorChanges({ code: o.code, roundId: round.id }))}>Chấp thuận sửa nhỏ miễn phí</Btn>}
       {canManage && round?.status === 'pending' && active && <div className="flex gap-2 flex-wrap items-end"><label className="grid gap-1 text-xs">Hạn phản hồi mới<input type="datetime-local" value={due} onChange={e => setDue(e.target.value)} className="border border-line rounded-r p-2" /></label><Btn disabled={busy || !due} onClick={() => void perform(() => setReviewDue({ code: o.code, roundId: round.id, dueAt: new Date(due).toISOString() }))}>Đặt hạn</Btn><Btn disabled={busy || !round.dueAt} onClick={() => void perform(() => setReviewDue({ code: o.code, roundId: round.id, dueAt: null }))}>Bỏ hạn</Btn></div>}
-      {rounds.length > 0 && <details><summary className="text-xs cursor-pointer">Lịch sử vòng duyệt ({rounds.length})</summary><ul className="text-xs grid gap-1 mt-2">{rounds.map(r => <li key={r.id}>v{r.version} · {r.stage === 'client' ? 'Khách hàng' : 'QC nội bộ'} · {labels[r.status]}{r.decidedAt && ` · ${new Date(r.decidedAt).toLocaleString('vi-VN')}`}</li>)}</ul></details>}
+      {rounds.length > 0 && <details><summary className="text-xs cursor-pointer">Lịch sử vòng duyệt ({rounds.length})</summary><ul className="text-xs grid gap-1 mt-2">{rounds.map(r => <li key={r.id}>Bản {r.version} · {r.stage === 'client' ? 'Khách hàng' : 'Kiểm tra nội bộ'} · {labels[r.status]}{r.decidedAt && ` · ${new Date(r.decidedAt).toLocaleString('vi-VN')}`}</li>)}</ul></details>}
     </>}
     {busy && <p role="status" className="text-xs">Đang lưu…</p>}{error && <p role="alert" className="text-xs text-warn">{error}</p>}
   </section>

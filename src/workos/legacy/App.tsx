@@ -1,3 +1,4 @@
+import { Toaster } from 'sonner'
 import { SettingsLayout } from './components/SettingsLayout'
 import { MobileMoreSheet } from './components/MobileMoreSheet'
 import { PasswordBoundary, PasswordPage } from './components/PasswordSecurity'
@@ -34,7 +35,7 @@ import { WorkRequests } from './components/WorkRequests'
 import Inbox from './screens/admin/Inbox'
 import AdminOrders from './screens/admin/AdminOrders'
 import AdminQuotes from './screens/admin/AdminQuotes'
-import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead } from './lib/admin-notifs'
+import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead, ADMIN_NOTIFICATION_HINT, notificationBellLabel } from './lib/admin-notifs'
 import { quoteSearchText, quoteStatusLabel } from './lib/quote-status'
 import Customers from './screens/admin/Customers'
 import Finance from './screens/admin/Finance'
@@ -62,7 +63,7 @@ const staffOf = (db: { staff: { id: string; name: string; role: keyof typeof ROL
 }
 
 export default function App() {
-  return <StoreProvider><PasswordBoundary><Router /></PasswordBoundary></StoreProvider>
+  return <StoreProvider><PasswordBoundary><Router /><Toaster position="top-right" richColors /></PasswordBoundary></StoreProvider>
 }
 
 function NoAccess() {
@@ -311,12 +312,13 @@ function Bell({ admin }: { admin: boolean }) {
   }, [open])
   return (
     <div className="relative" ref={box}>
-      <button type="button" onClick={() => { setOpen((o) => !o) }} aria-label={unread ? `Thông báo, ${unread} tin mới` : 'Thông báo'} aria-expanded={open} className="relative size-[34px] max-md:size-11 grid place-items-center rounded-r text-ink-2 hover:bg-soft">
+      <button type="button" onClick={() => { setOpen((o) => !o) }} aria-label={notificationBellLabel(unread)} title={admin ? ADMIN_NOTIFICATION_HINT : undefined} aria-expanded={open} className="relative size-[34px] max-md:size-11 grid place-items-center rounded-r text-ink-2 hover:bg-soft">
         <Icon name="bell" />{unread > 0 && <span className="absolute top-2 right-2 size-1.5 rounded-full bg-accent" />}
       </button>
       {open && (
         <div className="absolute right-0 top-11 w-80 max-w-[calc(100vw-24px)] bg-white border border-line rounded-r2 shadow-[0_12px_32px_-12px_rgb(0_0_0/.2)] z-50 enter">
-          <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2 items-center"><p className="text-sm font-medium flex-1">Thông báo</p><Btn size="s" disabled={!unread} onClick={() => { if (admin) { const at = Date.now(); markAdminNotifsRead(db.session.member ?? '', at); setSeenAt(at) } readNotifs(admin) }}>Đánh dấu tất cả đã đọc</Btn></div>
+          <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2 items-center"><p className="text-sm font-medium flex-1">Thông báo hoạt động</p><Btn size="s" disabled={!unread} onClick={() => { if (admin) { const at = Date.now(); markAdminNotifsRead(db.session.member ?? '', at); setSeenAt(at) } readNotifs(admin) }}>Đánh dấu tất cả đã đọc</Btn></div>
+          {admin && <p className="px-4 py-2 text-xs text-ink-3">{ADMIN_NOTIFICATION_HINT}</p>}
           {list.length === 0 ? <p className="p-4 text-[13px] text-ink-3">Chưa có thông báo.</p> : (
             <ul className="max-h-96 overflow-auto">
               {list.map((n) => (

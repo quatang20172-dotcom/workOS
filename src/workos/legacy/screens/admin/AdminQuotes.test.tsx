@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { DB, Quote } from '../../store'
+import type { DB, Quote, Order, Payment } from '../../store'
 import type { StaffPermission } from '@/workos/lib/staffPermissions'
 
-const m = vi.hoisted(() => ({ store: vi.fn(), navigate: vi.fn(), sync: vi.fn(), manual: vi.fn(), cancel: vi.fn(), send: vi.fn() }))
+const m = vi.hoisted(() => ({ store: vi.fn(), navigate: vi.fn(), sync: vi.fn(), manual: vi.fn(), cancel: vi.fn(), send: vi.fn(), toast: vi.fn() }))
 vi.mock('../../store', async importOriginal => ({ ...await importOriginal<typeof import('../../store')>(), useStore: m.store }))
+vi.mock('sonner', () => ({ toast: { success: m.toast, warning: vi.fn() } }))
 vi.mock('../../router', () => ({ navigate: m.navigate }))
 vi.mock('@/workos/actions/payment', () => ({ confirmManualDeposit: m.manual }))
 vi.mock('@/workos/actions/commerce', () => ({ cancelStaffQuote: m.cancel }))
@@ -84,4 +85,45 @@ it('cancels a pending quote with a reason and resends it into the conversation',
   fireEvent.change(screen.getByLabelText('Lý do hủy báo giá'), { target: { value: 'Khách đổi yêu cầu' } })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hủy báo giá' }))
   await waitFor(() => expect(m.cancel).toHaveBeenCalledWith('BG-C97FF07F', 'Khách đổi yêu cầu'))
+})
+
+
+it('shows the settled manual receipt, staff, time and exact journal link after reload', () => {
+  db.quotes[0] = { ...db.quotes[0], status: 'accepted', orderCode: 'AIS-1' }
+  db.orders = [{ code: 'AIS-1', quoteCode: 'BG-C97FF07F', status: 'active', job: 'queued', paid: 495000, events: [{ id: 'manual-deposit-p1', t: 1796457600000, text: 'Mã tham chiếu: FT123 · Người xác nhận: Long', internal: true }] } as unknown as Order]
+  db.payments = [{ id: 'p1', orderCode: 'AIS-1', kind: 'deposit', status: 'paid', ref: 'THU-CONG-AIS-1-X', amount: 495000, paidAt: 1796457600000 } as unknown as Payment]
+  render(<AdminQuotes selected="BG-C97FF07F" />)
+  const receipt = screen.getByRole('region', { name: 'Cọc thủ công đã nhận' })
+  expect(receipt).toHaveTextContent('Đã nhận cọc · 495.000đ')
+  expect(receipt).toHaveTextContent('THU-CONG-AIS-1-X')
+  expect(receipt).toHaveTextContent('Người xác nhận: Long')
+  expect(receipt.querySelector('time')?.textContent).toBeTruthy()
+  expect(within(receipt).getByRole('link')).toHaveAttribute('href', '#/admin/viec/AIS-1/nhat-ky?event=manual-deposit-p1')
+  expect(screen.queryByRole('button', { name: 'Xác nhận đã nhận cọc thủ công' })).toBeNull()
+})
+
+it('does not repeat equal customer and brand names in the quote list', () => {
+  render(<AdminQuotes />)
+  const row = screen.getByRole('link', { name: 'BG-C97FF07F' }).closest('tr')!
+  expect(row.textContent?.match(/Hark Test/g)).toHaveLength(1)
+})
+
+it('keeps a slow manual confirmation disabled with visible progress, then toasts success', async () => {
+  allow('work.read', 'work.manage', 'finance.manage')
+  let finish!: (value: { ok: true; orderCode: string }) => void
+  m.manual.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  render(<AdminQuotes selected="BG-C97FF07F" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận cọc thủ công' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('xếp hàng chờ điều phối; chưa bắt đầu sản xuất')
+  fireEvent.change(within(dialog).getByLabelText('Mã tham chiếu'), { target: { value: 'FT123' } })
+  fireEvent.change(within(dialog).getByLabelText('Lý do xác nhận thủ công'), { target: { value: 'Đã đối chiếu sao kê' } })
+  fireEvent.click(within(dialog).getByRole('checkbox'))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận đã nhận cọc (thủ công)' }))
+  expect(within(dialog).getByRole('status')).toHaveTextContent('Đang ghi nhận cọc')
+  expect(within(dialog).getByRole('button', { name: 'Đang xác nhận…' })).toBeDisabled()
+  expect(within(dialog).getByLabelText('Mã tham chiếu')).toBeDisabled()
+  finish({ ok: true, orderCode: 'AIS-1' })
+  await waitFor(() => expect(m.toast).toHaveBeenCalledWith(expect.stringContaining('Đã xác nhận nhận cọc')))
+  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith('/admin/viec/AIS-1'))
 })

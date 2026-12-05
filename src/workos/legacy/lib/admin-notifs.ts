@@ -43,3 +43,7 @@ export function deriveAdminNotifs(
   }
   return out.sort((a, b) => b.t - a.t).map(n => ({ ...n, read: n.t <= seenAt }))
 }
+
+
+export const ADMIN_NOTIFICATION_HINT = 'Hoạt động mới trong 14 ngày; số chưa đọc khác số việc cần xử lý.'
+export const notificationBellLabel = (unread: number) => unread > 0 ? `Thông báo hoạt động, ${unread} chưa đọc` : 'Thông báo hoạt động'

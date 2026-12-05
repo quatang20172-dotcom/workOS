@@ -1,3 +1,4 @@
+import { ACTIVE_ORDER_LABEL, isActiveOrder } from '../../lib/admin-presentation'
 import { useMemo, useState } from 'react'
 import { CATALOG, findService, type ServiceCode } from '../../lib/catalog'
 import { navigate } from '../../router'
@@ -9,7 +10,7 @@ import { Btn, Empty, Icon, Page, PageHead, day, vnd } from '../../ui'
 const COST_PCT: Record<ServiceCode, number> = { logo: 0.08, post: 0.07, video: 0.16, landing: 0.1 }
 type Sort = 'createdAt' | 'total' | 'margin'
 const GROUPS: [string, (o: Order) => boolean][] = [
-  ['Tất cả', () => true], ['Chờ cọc', (o) => o.status === 'awaiting_deposit'], ['Đang làm', (o) => o.status === 'active' && o.job !== 'completed'],
+  ['Tất cả', () => true], ['Chờ cọc', (o) => o.status === 'awaiting_deposit'], [ACTIVE_ORDER_LABEL, isActiveOrder],
   ['Chờ thanh toán cuối', (o) => o.status === 'awaiting_final'], ['Hoàn tất', (o) => o.status === 'completed'], ['Đã hủy', (o) => o.status === 'canceled'],
 ]
 

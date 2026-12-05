@@ -47,3 +47,12 @@ describe('admin routes and month picker', () => {
     expect(monthOptions('2020-01', new Date('2026-12-05T00:00:00Z'))[0]).toBe('2020-01')
   })
 })
+
+it('labels unread activity separately from actionable work, including read-all state', async () => {
+  const { notificationBellLabel, ADMIN_NOTIFICATION_HINT } = await import('./admin-notifs')
+  const db = { customers: [{ id: 'c1', name: 'Long', email: '', createdAt: now }] }
+  const unread = deriveAdminNotifs(db, 0, now).filter(n => !n.read).length
+  expect(notificationBellLabel(unread)).toBe('Thông báo hoạt động, 1 chưa đọc')
+  expect(ADMIN_NOTIFICATION_HINT).toContain('khác số việc cần xử lý')
+  expect(notificationBellLabel(deriveAdminNotifs(db, now, now).filter(n => !n.read).length)).toBe('Thông báo hoạt động')
+})

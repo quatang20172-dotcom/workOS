@@ -4,7 +4,7 @@ import { SIGNUP_CONFIRM_NOTICE } from '@/workos/lib/auth-errors'
 import { navigate } from '../router'
 import { useStore } from '../store'
 import { Btn, Icon, Modal } from '../ui'
-import { loginDestination } from '@/workos/lib/login-destination'
+import { staffReturnDestination } from '@/workos/lib/login-destination'
 
 type LoginPortal = 'agent' | 'shop' | 'partner' | 'shop-staff'
 type FieldName = 'name' | 'email' | 'password'
@@ -43,6 +43,7 @@ export function passwordStrength(password: string) {
 const STRENGTH = ['Quá ngắn', 'Tạm được', 'Khá mạnh', 'Mạnh'] as const
 
 export default function Login({ admin = false, portal, initialMode = 'login', orderIntent = false }: { admin?: boolean; portal?: LoginPortal; initialMode?: 'login' | 'register'; orderIntent?: boolean }) {
+  const [returnHash] = useState(() => window.location.hash)
   const { login, adminLogin, syncApp } = useStore()
   const [mode, setMode] = useState<'login' | 'register'>(initialMode)
   const [email, setEmail] = useState('')
@@ -106,7 +107,7 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
         await syncApp()
         navigate(result.role === 'customer' && orderIntent
           ? register ? '/app/bat-dau/dat-viec' : '/app/dat-viec'
-          : loginDestination(result.role))
+          : staffReturnDestination(result.role, returnHash))
       } catch (error) {
         setErr(friendlyAuthError(error instanceof Error ? error.message : 'network'))
       } finally {

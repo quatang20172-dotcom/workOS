@@ -8,3 +8,11 @@ export function loginDestination(role: 'customer' | 'partner' | 'shop' | 'shop_o
   if (role === 'partner') return '/doi-tac'
   return role === 'customer' ? '/app' : '/admin'
 }
+
+/** Preserve a gated Studio hash only for an authenticated staff role. */
+export function staffReturnDestination(role: Parameters<typeof loginDestination>[0], hash: string): string {
+  const fallback = loginDestination(role)
+  if (fallback !== '/admin') return fallback
+  const path = hash.replace(/^#/, '')
+  return /^\/admin(?:\/|$)/.test(path) && !/^\/admin\/dang-nhap(?:[/?]|$)/.test(path) && !/[\\\r\n]/.test(path) ? path : fallback
+}

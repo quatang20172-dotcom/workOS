@@ -1,3 +1,5 @@
+import { defaultJobAgent, jobRunEstimate, vietnameseRole } from '../../lib/admin-presentation'
+import type { AgentRun } from '@/workos/lib/modules'
 import { useEffect, useState, useTransition } from 'react'
 import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
 import { BriefSummary } from '../../components/BriefFields'
@@ -36,36 +38,42 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
   const tabs = JOB_TABS.filter(t => canReadWork || !['duyet', 'tep'].includes(t.slug))
   const requested = resolveJobTab(tab)
   const current = tabs.some(t => t.slug === requested) ? requested : 'tong-quan'
+  useEffect(() => {
+    if (current !== 'nhat-ky') return
+    const event = new URLSearchParams(window.location.hash.split('?')[1] || '').get('event')
+    if (event) document.getElementById(event)?.scrollIntoView?.({ block: 'center' })
+  }, [current, o.code])
   const reviewer = db.staff.find(m => m.id === o.reviewer)
   return (
-    <Page max={1280}>
+    <Page max={1100}>
       <a href={canReadWork ? "#/admin/viec/bang-viec" : "#/admin/viec/don-hang"} className="text-sm text-accent">← {canReadWork ? "Bảng việc" : "Đơn & thanh toán"}</a>
-      <PageHead title={`${o.code} · ${svc.name} · ${o.brand}`} sub={`Trạng thái: ${o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}`} />
+      <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={`Trạng thái: ${o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}`} />
       <nav aria-label="Chi tiết việc" className="flex gap-2 overflow-x-auto border-b border-line pb-2">
         {tabs.map(t => <a key={t.slug} href={jobHref(o.code, t.slug)} aria-current={current === t.slug ? 'page' : undefined} className={`px-3 py-2 whitespace-nowrap rounded-r text-sm ${current === t.slug ? 'bg-hover font-medium' : 'text-ink-2'}`}>{t.label}</a>)}
       </nav>
-      <section aria-label={tabs.find(t => t.slug === current)?.label} className="grid gap-5 min-w-0">
+      <section aria-label={tabs.find(t => t.slug === current)?.label} className="grid gap-3 min-w-0 content-start">
         {current === 'tong-quan' && <>
           <ol aria-label="Tiến độ việc" className="flex gap-3 overflow-x-auto text-xs">{STEPS.map((label, i) => <li key={label} aria-current={o.status !== 'canceled' && stepIndex(o) === i ? 'step' : undefined} className={`p-2 whitespace-nowrap rounded-r ${o.status !== 'canceled' && i <= stepIndex(o) ? 'bg-accent/10 text-accent' : 'bg-side text-ink-3'}`}>{i + 1}. {label}</li>)}</ol>
           <dl className="grid grid-cols-2 max-sm:grid-cols-1 gap-3 text-sm">
             {[
               ['Khách', customerName(db, o.customer)], ['Người phụ trách', reviewer?.name ?? 'Chưa phân công'],
               ['Hạn giao', day(o.dueAt)], ['Trợ lý AI', personas[svc.agent].name],
-              ['Phiên bản', `v${o.version}`], ['Lượt sửa', `${o.revisionsUsed} / ${o.includedRevisions + o.extraRevisions}`],
+              ['Phiên bản', o.version > 0 ? `Bản ${o.version}` : 'Chưa có bản nháp'], ['Lượt sửa', `${o.revisionsUsed} / ${o.includedRevisions + o.extraRevisions}`],
             ].map(([label, value]) => <div key={label} className="border border-line rounded-r p-3"><dt className="text-xs text-ink-3">{label}</dt><dd>{value}</dd></div>)}
           </dl>
-          <div className="flex gap-2 flex-wrap">
+          <section aria-label="Điều phối" className="grid gap-2 border border-line rounded-r p-3 [&_button]:!border-line"><h3 className="text-sm font-medium">Điều phối</h3><div className="flex gap-2 flex-wrap">
             {canStaff(db, 'work.manage') && canTransition(o.job, 'hold') && o.status === 'active' && <Btn disabled={updating} onClick={() => mutate({ type: 'hold' }, () => hold(o.code))}>Tạm dừng</Btn>}
             {canStaff(db, 'work.manage') && o.job === 'on_hold' && <Btn disabled={updating} onClick={() => mutate({ type: 'resume' }, () => resume(o.code))}>Tiếp tục</Btn>}
-            {o.status !== 'canceled' && o.status !== 'completed' && <>
-              {canStaff(db, 'work.cancel') && <Btn disabled={updating} onClick={() => mutate({ type: 'grant-revision' }, () => grantRevision(o.code))}>Tặng 1 lượt sửa</Btn>}
-              {canStaff(db, 'work.manage') && <Btn disabled={updating} onClick={() => mutate({ type: 'extend', days: 1 }, () => extendDue(o.code, 1))}>Gia hạn +1 ngày</Btn>}
-            </>}
-            {canCancel && canStaff(db, 'work.cancel') && o.status !== 'canceled' && <Btn onClick={() => setCancel(true)}>Hủy việc</Btn>}
             {canStaff(db, 'customers.read') && <Btn onClick={() => navigate(`/admin/khach-hang/${o.customer}`)}>Hồ sơ khách</Btn>}
             {o.quoteCode && <Btn onClick={() => navigate(`/admin/bao-gia/${encodeURIComponent(o.quoteCode)}`)}>Báo giá {o.quoteCode}</Btn>}
             {canStaff(db, 'finance.manage') && o.status === 'awaiting_deposit' && o.paid < o.price.depositAmount && <ManualDepositButton orderCode={o.code} quoteCode={o.quoteCode || undefined} amount={o.price.depositAmount - o.paid} />}
           </div>
+          </section>
+          {o.status !== 'canceled' && o.status !== 'completed' && <section aria-label="Hạn & lượt sửa" className="grid gap-2 border border-line rounded-r p-3 [&_button]:!border-line"><h3 className="text-sm font-medium">Hạn & lượt sửa</h3><div className="flex gap-2 flex-wrap">
+            {canStaff(db, 'work.cancel') && <Btn disabled={updating} onClick={() => mutate({ type: 'grant-revision' }, () => grantRevision(o.code))}>Tặng 1 lượt sửa</Btn>}
+            {canStaff(db, 'work.manage') && <Btn disabled={updating} onClick={() => mutate({ type: 'extend', days: 1 }, () => extendDue(o.code, 1))}>Gia hạn +1 ngày</Btn>}
+          </div></section>}
+          {canCancel && canStaff(db, 'work.cancel') && o.status !== 'canceled' && <section aria-label="Nguy hiểm" className="flex items-center justify-between gap-2 border border-red-200 rounded-r p-3"><h3 className="text-sm text-red-700">Nguy hiểm: Hủy việc</h3><Btn className="!border-red-300 text-red-700" onClick={() => setCancel(true)}>Hủy việc</Btn></section>}
           {updateError && <p role="alert" className="text-xs text-warn">{updateError}</p>}
           {o.input && <section className="border border-line rounded-r p-3 text-sm"><h3>Hỏi/đáp khách hàng</h3><p>{o.input.q}</p><p className="text-ink-2">{o.input.a ?? 'Chưa có câu trả lời.'}</p></section>}
           {canStaff(db, 'work.manage') && <OrderExecutionPanel key={o.code} o={o} />}
@@ -85,7 +93,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
         {current === 'thanh-toan' && <JobPayments o={o} />}
         {current === 'nhat-ky' && <section><h3 className="text-sm mb-3">Nhật ký đơn hàng</h3>
           {!o.events.length && <p className="text-sm text-ink-3">Chưa có diễn biến.</p>}
-          <ol className="grid gap-3">{o.events.slice().reverse().map(e => <li key={e.id} className="grid grid-cols-[100px_1fr] gap-3 text-sm"><time className="text-xs text-ink-3">{when(e.t)}</time><p>{e.internal && <span className="text-xs text-ink-3">Nội bộ · </span>}{e.text}</p></li>)}</ol>
+          <ol className="grid gap-3">{o.events.slice().reverse().map(e => <li key={e.id} id={e.id} className="grid grid-cols-[100px_1fr] gap-3 text-sm rounded-r border border-line p-2"><time className="text-xs text-ink-3">{when(e.t)}</time><p>{e.internal && <span className="text-xs text-ink-3">Nội bộ · </span>}{e.text}</p></li>)}</ol>
         </section>}
       </section>
       {cancel && (
@@ -134,6 +142,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
   const svc = findService(o.service)!
   const [agents, setAgents] = useState<AgentConfig[]>([])
   const [selectedAgent, setSelectedAgent] = useState('')
+  const [runs, setRuns] = useState<AgentRun[]>([])
   const [prompt, setPrompt] = useState(`${svc.name} · ${o.brand}\nBrief: ${o.style}`)
   const [agentOutput, setAgentOutput] = useState('')
   const [question, setQuestion] = useState('')
@@ -152,18 +161,19 @@ function OrderExecutionPanel({ o }: { o: Order }) {
       if (!alive || !res?.agents) return
       const active = res.agents.filter((a) => a.enabled)
       setAgents(active)
-      if (active[0]) setSelectedAgent(active[0].id)
+      setSelectedAgent(defaultJobAgent(active, o.job, o.service))
+      setRuns(res.runs ?? [])
     }).catch(() => undefined)
     return () => { alive = false }
-  }, [])
+  }, [o.job, o.service])
 
   const canPartner = canStaff(db, 'partners.manage') && ['logo', 'post', 'video', 'landing'].includes(o.service)
 
   return (
-    <section className="grid gap-3 border border-line rounded-r2 p-3.5 text-[13px]">
+    <section className="grid gap-3 border border-line rounded-r2 p-3.5 text-[13px] [&_button]:!border-line">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Thực thi Agent & Điều phối</h3>
-        <a href="#/admin/trung-tam-agent" className="text-xs text-accent hover:underline">Trung tâm Agent</a>
+        <h3 className="text-sm font-medium">Thực thi trợ lý AI & Điều phối</h3>
+        <Btn size="s" kind="primary" onClick={() => navigate('/admin/trung-tam-agent')}>Trung tâm trợ lý AI</Btn>
       </div>
 
       {err && <p role="alert" className="text-xs text-warn bg-warn/10 rounded px-2.5 py-1.5">{err}</p>}
@@ -257,29 +267,33 @@ function OrderExecutionPanel({ o }: { o: Order }) {
       {o.status === 'active' && agents.length > 0 && (
         <div className="grid gap-2 border-t border-line pt-2.5">
           <label className="grid gap-1 text-xs text-ink-3">
-            Giao AI Agent xử lý bản nháp
-            <select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="h-8 border border-line rounded-r bg-white px-2 text-[13px] text-ink">
-              {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.role ? ` · ${a.role}` : ''}</option>)}
+            Giao trợ lý AI xử lý đơn
+            <select aria-label="Giao trợ lý AI xử lý đơn" value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="h-8 border border-line rounded-r bg-white px-2 text-[13px] text-ink">
+              <option value="">Chọn trợ lý AI phù hợp</option>
+              {agents.map((a) => <option key={a.id} value={a.id}>{vietnameseRole(a.name)} · {a.purpose === 'quality' ? 'Kiểm tra chất lượng' : a.purpose === 'writing' ? 'Viết nội dung' : 'Lập kế hoạch'}{a.role ? ` · ${vietnameseRole(a.role)}` : ''}</option>)}
             </select>
           </label>
           <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} className="border border-line rounded-r p-2 text-xs bg-white outline-none focus:border-accent resize-none" />
+          <div className="flex flex-wrap items-center gap-2">
           <Btn size="s" kind="primary" disabled={busy || !selectedAgent || !prompt.trim()} onClick={() => startBusy(async () => {
             setErr(''); setMsg(''); setAgentOutput('')
             try {
               const res = await runAgent({ agent: selectedAgent, input: prompt.trim(), orderCode: o.code })
               if (res.output) {
                 setAgentOutput(res.output)
-                setMsg('Agent đã hoàn thành bản nháp.')
+                setMsg('Trợ lý AI đã hoàn thành bản nháp.')
               } else if (res.error) {
                 setErr(res.error)
               }
             } catch (e) {
-              setErr(e instanceof Error ? e.message : 'Không chạy được agent.')
+              setErr(e instanceof Error ? e.message : 'Không chạy được trợ lý AI.')
             }
           })}><Icon name="spark" size={13} /> {busy ? 'Trợ lý AI đang xử lý…' : 'Chạy trợ lý AI cho đơn này'}</Btn>
+          <p className="text-xs text-ink-3">{jobRunEstimate(runs, selectedAgent)}</p></div>
+          {!selectedAgent && <p role="status" className="text-xs text-warn">Chưa có trợ lý phù hợp giai đoạn. Hãy chọn trợ lý hoặc cấu hình tại Trung tâm trợ lý AI.</p>}
           {agentOutput && (
             <details open className="bg-side border border-line rounded-r p-2.5 text-xs">
-              <summary className="cursor-pointer font-medium text-accent">Kết quả Agent sinh ra</summary>
+              <summary className="cursor-pointer font-medium text-accent">Kết quả trợ lý AI sinh ra</summary>
               <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[13px] text-ink max-h-56 overflow-auto">{agentOutput}</pre>
             </details>
           )}

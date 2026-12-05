@@ -1,3 +1,5 @@
+import { manualDepositEntries, secondaryName, vietnameseRole } from '../../lib/admin-presentation'
+import { jobHref } from '../../lib/job-detail'
 import { useState, type ReactNode } from 'react'
 import { cancelStaffQuote } from '@/workos/actions/commerce'
 import { persistStaffMessage } from '@/workos/actions/conversation'
@@ -44,8 +46,8 @@ export default function AdminQuotes({ selected }: { selected?: string }) {
           const s = effectiveQuoteStatus(x, now)
           return <tr key={x.code} onClick={() => navigate(`/admin/bao-gia/${encodeURIComponent(x.code)}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
             <td><a href={adminQuoteHref(x.code)} onClick={e => e.stopPropagation()} className="font-mono font-medium text-accent">{x.code}</a></td>
-            <td>{customer(x.customer)?.name || 'Khách'}<span className="block text-xs text-ink-3">{x.brand}</span></td>
-            <td>{x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service}</td>
+            <td>{customer(x.customer)?.name || 'Khách'}<span className="block text-xs text-ink-3">{secondaryName(customer(x.customer)?.name || 'Khách', x.brand)}</span></td>
+            <td>{vietnameseRole(x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service)}</td>
             <td><StatusDot status={tone(s)}>{QUOTE_STATUS_LABEL[s]}</StatusDot>{x.orderCode && <span className="block text-xs text-ink-3">Đơn {x.orderCode}</span>}</td>
             <td className="text-right tabular-nums">{vnd(x.price.total)}</td>
             <td className="text-right tabular-nums">{vnd(x.price.depositAmount)}</td>
@@ -67,7 +69,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
   const now = Date.now()
   const s = effectiveQuoteStatus(x, now)
   const c = db.customers.find(cu => cu.id === x.customer)
-  const order = x.orderCode ? db.orders.find(o => o.code === x.orderCode) : undefined
+  const order = db.orders.find(o => o.code === x.orderCode || o.quoteCode === x.code)
   const svc = findService(x.service)
   const canChat = canStaff(db, 'conversations.manage')
   const canWork = canStaff(db, 'work.manage')
@@ -90,7 +92,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
   }
   const facts: [string, ReactNode][] = [
     ['Mã báo giá', <span className="font-mono">{x.code}</span>],
-    ['Trạng thái', <>{QUOTE_STATUS_LABEL[s]}<span className="block text-xs text-ink-3">{QUOTE_STATUS_HINT[s]}</span></>],
+    ['Trạng thái', <div className="grid gap-1"><span>{QUOTE_STATUS_LABEL[s]}</span><span className="block text-xs text-ink-3">{QUOTE_STATUS_HINT[s]}</span></div>],
     ['Khách hàng', c ? <a className="text-accent" href={`#/admin/khach-hang/${encodeURIComponent(c.id)}/don-bao-gia`}>{c.name || c.email}</a> : 'Không rõ'],
     ['Hội thoại', <a className="text-accent" href={`#/admin/hop-thu/hoi-thoai/${encodeURIComponent(x.customer)}`}>Mở hội thoại với khách</a>],
     ['Tạo lúc', when(x.createdAt)],
@@ -104,16 +106,23 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
     <div className="grid grid-cols-[minmax(0,1fr)_320px] max-lg:grid-cols-1 gap-6">
       <div className="grid gap-5 content-start min-w-0">
         <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Brief của khách</h2>
-          <p className="text-xs text-ink-3">{x.packageSnapshot?.name ?? svc?.name ?? x.service} · {x.brand}{x.rush ? ' · Giao gấp' : ''}</p>
+          <p className="text-xs text-ink-3">{vietnameseRole(x.packageSnapshot?.name ?? svc?.name ?? x.service)} · {x.brand}{x.rush ? ' · Giao gấp' : ''}</p>
           <BriefSummary form={x.briefFormSnapshot} answers={x.briefAnswers} fallback={x.style || '—'} />
           {x.briefAnswers && x.style && x.style !== 'Brief theo dịch vụ' && <p className="text-sm whitespace-pre-wrap break-words border-t border-line pt-2">{x.style}</p>}
         </section>
         <section className="border border-line rounded-r2 p-4 grid gap-3"><h2 className="text-sm">Hạng mục & giá</h2><QuoteLines price={x.price} /></section>
+        {manualDepositEntries(order, db.payments).map(({ payment, event }) => <section key={payment.id} className="grid gap-2 border border-ok/30 bg-ok/5 rounded-r2 p-4 text-sm" aria-label="Cọc thủ công đã nhận">
+          <h2 className="font-medium text-ok">Đã nhận cọc · {vnd(payment.amount)}</h2>
+          <p className="font-mono break-all">{payment.ref}</p>
+          <time>{when(payment.paidAt ?? payment.createdAt)}</time>
+          <p className="whitespace-pre-wrap">{event?.text ?? 'Chưa có thông tin nhân sự xác nhận trong nhật ký đã tải.'}</p>
+          <a className="text-accent underline" href={jobHref(order!.code, 'nhat-ky') + (event ? `?event=${encodeURIComponent(event.id)}` : '')}>Mở Nhật ký xác nhận cọc</a>
+        </section>)}
         {x.rejectReason && <p className="text-[13px] text-ink-2">Lý do từ chối: {x.rejectReason}</p>}
       </div>
       <aside className="grid gap-4 content-start">
         <dl className="border border-line rounded-r2 divide-y divide-line text-[13px]">{facts.map(([k, v]) => <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-2 px-3 py-2"><dt className="text-ink-3">{k}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{v}</dd></div>)}</dl>
-        <section className="border border-line rounded-r2 p-3 grid gap-2"><h2 className="text-sm">Thao tác</h2>
+        <section aria-label="Thao tác báo giá" className="border border-line rounded-r2 p-3 grid gap-2 [&_button]:!border-line [&_button]:min-h-11 [&_button]:whitespace-normal"><h2 className="text-sm">Thao tác</h2>
           {canChat && s === 'sent' && <Btn disabled={busy} onClick={() => void resend()}>Gửi lại vào hội thoại</Btn>}
           {canChat && canWork && <Btn disabled={busy} onClick={() => navigate(`/admin/hop-thu/hoi-thoai/${encodeURIComponent(x.customer)}`)}>Sửa: gửi báo giá mới trong hội thoại</Btn>}
           {canWork && s === 'sent' && !order && <Btn disabled={busy} onClick={() => { setReason(''); setCanceling(true) }}>Hủy báo giá</Btn>}

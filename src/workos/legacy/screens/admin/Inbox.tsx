@@ -1,3 +1,4 @@
+import { secondaryName } from '../../lib/admin-presentation'
 import { BriefFields } from '../../components/BriefFields'
 import { validateBrief, cleanBriefAnswers, type BriefAnswers } from '@/workos/lib/brief-form'
 import { listBrandKits } from '@/workos/actions/brand'
@@ -126,7 +127,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
 
       {th && c && (
         <aside className="border-l border-line p-4 grid gap-5 content-start overflow-auto max-xl:hidden">
-          <div><a href={`#/admin/khach-hang/${c.id}`} className="text-sm font-medium hover:underline underline-offset-4">{c.name || 'Khách mới'}</a><p className="text-xs text-ink-3">{c.contact} · {c.industry}</p></div>
+          <div><a href={`#/admin/khach-hang/${c.id}`} className="text-sm font-medium hover:underline underline-offset-4">{c.name || 'Khách mới'}</a><p className="text-xs text-ink-3">{[secondaryName(c.name, c.contact), c.industry].filter(Boolean).join(' · ')}</p></div>
           <dl className="text-[13px] grid gap-0">
             {[['Liên hệ', c.channel === 'zalo' ? `Zalo ${c.phone}` : c.channel === 'phone' ? c.phone : c.email], ['Credit', vnd(Math.max(0, creditOf(db, c.id)))], ['Gói', c.plan ? c.plan.code : 'Không'], ['Tổng đơn', String(orders.length)]].map(([k, v]) => <div key={k} className="flex justify-between gap-2 py-1.5 border-t border-line first:border-t-0"><dt className="text-ink-3">{k}</dt><dd className="text-right truncate">{v}</dd></div>)}
           </dl>
