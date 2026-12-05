@@ -1,0 +1,75 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { DB } from '../../store'
+const m = vi.hoisted(() => ({ store: vi.fn(), list: vi.fn(), save: vi.fn(), invite: vi.fn(), modules: vi.fn(), operators: vi.fn() }))
+vi.mock('../../store', async importOriginal => {
+  const original = await importOriginal<typeof import('../../store')>()
+  return { ...original, useStore: m.store }
+})
+vi.mock('@/workos/actions/staff', () => ({ listManagedStaff: m.list, saveManagedStaff: m.save }))
+vi.mock('@/workos/actions/modules', () => ({ getModules: m.modules }))
+vi.mock('@/workos/actions/operations', () => ({ inviteAgentOperator: m.invite, listAgentOperators: m.operators, setAgentOperator: vi.fn() }))
+vi.mock('../../components/PasswordSecurity', () => ({ ResetPasswordButton: () => null }))
+import Team from './Team'
+let db: DB
+beforeEach(() => {
+  vi.resetAllMocks()
+  db = { session: { staff: 'admin', admin: true, member: 'a' }, staff: [], orders: [] } as unknown as DB
+  m.store.mockImplementation(() => ({ db, hydrateStaff: vi.fn(), saveMember: vi.fn() }))
+  m.list.mockResolvedValue({ ok: true, staff: [] })
+  m.modules.mockResolvedValue({ agents: [{ id: 'agent-1', name: 'Mai' }] })
+  m.operators.mockResolvedValue([])
+  m.invite.mockResolvedValue({ ok: true })
+})
+afterEach(cleanup)
+it('hides invitations and does not request staff data for a specialist without team.manage', () => {
+  db.session.staff = 'specialist'
+  render(<Team />)
+  expect(screen.queryByRole('button', { name: 'Mời' })).toBeNull()
+  expect(m.list).not.toHaveBeenCalled()
+  expect(m.modules).not.toHaveBeenCalled()
+})
+it('offers two invitation types and invokes the existing operator action', async () => {
+  render(<Team />)
+  fireEvent.click(screen.getByRole('button', { name: 'Mời' }))
+  expect(screen.getByRole('button', { name: 'Nhân sự studio' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Người vận hành agent' }))
+  await screen.findByRole('option', { name: 'Mai' })
+  expect(screen.queryByLabelText('Kỹ năng duyệt')).toBeNull()
+  expect(screen.queryByLabelText('Mật khẩu tạm')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Tên người vận hành'), { target: { value: 'Lan Nguyen' } })
+  fireEvent.change(screen.getByLabelText('Email người vận hành'), { target: { value: 'lan@example.com' } })
+  fireEvent.change(screen.getByLabelText('Agent được phép xem'), { target: { value: 'agent-1' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản agent' }))
+  await waitFor(() => expect(m.invite).toHaveBeenCalledWith({ name: 'Lan Nguyen', email: 'lan@example.com', agent: 'agent-1', password: expect.stringMatching(/^Aa1![0-9a-f]{48}$/) }))
+  const password = await screen.findByLabelText('Mật khẩu tạm')
+  expect(password.textContent).toBe(m.invite.mock.calls[0][0].password)
+  fireEvent.click(screen.getByRole('button', { name: 'Đã ghi lại' }))
+  expect(screen.queryByLabelText('Mật khẩu tạm')).toBeNull()
+})
+it('creates studio staff without a fabricated member id and reveals the password once', async () => {
+  m.save.mockResolvedValue({ ok: true, staff: { id: 'new-user', createdAt: '2026-12-05' } })
+  render(<Team />)
+  fireEvent.click(screen.getByRole('button', { name: 'Mời' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Nhân sự studio' }))
+  expect(screen.queryByLabelText('Agent được phép xem')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Tên'), { target: { value: 'Staff User' } })
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'staff@example.com' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+  await waitFor(() => expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, role: 'specialist', temporaryPassword: expect.any(String) })))
+  await screen.findByLabelText('Mật khẩu tạm')
+  fireEvent.click(screen.getByRole('button', { name: 'Đã ghi lại · Đóng' }))
+  expect(screen.queryByLabelText('Mật khẩu tạm')).toBeNull()
+})
+it('expands and collapses permission groups with technical codes only in tooltips', () => {
+  render(<Team />)
+  const group = screen.getByRole('button', { name: /Vận hành/ })
+  expect(group).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText('Xem tổng quan studio')).toBeNull()
+  fireEvent.click(group)
+  expect(group).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('Xem tổng quan studio')).toHaveAttribute('title', 'dashboard.view')
+  expect(screen.queryByText('dashboard.view')).toBeNull()
+  fireEvent.click(group)
+  expect(screen.queryByText('Xem tổng quan studio')).toBeNull()
+})

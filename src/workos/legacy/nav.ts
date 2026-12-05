@@ -41,8 +41,11 @@ export const ADMIN_NAV: NavItem[] = [
     tab('ket-noi', 'Kết nối', 'ModuleAgentsRuntime', 'agents.read'),
   ]),
   item('cai-dat', 'Cài đặt', 'Hệ thống', 'shield', [
-    tab('chung', 'Chung', 'Settings', 'settings.manage'),
-    tab('nhan-su', 'Nhân sự', 'Team', 'team.manage'),
+    tab('doanh-nghiep', 'Doanh nghiệp', 'Settings', 'settings.manage'),
+    tab('thanh-toan', 'Thanh toán', 'Settings', 'settings.manage'),
+    tab('thong-bao', 'Thông báo', 'Settings', 'settings.manage'),
+    tab('nhan-su', 'Nhân sự & phân quyền', 'Team', 'team.manage'),
+    tab('ai-chi-phi', 'AI & chi phí', 'Settings', 'settings.manage'),
   ]),
 ]
 export const CLIENT_NAV: NavItem[] = [
@@ -74,7 +77,7 @@ export function menuFor(db: NavDB): NavItem[] {
     return [...CLIENT_NAV, ...utilities]
   }
   const role = db.staff.find(m => m.id === db.session.member)?.role ?? db.session.staff
-  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id) || n.id === 'hop-thu' && canNav(db, ['customers.read']) && canNav(db, ['settings.manage'])).map(n => {
+  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id) || n.id === 'cai-dat' && canNav(db, ['team.manage', 'settings.manage']) || n.id === 'hop-thu' && canNav(db, ['customers.read']) && canNav(db, ['settings.manage'])).map(n => {
     const tabs = n.tabs.filter(t => canNav(db, t.permissions) && (role !== 'finance' || n.id !== 'viec' || t.slug === 'don-hang'))
     const label = role === 'specialist' && !n.id ? 'Việc của tôi' : n.label
     return { ...n, label, short: label, tabs }
@@ -95,6 +98,7 @@ export function isTabSlug(section: string, slug: string) {
 export const ROUTE_PERMISSION = Object.fromEntries(ADMIN_NAV.map(n => [n.id, n.tabs.length ? n.tabs.flatMap(t => t.permissions) : n.permissions])) as Record<string, StaffPermission[]>
 export function resolveAlias(parts: readonly string[]): string[] | null {
   const [portal, section, ...tail] = parts
+  if (portal === 'admin' && section === 'cai-dat' && tail[0] === 'chung') return [portal, section, 'doanh-nghiep', ...tail.slice(1)]
   if (portal === 'app' && section === 'don-hang' && tail.length === 2 && ['sua', 'ban-nhap'].includes(tail[1])) return [portal, section, tail[0], 'duyet']
   const aliases: Record<string, string[]> = portal === 'admin' ? {
     duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'doi-tac': ['viec', 'doi-tac'],

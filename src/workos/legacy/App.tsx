@@ -1,3 +1,4 @@
+import { SettingsLayout } from './components/SettingsLayout'
 import { PasswordBoundary, PasswordPage } from './components/PasswordSecurity'
 import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavItem as NavMenuItem, type NavTab } from './nav'
 import { findService } from './lib/catalog'
@@ -130,9 +131,10 @@ function Router() {
       : key === 'Reports' ? <Reports />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />
-      : key === 'Settings' ? <Settings /> : key === 'Team' ? <Team /> : <NotFound />
+      : key === 'Settings' ? <Settings section={selectedTab.slug} /> : key === 'Team' ? <Team /> : <NotFound />
     return <Shell admin active={a}>{a === 'hop-thu'
       ? <AttentionHub tabs={tabs} value={selectedTab.slug}>{content}</AttentionHub>
+      : a === 'cai-dat' ? <SettingsLayout tabs={tabs} value={selectedTab.slug}>{content}</SettingsLayout>
       : <HubPage title={definition.label} base={'#/admin/' + a} tabs={tabs} value={selectedTab.slug}>{content}</HubPage>}</Shell>
   }
   if (db.session.admin) return null

@@ -72,6 +72,7 @@ export interface Customer {
 export interface Ledger { id: string; t: number; customer: string; delta: number; text: string; orderCode?: string }
 export interface PriceRow { briefForm?: BriefForm; code: ServiceCode; name?: string; shortName?: string; description?: string; slaDays?: number; deliverables?: { label: string }[]; basePrice: number; rushSurcharge: number; includedRevisions: number; active: boolean; options: { code: string; label: string; price: number }[] }
 export interface Settings {
+  taxId?: string; supportContact?: string; notificationDefaults?: { draft: boolean; payment: boolean; marketing: boolean }
   depositPct: number; smallOrder: number; extraRevision: number; qrTtlMin: number; quoteTtlH: number
   modelBudgetPct: number; gateway: 'payOS' | 'SePay'; bankName: string; bankAccount: string; accountName: string
   businessName: string; hours: string; aiEnabled: boolean; simSpeed: 1 | 2 | 4
@@ -106,6 +107,7 @@ const GREETING = 'Chào bạn, đây là Trợ lý của Studio. Studio giúp b�
 export const defaultSettings = (): Settings => ({
   depositPct: 50, smallOrder: 500_000, extraRevision: 200_000, qrTtlMin: 15, quoteTtlH: 24, modelBudgetPct: 12,
   gateway: 'payOS', bankName: 'MB Bank · Ngân hàng Quân Đội', bankAccount: '0901 2345 6789', accountName: 'HKD AI STUDIO',
+  taxId: '', supportContact: '', notificationDefaults: { draft: true, payment: true, marketing: false },
   businessName: 'HKD AI Studio', hours: '8:00–21:00', aiEnabled: true, simSpeed: 1,
 })
 

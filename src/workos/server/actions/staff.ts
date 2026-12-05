@@ -328,6 +328,9 @@ export async function createManagedService(input: unknown): Promise<{ ok: true; 
 }
 
 type ManagedSettingsInput = {
+  taxId?: string
+  supportContact?: string
+  notificationDefaults?: { draft: boolean; payment: boolean; marketing: boolean }
   depositPct: number
   smallOrder: number
   extraRevision: number
@@ -350,6 +353,9 @@ export async function updateManagedSettings(
   if (!actor) return { ok: false, error: 'Bạn không có quyền cập nhật cài đặt.' }
   const text = (value: string, max: number) => value.trim().slice(0, max)
   const settings: ManagedSettingsInput = {
+    ...(input.taxId !== undefined ? { taxId: text(input.taxId, 20) } : {}),
+    ...(input.supportContact !== undefined ? { supportContact: text(input.supportContact, 240) } : {}),
+    ...(input.notificationDefaults ? { notificationDefaults: { draft: Boolean(input.notificationDefaults.draft), payment: Boolean(input.notificationDefaults.payment), marketing: Boolean(input.notificationDefaults.marketing) } } : {}),
     depositPct: Math.round(input.depositPct),
     smallOrder: Math.round(input.smallOrder),
     extraRevision: Math.round(input.extraRevision),
@@ -385,6 +391,9 @@ export async function updateManagedSettings(
   return {
     ok: true,
     settings: {
+      taxId: updated.taxId ?? '',
+      supportContact: updated.supportContact ?? '',
+      notificationDefaults: updated.notificationDefaults ?? { draft: true, payment: true, marketing: false },
       depositPct: updated.depositPct,
       smallOrder: updated.smallOrder,
       extraRevision: updated.extraRevision,

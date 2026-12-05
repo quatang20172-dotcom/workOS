@@ -9,7 +9,11 @@ export const Users: CollectionConfig = {
     useAsTitle: 'name',
   },
   auth: true,
-  hooks: { beforeChange: [({ data, originalDoc, req }) => {
+  hooks: { beforeChange: [async ({ data, originalDoc, req }) => {
+    if (!originalDoc && (!data.role || data.role === 'customer')) {
+      const settings = await req.payload.findGlobal({ slug: 'studio-settings', depth: 0, overrideAccess: true })
+      data.notificationPreferences = settings.notificationDefaults ?? { draft: true, payment: true, marketing: false }
+    }
     if (!req.context.trustedPasswordWrite) {
       if (originalDoc) data.mustChangePassword = originalDoc.mustChangePassword === true
       else delete data.mustChangePassword
