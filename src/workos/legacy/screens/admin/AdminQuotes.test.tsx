@@ -127,3 +127,36 @@ it('keeps a slow manual confirmation disabled with visible progress, then toasts
   await waitFor(() => expect(m.toast).toHaveBeenCalledWith(expect.stringContaining('Đã xác nhận nhận cọc')))
   await waitFor(() => expect(m.navigate).toHaveBeenCalledWith('/admin/viec/AIS-1'))
 })
+
+it('waits for snapshot completion before declaring a deep-linked quote missing', () => {
+  db.quotes = []
+  m.store.mockImplementation(() => ({ db, syncApp: m.sync, appLoading: true, appLoadError: '' }))
+  const { rerender } = render(<AdminQuotes selected="BG-DEEP" />)
+  expect(screen.getByRole('status')).toHaveTextContent('Đang tải báo giá')
+  expect(screen.queryByText(/Không tìm thấy báo giá/)).toBeNull()
+  db.quotes = [quote('BG-DEEP')]
+  m.store.mockImplementation(() => ({ db, syncApp: m.sync, appLoading: false, appLoadError: '' }))
+  rerender(<AdminQuotes selected="BG-DEEP" />)
+  expect(screen.getByRole('heading', { name: 'Báo giá BG-DEEP' })).toBeTruthy()
+  db.quotes = []
+  rerender(<AdminQuotes selected="BG-MISSING" />)
+  expect(screen.getByText('Không tìm thấy báo giá BG-MISSING.')).toBeTruthy()
+})
+
+it('offers retry after snapshot failure instead of reporting a missing quote', () => {
+  db.quotes = []
+  m.store.mockImplementation(() => ({ db, syncApp: m.sync, appLoading: false, appLoadError: 'Không tải được dữ liệu.' }))
+  render(<AdminQuotes selected="BG-DEEP" />)
+  expect(screen.getByRole('alert')).toHaveTextContent('Không tải được dữ liệu.')
+  expect(screen.queryByText(/Không tìm thấy báo giá/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+  expect(m.sync).toHaveBeenCalledOnce()
+})
+
+it('separates status text and price labels from their values', () => {
+  db.quotes[0].status = 'accepted'
+  render(<AdminQuotes selected="BG-C97FF07F" />)
+  const status = screen.getByText('Khách đã chấp nhận').parentElement!
+  expect(status.textContent).toBe('Đã chấp nhận Khách đã chấp nhận')
+  expect(screen.getByText('Tổng cộng').parentElement?.textContent).toBe('Tổng cộng 990.000đ')
+})

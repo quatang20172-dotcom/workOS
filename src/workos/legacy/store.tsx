@@ -606,6 +606,9 @@ function useStoreImpl() {
   const [db, setDb] = useState<DB>(load)
   const ref = useRef(db)
   const [typing, setTyping] = useState(false)
+  const [appLoading, setAppLoading] = useState(true)
+  const [appLoadError, setAppLoadError] = useState('')
+  const snapshotRequests = useRef(0)
   const commit = useCallback(<R,>(fn: (d: DB) => R): R => {
     const d = structuredClone(ref.current) as DB
     const r = fn(d)
@@ -678,20 +681,37 @@ function useStoreImpl() {
     })
   }, [commit])
 
+  const syncApp = useCallback(async () => {
+    snapshotRequests.current++
+    setAppLoading(true)
+    setAppLoadError('')
+    try {
+      const snapshot = await getAppSnapshot()
+      hydrateAppSnapshot(snapshot)
+      return snapshot.authenticated
+    } catch (error) {
+      setAppLoadError('Không tải được dữ liệu. Vui lòng thử lại.')
+      throw error
+    } finally {
+      snapshotRequests.current--
+      if (!snapshotRequests.current) setAppLoading(false)
+    }
+  }, [hydrateAppSnapshot])
+
   useEffect(() => { try { localStorage.removeItem(KEY) } catch { /* storage unavailable */ } }, [])
-  useEffect(() => { void getAppSnapshot().then(hydrateAppSnapshot).catch(() => undefined) }, [hydrateAppSnapshot])
+  useEffect(() => { void syncApp().catch(() => undefined) }, [syncApp])
   useEffect(() => {
     // Real workflows advance only through authenticated server actions, never the prototype timer.
-    const t = setInterval(() => { if (ref.current.session.admin || ref.current.session.client.loggedIn || ref.current.session.provider || ref.current.session.agent) void getAppSnapshot().then(hydrateAppSnapshot).catch(() => undefined) }, 30000)
+    const t = setInterval(() => { if (ref.current.session.admin || ref.current.session.client.loggedIn || ref.current.session.provider || ref.current.session.agent) void syncApp().catch(() => undefined) }, 30000)
     return () => clearInterval(t)
-  }, [])
+  }, [syncApp])
 
   const order = (d: DB, code: string) => d.orders.find((x) => x.code === code)!
   const thread = (d: DB, id: string) => d.threads.find((x) => x.id === id)!
 
   const actions = {
     /* ---- auth ---- */
-    async syncApp() { const snapshot = await getAppSnapshot(); hydrateAppSnapshot(snapshot); return snapshot.authenticated },
+    syncApp,
     login(email: string) { commit((d) => { d.session.client = { loggedIn: true, email, onboarded: !!d.customers.find((c) => c.id === d.me)?.name }; const c = d.customers.find((x) => x.id === d.me); if (c && !c.email) c.email = email }) },
     logout() { const d = blankDB(); ref.current = d; setDb(d) },
     adminLogin(role: StaffRole = 'admin', member?: string) { commit((d) => { d.session.admin = true; d.session.staff = role; d.session.member = member ?? (role === 'admin' ? 'longca' : 'thao') }) },
@@ -1121,7 +1141,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
     readProviderNotifs() { commit((d) => d.notifs.forEach((n) => { if (n.provider === d.session.provider) n.read = true })) },
     reset(empty = false) { const d = seed(empty); if (!empty) { d.session.admin = ref.current.session.admin; d.session.staff = ref.current.session.staff; d.session.provider = ref.current.session.provider } ref.current = d; setDb(d) },
   }
-  return { db, typing, ...actions }
+  return { db, typing, appLoading, appLoadError, ...actions }
 }
 
 type Store = ReturnType<typeof useStoreImpl>

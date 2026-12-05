@@ -22,11 +22,13 @@ export const adminQuoteHref = (code: string) => `#/admin/bao-gia/${encodeURIComp
 
 /** Danh sách báo giá cho Studio (Sản xuất › Báo giá) và trang chi tiết #/admin/bao-gia/<mã>. */
 export default function AdminQuotes({ selected }: { selected?: string }) {
-  const { db } = useStore()
+  const { db, appLoading, appLoadError, syncApp } = useStore()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | QuoteStatusLike>('all')
   if (selected) {
     const quote = db.quotes.find(x => x.code === selected)
+    if (!quote && appLoading) return <Page><p role="status">Đang tải báo giá…</p></Page>
+    if (!quote && appLoadError) return <Page><p role="alert">{appLoadError}</p><Btn onClick={() => { void syncApp().catch(() => undefined) }}>Thử lại</Btn></Page>
     return <Page max={1280}>{quote ? <QuotePanel key={quote.code} quote={quote} /> : <Empty text={`Không tìm thấy báo giá ${selected}.`} cta={<Btn onClick={() => navigate('/admin/viec/bao-gia')}>Về danh sách báo giá</Btn>} />}</Page>
   }
   const now = Date.now()
@@ -92,7 +94,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
   }
   const facts: [string, ReactNode][] = [
     ['Mã báo giá', <span className="font-mono">{x.code}</span>],
-    ['Trạng thái', <div className="grid gap-1"><span>{QUOTE_STATUS_LABEL[s]}</span><span className="block text-xs text-ink-3">{QUOTE_STATUS_HINT[s]}</span></div>],
+    ['Trạng thái', <div className="grid gap-1"><span>{QUOTE_STATUS_LABEL[s]}</span>{' '}<span className="block text-xs text-ink-3">{QUOTE_STATUS_HINT[s]}</span></div>],
     ['Khách hàng', c ? <a className="text-accent" href={`#/admin/khach-hang/${encodeURIComponent(c.id)}/don-bao-gia`}>{c.name || c.email}</a> : 'Không rõ'],
     ['Hội thoại', <a className="text-accent" href={`#/admin/hop-thu/hoi-thoai/${encodeURIComponent(x.customer)}`}>Mở hội thoại với khách</a>],
     ['Tạo lúc', when(x.createdAt)],

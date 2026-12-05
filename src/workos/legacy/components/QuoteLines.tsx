@@ -11,11 +11,11 @@ export function QuoteLines({ price, compact = false }: { price?: PriceResult | n
   return (
     <ul aria-label="Chi tiết giá" className={`grid gap-1.5 ${compact ? 'text-xs' : 'text-[13px]'} text-ink-2`}>
       {price.items.map((item, index) => (
-        <li key={`${index}:${item.label}`} className="flex items-baseline gap-3 min-w-0"><span className="min-w-0 break-words">{item.label}{item.quantity > 1 && ` × ${item.quantity}`}</span><b className="ml-auto font-mono font-normal text-ink tabular-nums whitespace-nowrap">{vnd(item.amount)}</b></li>
+        <li key={`${index}:${item.label}`} className="flex items-baseline gap-3 min-w-0"><span className="min-w-0 break-words">{item.label}{item.quantity > 1 && ` × ${item.quantity}`}</span>{' '}<b className="ml-auto font-mono font-normal text-ink tabular-nums whitespace-nowrap">{vnd(item.amount)}</b></li>
       ))}
-      {price.discount > 0 && <li className="flex items-baseline gap-3"><span>Giảm giá</span><b className="ml-auto font-mono font-normal text-ok whitespace-nowrap">−{vnd(price.discount)}</b></li>}
-      <li className="flex items-baseline gap-3 border-t border-line pt-2 mt-1"><span>Tổng cộng</span><b className="ml-auto font-mono font-medium text-ink tabular-nums whitespace-nowrap">{vnd(price.total)}</b></li>
-      <li className="flex items-baseline gap-3 text-ink"><span>{price.depositPct === 100 ? 'Thanh toán trước 100%' : `Cọc ${price.depositPct}%`}</span><b className={`ml-auto font-mono font-medium tabular-nums whitespace-nowrap ${compact ? 'text-[13px]' : 'text-sm'}`}>{vnd(price.depositAmount)}</b></li>
+      {price.discount > 0 && <li className="flex items-baseline gap-3"><span>Giảm giá</span>{' '}<b className="ml-auto font-mono font-normal text-ok whitespace-nowrap">−{vnd(price.discount)}</b></li>}
+      <li className="flex items-baseline gap-3 border-t border-line pt-2 mt-1"><span>Tổng cộng</span>{' '}<b className="ml-auto font-mono font-medium text-ink tabular-nums whitespace-nowrap">{vnd(price.total)}</b></li>
+      <li className="flex items-baseline gap-3 text-ink"><span>{price.depositPct === 100 ? 'Thanh toán trước 100%' : `Cọc ${price.depositPct}%`}</span>{' '}<b className={`ml-auto font-mono font-medium tabular-nums whitespace-nowrap ${compact ? 'text-[13px]' : 'text-sm'}`}>{vnd(price.depositAmount)}</b></li>
     </ul>
   )
 }

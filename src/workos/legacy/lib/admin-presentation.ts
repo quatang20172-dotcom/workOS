@@ -20,9 +20,18 @@ export function vietnameseRole(role: string) {
   return role.replace(/Landing page/gi, 'Trang đích').replace(/Copywriter/gi, 'Viết nội dung').replace(/\b(?:QA|QC)\b/gi, 'Kiểm tra chất lượng').replace(/Agent/gi, 'Trợ lý AI')
 }
 
-/** Prefer the stage purpose, then service expertise. Never default a draft to quality. */
-export function defaultJobAgent(agents: AgentConfig[], job: Order['job'], service: string): string {
+/** Translate each label part once and retain only distinct parts. */
+export function jobAgentLabel(agent: AgentConfig) {
+  const role = agent.role?.trim() || (agent.purpose === 'quality' ? 'Kiểm tra chất lượng' : agent.purpose === 'writing' ? 'Viết nội dung' : 'Lập kế hoạch')
+  const parts = `${agent.name} · ${role}`.split('·').map(p => vietnameseRole(p).trim()).filter(Boolean)
+  return parts.filter((part, index) => parts.findIndex(p => fold(p) === fold(part)) === index).join(' · ')
+}
+
+/** Prefer the configured assignment; otherwise use stage purpose and service expertise. */
+export function defaultJobAgent(agents: AgentConfig[], job: Order['job'], service: string, assigned?: { id: string; name: string }): string {
   const active = agents.filter(a => a.enabled)
+  const configured = assigned && (active.find(a => a.id === assigned.id) ?? active.find(a => fold(a.name) === fold(assigned.name)))
+  if (configured) return configured.id
   const quality = ['submitted', 'qc_review', 'pending_approval'].includes(job)
   const eligible = active.filter(a => quality ? a.purpose === 'quality' : a.purpose !== 'quality')
   const keywords = service.includes('landing') ? /landing|web|trang đích/i : service.includes('video') ? /video|kịch bản/i : /thiết kế|social|nội dung|content|copywriter/i
@@ -30,8 +39,13 @@ export function defaultJobAgent(agents: AgentConfig[], job: Order['job'], servic
     ?? eligible.find(a => a.purpose === (quality ? 'quality' : 'planning')) ?? eligible[0])?.id ?? ''
 }
 
-/** Historical provider-credit estimate, never a cash price or a balance. */
-export function jobRunEstimate(runs: AgentRun[], agent: string): string {
-  const costs = runs.filter(r => r.agent === agent && r.status === 'completed' && r.cost && Number.isFinite(r.cost.credits) && r.cost.credits >= 0).map(r => r.cost!.credits)
-  return costs.length ? `Ước tính theo lịch sử: ${(costs.reduce((a, b) => a + b, 0) / costs.length).toLocaleString('vi-VN', { maximumFractionDigits: 4 })} credit nhà cung cấp/lượt; chi phí thực tế có thể khác.` : 'Ước tính chi phí: chưa có dữ liệu giá cho trợ lý này.'
+/** Preserve provider units; neither credits nor USD imply a VND charge. */
+export function jobRunEstimate(runs: AgentRun[], agent: string, capUsd?: number): string {
+  const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 6 })
+  if (typeof capUsd === 'number' && Number.isFinite(capUsd) && capUsd > 0) return `Trần chi phí mỗi lượt: ≤ $${number(capUsd)} (USD).`
+  const history = runs.filter(r => r.agent === agent && ['completed', 'failed'].includes(r.status))
+  const dollars = history.flatMap(r => typeof r.remoteCostUsd === 'number' && Number.isFinite(r.remoteCostUsd) && r.remoteCostUsd >= 0 ? [r.remoteCostUsd] : [])
+  if (dollars.length) return `Ước tính theo lịch sử: ~$${number(Math.min(...dollars))}–$${number(Math.max(...dollars))} (USD)/lượt; chi phí thực tế có thể khác.`
+  const costs = history.flatMap(r => r.cost && Number.isFinite(r.cost.credits) && r.cost.credits >= 0 ? [r.cost.credits] : [])
+  return costs.length ? `Ước tính theo lịch sử: ~${number(Math.min(...costs))}–${number(Math.max(...costs))} credit nhà cung cấp/lượt; chi phí thực tế có thể khác.` : 'Ước tính chi phí: chưa có dữ liệu giá cho trợ lý này.'
 }

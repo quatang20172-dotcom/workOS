@@ -1,4 +1,4 @@
-import { defaultJobAgent, jobRunEstimate, vietnameseRole } from '../../lib/admin-presentation'
+import { defaultJobAgent, jobAgentLabel, jobRunEstimate, vietnameseRole } from '../../lib/admin-presentation'
 import type { AgentRun } from '@/workos/lib/modules'
 import { useEffect, useState, useTransition } from 'react'
 import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
@@ -143,6 +143,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
   const [agents, setAgents] = useState<AgentConfig[]>([])
   const [selectedAgent, setSelectedAgent] = useState('')
   const [runs, setRuns] = useState<AgentRun[]>([])
+  const [costCaps, setCostCaps] = useState<Record<string, number>>({})
   const [prompt, setPrompt] = useState(`${svc.name} · ${o.brand}\nBrief: ${o.style}`)
   const [agentOutput, setAgentOutput] = useState('')
   const [question, setQuestion] = useState('')
@@ -161,11 +162,12 @@ function OrderExecutionPanel({ o }: { o: Order }) {
       if (!alive || !res?.agents) return
       const active = res.agents.filter((a) => a.enabled)
       setAgents(active)
-      setSelectedAgent(defaultJobAgent(active, o.job, o.service))
+      setSelectedAgent(defaultJobAgent(active, o.job, o.service, { id: svc.agent, name: personas[svc.agent].name }))
       setRuns(res.runs ?? [])
+      setCostCaps(res.runCostCapsUsd ?? {})
     }).catch(() => undefined)
     return () => { alive = false }
-  }, [o.job, o.service])
+  }, [o.code, o.job, o.service, svc.agent])
 
   const canPartner = canStaff(db, 'partners.manage') && ['logo', 'post', 'video', 'landing'].includes(o.service)
 
@@ -270,7 +272,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
             Giao trợ lý AI xử lý đơn
             <select aria-label="Giao trợ lý AI xử lý đơn" value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="h-8 border border-line rounded-r bg-white px-2 text-[13px] text-ink">
               <option value="">Chọn trợ lý AI phù hợp</option>
-              {agents.map((a) => <option key={a.id} value={a.id}>{vietnameseRole(a.name)} · {a.purpose === 'quality' ? 'Kiểm tra chất lượng' : a.purpose === 'writing' ? 'Viết nội dung' : 'Lập kế hoạch'}{a.role ? ` · ${vietnameseRole(a.role)}` : ''}</option>)}
+              {agents.map((a) => <option key={a.id} value={a.id}>{jobAgentLabel(a)}</option>)}
             </select>
           </label>
           <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} className="border border-line rounded-r p-2 text-xs bg-white outline-none focus:border-accent resize-none" />
@@ -289,7 +291,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
               setErr(e instanceof Error ? e.message : 'Không chạy được trợ lý AI.')
             }
           })}><Icon name="spark" size={13} /> {busy ? 'Trợ lý AI đang xử lý…' : 'Chạy trợ lý AI cho đơn này'}</Btn>
-          <p className="text-xs text-ink-3">{jobRunEstimate(runs, selectedAgent)}</p></div>
+          <p className="text-xs text-ink-3">{jobRunEstimate(runs, selectedAgent, costCaps[selectedAgent])}</p></div>
           {!selectedAgent && <p role="status" className="text-xs text-warn">Chưa có trợ lý phù hợp giai đoạn. Hãy chọn trợ lý hoặc cấu hình tại Trung tâm trợ lý AI.</p>}
           {agentOutput && (
             <details open className="bg-side border border-line rounded-r p-2.5 text-xs">

@@ -39,3 +39,17 @@ it('defaults a landing draft to planning instead of QA and displays the selected
   fireEvent.change(select, { target: { value: 'qa' } })
   expect(screen.getByText(/chưa có dữ liệu giá/)).toBeTruthy()
 })
+
+it('selects the displayed assigned Mai and renders deduplicated labels and the actual cap', async () => {
+  mocks.store.mockReturnValue({ db: { session: { staff: 'manager', member: 'staff' }, staff: [{ id: 'staff', role: 'manager', permissions: ['work.read', 'work.manage'] }], customers: [], payments: [] } as unknown as DB })
+  vi.mocked(getModules).mockResolvedValue({ agents: [
+    { id: 'writer', name: 'Viết nội dung', role: 'Copywriter', enabled: true, purpose: 'writing' },
+    { id: 'mai-real', name: 'Mai', role: 'Thiết kế', enabled: true, purpose: 'planning' },
+  ], runs: [], runCostCapsUsd: { 'mai-real': 1 } } as unknown as Awaited<ReturnType<typeof getModules>>)
+  const o = { code: 'AIS-2', service: 'logo', brand: 'Studio', status: 'active', job: 'queued', style: 'Brief', version: 0, events: [], price: { total: 100 }, paid: 0, dueAt: 0, includedRevisions: 1, revisionsUsed: 0, extraRevisions: 0 } as unknown as Order
+  render(<JobDetail o={o} />)
+  await waitFor(() => expect(screen.getByLabelText('Giao trợ lý AI xử lý đơn')).toHaveValue('mai-real'))
+  expect(screen.getByRole('option', { name: 'Viết nội dung' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Mai · Thiết kế' })).toBeTruthy()
+  expect(screen.getByText(/≤ \$1/)).toBeTruthy()
+})

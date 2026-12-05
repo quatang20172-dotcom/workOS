@@ -71,6 +71,11 @@ export async function getModules(): Promise<ModuleSnapshot> {
   const result: ModuleSnapshot = { portal, userId: user.id, permissions, runtimes: [], agents: [], runs: [], sales: [], partners: [], offers: [], audit: [] }
   if (permissions.includes('agents.read')) {
     ;[result.runtimes, result.agents, result.runs, result.audit] = await Promise.all([records<RuntimeConfig>('runtime-configs'), records<AgentConfig>('agent-configs'), records<AgentRun>('agent-runs'), records<ModuleSnapshot['audit'][number]>('module-audit')])
+    const cappedRuntimes = new Set(result.runtimes.filter(r => r.kind === 'agentrun').map(r => r.id))
+    if (cappedRuntimes.size) {
+      const { agentRunMaxCost } = await import('../ai/agentrun.server')
+      result.runCostCapsUsd = Object.fromEntries(result.agents.filter(a => cappedRuntimes.has(a.runtime)).map(a => [a.id, agentRunMaxCost()]))
+    }
     result.usage = Object.fromEntries(result.agents.map(a => [a.id, agentUsage(result.runs, a.id)]))
     result.runs = result.runs.sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100)
     result.audit = result.audit.sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100)

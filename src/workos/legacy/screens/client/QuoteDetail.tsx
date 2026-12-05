@@ -13,7 +13,7 @@ const REASONS = ['Giá cao hơn dự kiến', 'Cần thêm thời gian cân nh�
 
 export default function QuoteDetail({ code }: { code: string }) {
   const db = useMine()
-  const { syncApp } = useStore()
+  const { syncApp, appLoading, appLoadError } = useStore()
   const q = db.quotes.find((x) => x.code === code)
   const [agree, setAgree] = useState(false)
   const [rej, setRej] = useState(false)
@@ -22,6 +22,8 @@ export default function QuoteDetail({ code }: { code: string }) {
   const [method, setMethod] = useState<'qr' | 'credit' | 'mix'>('qr')
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState('')
+  if (!q && appLoading) return <Page><p role="status">Đang tải báo giá…</p></Page>
+  if (!q && appLoadError) return <Page><p role="alert">{appLoadError}</p><Btn onClick={() => { void syncApp().catch(() => undefined) }}>Thử lại</Btn></Page>
   if (!q) return <Page><PageHead title="Không tìm thấy báo giá" back={() => navigate('/app/bao-gia')} /></Page>
   const current = findService(q.service)
   const svc = q.packageSnapshot ? { ...current, name: q.packageSnapshot.name, slaDays: q.packageSnapshot.slaDays, deliverables: q.packageSnapshot.deliverables } : current
