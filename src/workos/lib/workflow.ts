@@ -26,6 +26,8 @@ export const stepRunSchema = z.object({
   stepId: id, attempt: z.number().int().positive(),
   status: z.enum(['pending', 'running', 'waiting_approval', 'done', 'rejected', 'failed']),
   startedAt: z.string().datetime().optional(), finishedAt: z.string().datetime().optional(),
+  rejectionReason: z.string().max(2000).optional(),
+  agentVersion: z.string().max(100).optional(),
   executionKey: z.string().uuid().optional(), outputRef: z.string().max(300).optional(), cost: z.number().finite().nonnegative().optional(),
   costUnit: z.enum(['usd', 'credits']).optional(), costSource: z.enum(['estimated', 'confirmed', 'provider']).optional(),
   actor: z.string().max(100).optional(), error: z.string().max(1000).optional(),

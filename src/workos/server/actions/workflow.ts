@@ -83,7 +83,7 @@ export async function getOrderWorkflow(code: string) {
         owner: step.kind === 'agent' ? String(agents.find(a => a.id === step.agentId)?.name ?? 'Trợ lý AI') : step.kind === 'customer_review' ? 'Khách hàng' : 'Studio',
       })),
       stepRuns: run.stepRuns.map(item => ({
-        stepId: item.stepId, attempt: item.attempt, status: item.status, startedAt: item.startedAt, finishedAt: item.finishedAt, actor: staff ? item.actor : undefined, cost: staff ? item.cost : undefined, costUnit: staff ? item.costUnit : undefined, costSource: staff ? item.costSource : undefined,
+        agentVersion: staff ? item.agentVersion : undefined, rejectionReason: staff ? item.rejectionReason : undefined, stepId: item.stepId, attempt: item.attempt, status: item.status, startedAt: item.startedAt, finishedAt: item.finishedAt, actor: staff ? item.actor : undefined, cost: staff ? item.cost : undefined, costUnit: staff ? item.costUnit : undefined, costSource: staff ? item.costSource : undefined,
         outputRef: staff ? item.outputRef : undefined, error: item.error ? 'Bước thất bại; Studio cần kiểm tra lượt chạy.' : undefined,
         output: staff && item.outputRef ? String(runs.find(r => r.id === item.outputRef)?.output ?? '').slice(0, 20000) : '',
       })),
@@ -105,6 +105,7 @@ export async function initializeOrderWorkflow(code: string) {
 }
 const commandInput = z.object({
   code: z.string().trim().min(1).max(100), revision: z.number().int().nonnegative(),
+  reason: z.string().trim().max(2000).optional(),
   command: z.enum(['start', 'advance', 'reject', 'retry', 'sync']),
 }).strict()
 function marker(orderId: string, run: WorkflowRun) {
@@ -126,7 +127,7 @@ async function syncAgent(orderId: string, actor: WorkflowActor) {
     const credits = evidence.cost as { credits?: number; source?: 'estimated' | 'confirmed' } | undefined
     const cost = credits?.credits ?? (typeof evidence.remoteCostUsd === 'number' ? evidence.remoteCostUsd : undefined)
     const next = transitionWorkflow(run, evidence.status === 'completed' ? 'succeed' : 'fail', actor, new Date().toISOString(),
-      { outputRef: String(evidence.id), ...(typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? { cost, costUnit: credits?.credits !== undefined ? 'credits' as const : 'usd' as const, costSource: credits?.source ?? 'provider' as const } : {}), error: 'Lượt chạy thất bại hoặc bị dừng.' }, true)
+      { agentVersion: typeof evidence.agentVersion === 'string' ? evidence.agentVersion : undefined, outputRef: String(evidence.id), ...(typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? { cost, costUnit: credits?.credits !== undefined ? 'credits' as const : 'usd' as const, costSource: credits?.source ?? 'provider' as const } : {}), error: 'Lượt chạy thất bại hoặc bị dừng.' }, true)
     await writeWorkflowDocument('order:' + orderId, doc, { order: orderId, run: next })
   })
 }
@@ -181,7 +182,7 @@ export async function commandOrderWorkflow(input: unknown) {
       if (prompt.length > 8000) throw new APIError('Đầu vào vượt 8.000 ký tự của AgentRun; rút gọn hướng dẫn hoặc đầu ra trước.', 400)
       execution = { run: tagged, agentId: step.agentId ?? '', prompt }
     }
-    const next = transitionWorkflow(run, command, actor, new Date().toISOString(), { executionKey })
+    const next = transitionWorkflow(run, command, actor, new Date().toISOString(), { executionKey, rejectionReason: command === 'reject' ? data.reason : undefined })
     await writeWorkflowDocument('order:' + order.id, doc, { order: order.id, run: next })
     return execution
   })

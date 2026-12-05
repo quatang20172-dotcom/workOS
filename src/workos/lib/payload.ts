@@ -1,3 +1,4 @@
+import { AgentImprovements } from '@/workos/server/collections/AgentImprovements'
 import { Workflows } from '@/workos/server/collections/Workflows'
 import { NotificationOutbox } from '@/workos/server/collections/NotificationOutbox'
 import { DataRequests } from '@/workos/server/collections/DataRequests'
@@ -31,7 +32,7 @@ let instance: Payload | null = null
 
 export async function getPayloadClient() {
   instance ??= new Payload(
-    [Workflows, NotificationOutbox, DataRequests, PasswordAttempts, SecurityAudit, BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, ReviewRounds, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
+    [AgentImprovements, Workflows, NotificationOutbox, DataRequests, PasswordAttempts, SecurityAudit, BriefMedia, BrandKits, BrandMedia, BrandDefaults, Users, Media, Services, Plans, Orders, Quotes, Payments, Subscriptions, CreditTransactions, Conversations, Messages, ReviewMedia, ReviewComments, ReviewRounds, DigitalAssets, DigitalProducts, DigitalPurchases, CouponCodes, OrderAssets, ...ModuleCollections] as never,
     [StudioSettings] as never,
   )
   return instance

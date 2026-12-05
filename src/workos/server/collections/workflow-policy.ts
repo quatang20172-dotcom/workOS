@@ -38,7 +38,7 @@ export function templateForService(versions: WorkflowTemplate[], serviceId: stri
   return latestTemplates(versions).find(t => t.serviceIds.includes(serviceId)) ?? defaultWorkflow()
 }
 export function transitionWorkflow(source: WorkflowRun, command: WorkflowCommand, actor: WorkflowActor, now: string,
-  evidence: Pick<WorkflowStepRun, 'executionKey' | 'outputRef' | 'cost' | 'costUnit' | 'costSource' | 'error'> = {}, runtime = false): WorkflowRun {
+  evidence: Pick<WorkflowStepRun, 'rejectionReason' | 'agentVersion' | 'executionKey' | 'outputRef' | 'cost' | 'costUnit' | 'costSource' | 'error'> = {}, runtime = false): WorkflowRun {
   const run = structuredClone(source)
   const index = run.template.steps.findIndex(step => step.id === run.currentStep)
   const step = run.template.steps[index]
@@ -84,6 +84,7 @@ export function transitionWorkflow(source: WorkflowRun, command: WorkflowCommand
       break
     case 'reject': {
       if (current.status !== 'waiting_approval') throw new Error('Bước chưa chờ duyệt.')
+      current.rejectionReason = evidence.rejectionReason
       current.status = 'rejected'; current.finishedAt = now; current.actor = actor.id
       const target = run.template.steps.findIndex(item => item.id === step.onReject)
       if (target < 0 || target > index) throw new Error('Bước quay lại không hợp lệ.')

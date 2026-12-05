@@ -6,6 +6,7 @@ import { Btn } from '../ui'
 
 export function WorkflowTimeline({ code }: { code: string }) {
   const [data, setData] = useState<OrderWorkflowView | null>(null)
+  const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [refresh, setRefresh] = useState(0)
@@ -24,7 +25,7 @@ export function WorkflowTimeline({ code }: { code: string }) {
     setBusy(true); setError('')
     try {
       setData(command && data?.run
-        ? await commandOrderWorkflow({ code, revision: data.run.revision, command })
+        ? await commandOrderWorkflow({ code, revision: data.run.revision, command, reason: command === 'reject' ? reason : undefined })
         : await initializeOrderWorkflow(code))
     } catch (e) { setError(e instanceof Error ? e.message : 'Không xử lý được bước.') }
     finally { setBusy(false) }
@@ -53,6 +54,7 @@ export function WorkflowTimeline({ code }: { code: string }) {
           {attempts.map(item => <div key={item.attempt} className="text-xs mt-1">
             <p>Lần {item.attempt} · {workflowStatusLabels[item.status]}{item.startedAt && ` · Bắt đầu ${new Date(item.startedAt).toLocaleString('vi-VN')}`}{item.finishedAt && ` · Kết thúc ${new Date(item.finishedAt).toLocaleString('vi-VN')}`}{item.actor && ` · Người xử lý: ${item.actor}`}</p>
             {data.staff && <p>Chi phí: {item.cost === undefined ? 'Chưa có số liệu' : `${item.cost} ${item.costUnit === 'usd' ? 'USD' : 'credit AI'} · ${item.costSource === 'estimated' ? 'ước tính' : 'theo nhà cung cấp'}`}</p>}
+            {item.agentVersion && <p>Phiên bản agent: {item.agentVersion}</p>}{item.rejectionReason && <p>Lý do sửa: {item.rejectionReason}</p>}
             {item.error && <p className="text-warn">{item.error}</p>}
             {item.output && <details><summary className="cursor-pointer min-h-8">Xem đầu ra</summary><pre className="whitespace-pre-wrap break-words text-xs">{item.output}</pre></details>}
           </div>)}
@@ -63,7 +65,7 @@ export function WorkflowTimeline({ code }: { code: string }) {
         {attempt.status === 'failed' && data.canManage && <Btn disabled={busy} onClick={() => void perform('retry')}>Chuẩn bị thử lại</Btn>}
         {attempt.status === 'running' && current.kind === 'agent' && data.canManage && <Btn disabled={busy} onClick={() => void perform('sync')}>Đồng bộ lượt chạy</Btn>}
         {((attempt.status === 'waiting_approval' && current.kind !== 'customer_review') || (current.kind === 'deliver' && attempt.status === 'running')) && canApprove && <Btn disabled={busy} onClick={() => void perform('advance')}>Duyệt · Tiếp tục</Btn>}
-        {attempt.status === 'waiting_approval' && current.kind !== 'customer_review' && data.canApprove && <Btn disabled={busy} onClick={() => void perform('reject')}>Yêu cầu sửa</Btn>}
+        {attempt.status === 'waiting_approval' && current.kind !== 'customer_review' && data.canApprove && <><label className="grid gap-1 text-sm w-full">Lý do yêu cầu sửa<textarea value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} className="border border-line rounded p-2 bg-transparent" /></label><Btn disabled={busy} onClick={() => void perform('reject')}>Yêu cầu sửa</Btn></>}
         {current.kind === 'customer_review' && <><a className="text-accent min-h-11 inline-flex items-center" href={data.staff ? `#/admin/viec/${encodeURIComponent(code)}/duyet` : `#/app/don-hang/${encodeURIComponent(code)}/duyet`}>Mở mục Duyệt · Duyệt / Yêu cầu sửa</a>{customer && attempt.status === 'waiting_approval' && <Btn disabled={busy} onClick={() => void perform('sync')}>Đồng bộ quyết định</Btn>}</>}
       </div>}
     </>}
