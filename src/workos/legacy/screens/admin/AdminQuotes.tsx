@@ -1,3 +1,4 @@
+import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
 import { manualDepositEntries, secondaryName, vietnameseRole } from '../../lib/admin-presentation'
 import { jobHref } from '../../lib/job-detail'
 import { useState, type ReactNode } from 'react'
@@ -42,21 +43,21 @@ export default function AdminQuotes({ selected }: { selected?: string }) {
     <ListToolbar search={<input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm báo giá" placeholder="Tìm mã BG-…, khách, thương hiệu…" className="min-h-11 px-2.5 border border-line rounded-r text-[13px] w-full" />}
       filters={<div role="group" aria-label="Lọc trạng thái báo giá" className="flex gap-1 flex-wrap">{FILTERS.map(f => <Btn key={f.id} size="s" kind={filter === f.id ? 'primary' : 'plain'} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} · {count(f.id)}</Btn>)}</div>} />
     {rows.length === 0 ? <Empty text={db.quotes.length ? 'Không có báo giá khớp bộ lọc.' : 'Chưa có báo giá.'} hint="Báo giá xuất hiện khi khách yêu cầu hoặc Studio gửi báo giá trong hội thoại." /> : <div className="overflow-x-auto">
-      <table className="w-full text-[13px] border-collapse min-w-[760px]">
-        <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Khách</th><th>Dịch vụ</th><th>Trạng thái</th><th className="text-right">Tổng</th><th className="text-right">Cọc</th><th className="text-right">Hiệu lực</th></tr></thead>
-        <tbody>{rows.map(x => {
+      <ResponsiveTable label="Báo giá">
+        <thead role="rowgroup"><tr role="row" className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th scope="col">Mã</th><th scope="col">Khách</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col" className="text-right">Tổng</th><th scope="col" className="text-right">Cọc</th><th scope="col" className="text-right">Hiệu lực</th></tr></thead>
+        <tbody role="rowgroup">{rows.map(x => {
           const s = effectiveQuoteStatus(x, now)
-          return <tr key={x.code} onClick={() => navigate(`/admin/bao-gia/${encodeURIComponent(x.code)}`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
-            <td><a href={adminQuoteHref(x.code)} onClick={e => e.stopPropagation()} className="font-mono font-medium text-accent">{x.code}</a></td>
-            <td>{customer(x.customer)?.name || 'Khách'}<span className="block text-xs text-ink-3">{secondaryName(customer(x.customer)?.name || 'Khách', x.brand)}</span></td>
-            <td>{vietnameseRole(x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service)}</td>
-            <td><StatusDot status={tone(s)}>{QUOTE_STATUS_LABEL[s]}</StatusDot>{x.orderCode && <span className="block text-xs text-ink-3">Đơn {x.orderCode}</span>}</td>
-            <td className="text-right tabular-nums">{vnd(x.price.total)}</td>
-            <td className="text-right tabular-nums">{vnd(x.price.depositAmount)}</td>
-            <td className="text-right text-xs text-ink-3">{s === 'sent' ? left(x.expiresAt - now) : day(x.expiresAt)}</td>
+          return <tr role="row" key={x.code}>
+            <TableCell label="Mã"><a href={adminQuoteHref(x.code)} onClick={e => e.stopPropagation()} className="font-mono font-medium text-accent">{x.code}</a></TableCell>
+            <TableCell label="Khách">{customer(x.customer)?.name || 'Khách'}<span className="block text-xs text-ink-3">{secondaryName(customer(x.customer)?.name || 'Khách', x.brand)}</span></TableCell>
+            <TableCell label="Dịch vụ">{vietnameseRole(x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service)}</TableCell>
+            <TableCell label="Trạng thái"><StatusDot status={tone(s)}>{QUOTE_STATUS_LABEL[s]}</StatusDot>{x.orderCode && <span className="block text-xs text-ink-3">Đơn {x.orderCode}</span>}</TableCell>
+            <TableCell label="Tổng" className="text-right tabular-nums">{vnd(x.price.total)}</TableCell>
+            <TableCell label="Cọc" className="text-right tabular-nums">{vnd(x.price.depositAmount)}</TableCell>
+            <TableCell label="Hiệu lực" className="text-right text-xs text-ink-3">{s === 'sent' ? left(x.expiresAt - now) : day(x.expiresAt)}</TableCell>
           </tr>
         })}</tbody>
-      </table>
+      </ResponsiveTable>
     </div>}
   </Page>
 }

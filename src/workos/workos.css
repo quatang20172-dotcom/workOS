@@ -216,3 +216,51 @@
     overscroll-behavior-x: contain;
   }
 }
+
+/* Outside base so utility outline resets cannot hide keyboard focus. */
+:focus-visible {
+  outline: 2px solid var(--color-accent-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px white;
+}
+.landing :focus-visible {
+  outline-color: var(--color-studio-lime);
+  box-shadow: 0 0 0 2px var(--color-studio-dark);
+}
+:where(button, a[href], summary, input, select, textarea) {
+  touch-action: manipulation;
+  scroll-margin-block: 9rem;
+}
+:where(h1, h2, h3) { text-wrap: balance; }
+:where(select) { color: inherit; background-color: var(--color-white, #fff); }
+:where([role='dialog']) { overscroll-behavior: contain; }
+.ui1-portal-summary { list-style: none; }
+.ui1-portal-summary::marker { content: ''; }
+.ui1-portal-summary::-webkit-details-marker { display: none; }
+.ui1-cell-label { display: none; }
+.ui1-table :where(th, td) { padding: 0.75rem; }
+.ui1-table th { text-align: start; font-weight: 400; color: var(--color-ink-3); }
+.ui1-table tr { border-bottom: 1px solid var(--color-line); }
+.ui1-table tbody tr:hover { background: var(--color-side); }
+@media (width < 40rem) {
+  .ui1-table, .ui1-table tbody { display: block; min-width: 0; }
+  /* Retain headers for assistive technology when visual columns become cards. */
+  .ui1-table thead {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .ui1-table tbody { display: grid; gap: 0.75rem; }
+  .ui1-table tbody tr {
+    display: grid; gap: 0.75rem; padding: 1rem;
+    border: 1px solid var(--color-line); border-radius: var(--radius-r2);
+  }
+  .ui1-table td {
+    display: grid; grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr);
+    gap: 0.75rem; padding: 0; min-width: 0; text-align: start;
+  }
+  .ui1-cell-label { display: block; color: var(--color-ink-3); font-size: 12px; font-family: var(--font-sans); }
+}
+
+/* Status dots retain their tokens; small status text needs stronger contrast on white. */
+.text-warn { color: color-mix(in srgb, var(--color-warn) 60%, var(--color-ink)); }
+.text-ok { color: color-mix(in srgb, var(--color-ok) 60%, var(--color-ink)); }

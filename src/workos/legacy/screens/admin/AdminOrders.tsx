@@ -1,7 +1,7 @@
+import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
 import { ACTIVE_ORDER_LABEL, isActiveOrder } from '../../lib/admin-presentation'
 import { useMemo, useState } from 'react'
 import { CATALOG, findService, type ServiceCode } from '../../lib/catalog'
-import { navigate } from '../../router'
 import { jobHref } from '../../lib/job-detail'
 import { downloadOrdersCsv, ordersCsv } from '../../lib/orders-csv'
 import { customerName, orderStatusAdmin, useStore, type Order } from '../../store'
@@ -45,19 +45,19 @@ export default function AdminOrders() {
         </div>
         {rows.length === 0 ? <Empty text="Không có đơn nào khớp bộ lọc." hint="Thử đổi bộ lọc để xem đơn hàng khác." /> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-[13px] border-collapse min-w-[860px]">
-              <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Mã</th><th>Khách</th><th>Dịch vụ</th><th className="text-right">Tổng</th><th className="text-right">Đã trả</th><th className="text-right">Còn lại</th><th>Trạng thái</th><th className="text-right">Biên lãi</th><th className="text-right">Ngày</th></tr></thead>
-              <tbody>{rows.map(({ o, margin }) => (
-                <tr key={o.code} onClick={() => navigate(jobHref(o.code, 'thanh-toan'))} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
-                  <td className="font-mono text-xs"><a href={jobHref(o.code, 'thanh-toan')} onClick={e => e.stopPropagation()} className="hover:underline">{o.code}</a></td>
-                  <td><a href={`#/admin/khach-hang/${o.customer}`} onClick={(e) => e.stopPropagation()} className="hover:underline underline-offset-4">{customerName(db, o.customer)}</a></td>
-                  <td>{findService(o.service)!.name}</td>
-                  <td className="text-right tabular-nums">{vnd(o.price.total)}</td><td className="text-right tabular-nums">{vnd(o.paid)}</td>
-                  <td className={`text-right tabular-nums ${o.price.total - o.paid > 0 && o.status !== 'canceled' ? 'text-warn' : 'text-ink-3'}`}>{vnd(o.price.total - o.paid)}</td>
-                  <td>{orderStatusAdmin(o)}</td><td className="text-right tabular-nums">{margin === null ? '—' : `${margin}%`}</td><td className="text-right font-mono text-xs text-ink-3">{day(o.createdAt)}</td>
+            <ResponsiveTable label="Đơn và thanh toán">
+              <thead role="rowgroup"><tr role="row" className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th scope="col">Mã</th><th scope="col">Khách</th><th scope="col">Dịch vụ</th><th scope="col" className="text-right">Tổng</th><th scope="col" className="text-right">Đã trả</th><th scope="col" className="text-right">Còn lại</th><th scope="col">Trạng thái</th><th scope="col" className="text-right">Biên lãi</th><th scope="col" className="text-right">Ngày</th></tr></thead>
+              <tbody role="rowgroup">{rows.map(({ o, margin }) => (
+                <tr role="row" key={o.code}>
+                  <TableCell label="Mã" className="font-mono text-xs"><a href={jobHref(o.code, 'thanh-toan')} onClick={e => e.stopPropagation()} className="hover:underline">{o.code}</a></TableCell>
+                  <TableCell label="Khách"><a href={`#/admin/khach-hang/${o.customer}`} onClick={(e) => e.stopPropagation()} className="hover:underline underline-offset-4">{customerName(db, o.customer)}</a></TableCell>
+                  <TableCell label="Dịch vụ">{findService(o.service)!.name}</TableCell>
+                  <TableCell label="Tổng" className="text-right tabular-nums">{vnd(o.price.total)}</TableCell><TableCell label="Đã trả" className="text-right tabular-nums">{vnd(o.paid)}</TableCell>
+                  <TableCell label="Còn lại" className={`text-right tabular-nums ${o.price.total - o.paid > 0 && o.status !== 'canceled' ? 'text-warn' : 'text-ink-3'}`}>{vnd(o.price.total - o.paid)}</TableCell>
+                  <TableCell label="Trạng thái">{orderStatusAdmin(o)}</TableCell><TableCell label="Biên lãi" className="text-right tabular-nums">{margin === null ? '—' : `${margin}%`}</TableCell><TableCell label="Ngày" className="text-right font-mono text-xs text-ink-3">{day(o.createdAt)}</TableCell>
                 </tr>
               ))}</tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>

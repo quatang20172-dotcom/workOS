@@ -25,6 +25,7 @@ describe('Portal sign-in', () => {
     const details = container.querySelector('details')!
     expect(details.open).toBe(false)
     expect(details.querySelector('summary')!.textContent).toBe('Đăng nhập cổng khác')
+    expect(details.querySelector('summary')!.classList.contains('ui1-portal-summary')).toBe(true)
     expect(details.textContent).not.toMatch(/[▶▾]/)
     expect(details.querySelector(`a[href="${href}"]`)).toBeNull()
     expect(details.querySelectorAll('a')).toHaveLength(5)

@@ -197,7 +197,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
           <button type="button" aria-pressed={mode === 'region'} disabled={Boolean(videoAsset)} onClick={() => setMode('region')} className={`h-8 px-3 rounded inline-flex items-center gap-1.5 text-[13px] ${mode === 'region' ? 'bg-ink text-white' : 'hover:bg-soft text-ink-2'}`}><Icon name="region" size={14} /> Khoanh vùng</button>
         </div>
         <div role="group" aria-label="Kích thước xem trước" className="flex p-0.5 gap-0.5 border border-line rounded-r">
-          {(['desktop', 'tablet', 'mobile'] as ReviewViewport[]).map((v) => <button key={v} type="button" aria-pressed={viewport === v} onClick={() => setViewport(v)} className={`size-8 rounded grid place-items-center ${viewport === v ? 'bg-hover text-ink' : 'text-ink-3 hover:bg-soft'}`} title={viewportLabel[v]}><Icon name={v === 'mobile' ? 'phone' : v} size={15} /></button>)}
+          {(['desktop', 'tablet', 'mobile'] as ReviewViewport[]).map((v) => <button key={v} type="button" aria-pressed={viewport === v} aria-label={viewportLabel[v]} onClick={() => setViewport(v)} className={`size-8 rounded grid place-items-center ${viewport === v ? 'bg-hover text-ink' : 'text-ink-3 hover:bg-soft'}`} title={viewportLabel[v]}><Icon name={v === 'mobile' ? 'phone' : v} size={15} /></button>)}
         </div>
         <button type="button" onClick={() => setShowPins((s) => !s)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5"><Icon name="eye" size={14} /> {showPins ? 'Ẩn ghim' : 'Hiện ghim'}</button>
         <button type="button" onClick={takeCapture} disabled={capturing || Boolean(videoAsset)} className="h-8 px-2.5 rounded-r text-[13px] text-ink-2 hover:bg-soft inline-flex items-center gap-1.5 disabled:opacity-40"><Icon name="camera" size={14} /> {capturing ? 'Đang chụp…' : 'Chụp màn hình'}</button>
@@ -226,7 +226,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
-              role="application"
+              role="group"
               aria-label="Khung review — bấm hoặc kéo để thêm góp ý"
               className={`relative border-x border-b border-line rounded-b-r2 bg-[#f4efe8] overflow-hidden select-none ${mode === 'pin' ? 'cursor-crosshair touch-pan-y' : 'cursor-cell touch-none'} ${o.service === 'landing' ? '' : 'aspect-[3/2]'}`}
             >
@@ -243,6 +243,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
               {visible.length === 0 && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs bg-white/90 rounded-r px-2.5 py-1 text-ink-2 inline-flex items-center gap-1.5 pointer-events-none"><Icon name={mode === 'pin' ? 'pin' : 'region'} size={13} /> {mode === 'pin' ? 'Bấm vào chỗ cần sửa' : 'Kéo quanh vùng cần sửa'}</span>}
             </div>
           </div>}
+          {!videoAsset && <Btn className="justify-self-start" onClick={() => add({ x: 50, y: 50 })}>Thêm góp ý ở giữa bản nháp</Btn>}
         </section>
 
         <aside className="grid gap-4 content-start xl:sticky xl:top-[118px]">
@@ -261,13 +262,15 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
               <ol className="grid gap-2 max-h-[52dvh] overflow-auto pr-1">
                 {sortReviewTimecodes(annots).map((a, i) => (
                   <li key={a.id} className={`border rounded-r2 p-3 grid gap-2 ${active === a.id ? 'border-accent bg-accent/[.025]' : 'border-line'}`}>
-                    <button type="button" onClick={() => { setSeekRequest(n => n + 1); setVideoId(a.assetId ?? ''); setAsset(a.asset ?? 0); setViewport(a.viewport ?? 'desktop'); setActive(a.id) }} className="flex items-center gap-2 text-left">
+                    <div className="flex items-center gap-2 min-w-0">
+                    <button type="button" onClick={() => { setSeekRequest(n => n + 1); setVideoId(a.assetId ?? ''); setAsset(a.asset ?? 0); setViewport(a.viewport ?? 'desktop'); setActive(a.id) }} className="flex flex-1 min-w-0 items-center gap-2 text-left">
                       <span className="size-5 rounded-full bg-accent text-white text-xs grid place-items-center">{i + 1}</span>
                       <span className="text-xs text-ink-3 truncate">{a.kind === 'timecode' ? formatTimecode(a.timeSec ?? 0) : a.kind === 'region' ? 'Vùng' : 'Ghim'} · {a.assetLabel ?? svc.deliverables[0]} · {viewportLabel[a.viewport ?? 'desktop']}</span>
-                      <span onClick={(e) => { e.stopPropagation(); remove(a.id) }} className="ml-auto text-xs text-ink-3 hover:text-ink px-1.5">Xóa</span>
                     </button>
+                    <button type="button" aria-label={`Xóa góp ý ${i + 1}`} onClick={() => remove(a.id)} className="min-h-11 min-w-11 text-xs text-ink-3 hover:text-ink hover:bg-soft rounded-r">Xóa</button>
+                    </div>
                     {a.kind === 'timecode' && <label className="grid gap-1 text-xs text-ink-3">Kết thúc tại giây (tùy chọn)<input type="number" min={a.timeSec ?? 0} step="0.01" value={a.endSec ?? ''} onChange={e => update(a.id, { endSec: e.target.value === '' ? undefined : Number(e.target.value) })} className="border border-line rounded-r px-2 py-1" /></label>}
-                    <textarea autoFocus={active === a.id && !a.text} value={a.text} onFocus={() => setActive(a.id)} onChange={(e) => update(a.id, { text: e.target.value })} rows={3} placeholder="Vị trí này cần thay đổi gì?" className="w-full resize-none text-[13px] outline-none bg-transparent placeholder:text-ink-3" />
+                    <textarea aria-label={`Nội dung góp ý ${i + 1}`} value={a.text} onFocus={() => setActive(a.id)} onChange={(e) => update(a.id, { text: e.target.value })} rows={3} placeholder="Vị trí này cần thay đổi gì?" className="w-full resize-none text-[13px] outline-none bg-transparent placeholder:text-ink-3" />
                     {active === a.id && <button type="button" onClick={voice.toggle} disabled={!voice.supported} className={`justify-self-start min-h-7 px-2 rounded-r inline-flex items-center gap-1.5 text-xs ${voice.listening ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={13} />{voice.listening ? 'Đang nghe…' : 'Nói góp ý'}</button>}
                   </li>
                 ))}
@@ -281,13 +284,13 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
           </label>
           {(err || voice.error) && <p role="alert" className="text-[13px] text-warn">{err || voice.error}</p>}
           <Btn kind="primary" size="l" disabled={!annots.some((a) => a.text.trim()) && note.trim().length < 10} onClick={() => setConfirm(true)}>Gửi {annots.filter((a) => a.text.trim()).length || ''} yêu cầu sửa</Btn>
-          <p className="text-xs text-ink-3">Mọi comment trong lần gửi này chỉ tính là 1 lượt sửa. Thay đổi ngoài phạm vi có thể cần báo giá mới.</p>
+          <p className="text-xs text-ink-3">Mọi góp ý trong lần gửi này chỉ tính là 1 lượt sửa. Thay đổi ngoài phạm vi có thể cần báo giá mới.</p>
         </aside>
       </div>
 
       {confirm && (blocked ? (
         <Modal title="Đã dùng hết lượt sửa miễn phí" onClose={() => setConfirm(false)}>
-          <p className="text-[13px] text-ink-2">Bạn có thể mua thêm 1 lượt sửa với giá <b className="text-ink">{vnd(extraRevision)}</b>. Bản nháp comment vẫn được giữ nguyên.</p>
+          <p className="text-[13px] text-ink-2">Bạn có thể mua thêm 1 lượt sửa với giá <b className="text-ink">{vnd(extraRevision)}</b>. Bản nháp góp ý vẫn được giữ nguyên.</p>
           {paymentError && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{paymentError}</p>}
           <div className="flex gap-2 justify-end"><Btn onClick={() => setConfirm(false)}>Để sau</Btn><Btn kind="primary" disabled={buying} onClick={() => startBuying(async () => {
             setPaymentError('')

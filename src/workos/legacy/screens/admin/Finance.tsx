@@ -1,3 +1,4 @@
+import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
 import { useState, useTransition } from 'react'
 import type { StaffPermission } from '@/workos/lib/staffPermissions'
 import { settleManagedPayment } from '@/workos/actions/payment'
@@ -58,9 +59,9 @@ export default function Finance({ view = 'overview' }: { view?: FinanceView }) {
       </div>
       {error && <p role="alert" className="text-sm text-warn">{error}</p>}
       <section className="grid gap-3 min-w-0"><h2 className="text-sm">Bảng thanh toán</h2>
-        {!filtered.length ? <Empty text="Không có giao dịch phù hợp." hint="Thử đổi bộ lọc hoặc từ khóa." /> : <div className="overflow-x-auto border border-line rounded-r2"><table className="w-full min-w-[760px] text-[13px]">
-          <thead><tr className="border-b border-line text-left [&>th]:p-3"><th>Mã giao dịch</th><th>Khách hàng / đơn</th><th>Thời điểm</th><th>Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-          <tbody>{filtered.map(p => <tr key={p.id} className="border-b border-line last:border-0 [&>td]:p-3"><td className="font-mono">{p.ref}<span className="block text-xs text-ink-3">{p.method === 'qr' ? 'VietQR' : 'Credit'}</span></td><td>{customerName(db, p.customer)}<span className="block text-xs text-ink-3">{p.orderCode ?? p.resourceName ?? p.planCode ?? '—'}</span></td><td>{when(p.paidAt ?? p.createdAt)}</td><td className="tabular-nums whitespace-nowrap">{vnd(p.amount)}</td><td>{statusLabels[p.status]}</td><td><div className="flex flex-wrap gap-2">
+        {!filtered.length ? <Empty text="Không có giao dịch phù hợp." hint="Thử đổi bộ lọc hoặc từ khóa." /> : <div className="overflow-x-auto border border-line rounded-r2"><ResponsiveTable label="Giao dịch và đối soát">
+          <thead role="rowgroup"><tr role="row" className="border-b border-line text-left [&>th]:p-3"><th scope="col">Mã giao dịch</th><th scope="col">Khách hàng / đơn</th><th scope="col">Thời điểm</th><th scope="col">Số tiền</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+          <tbody role="rowgroup">{filtered.map(p => <tr role="row" key={p.id}><TableCell label="Mã giao dịch" className="font-mono">{p.ref}<span className="block text-xs text-ink-3">{p.method === 'qr' ? 'VietQR' : 'Credit'}</span></TableCell><TableCell label="Khách hàng / đơn">{customerName(db, p.customer)}<span className="block text-xs text-ink-3">{p.orderCode ?? p.resourceName ?? p.planCode ?? '—'}</span></TableCell><TableCell label="Thời điểm">{when(p.paidAt ?? p.createdAt)}</TableCell><TableCell label="Số tiền" className="tabular-nums whitespace-nowrap">{vnd(p.amount)}</TableCell><TableCell label="Trạng thái">{statusLabels[p.status]}</TableCell><TableCell label="Thao tác"><div className="flex flex-wrap gap-2">
             {canManage && p.status === 'pending' && p.method === 'qr' && <Btn size="s" disabled={settling} onClick={() => startSettling(async () => {
               setError('')
               try {
@@ -71,8 +72,8 @@ export default function Finance({ view = 'overview' }: { view?: FinanceView }) {
               } catch (e) { setError(e instanceof Error ? e.message : 'Không đối soát được giao dịch.') }
             })}>Xác nhận đã nhận</Btn>}
             {canReceipt && p.status === 'paid' && p.orderCode && <Btn size="s" onClick={() => { setError(''); void printOrderReceipt(p.orderCode!).catch(e => setError(e instanceof Error ? e.message : 'Không mở được biên nhận.')) }}>Biên nhận</Btn>}
-          </div></td></tr>)}</tbody>
-        </table></div>}
+          </div></TableCell></tr>)}</tbody>
+        </ResponsiveTable></div>}
         <p className="text-xs text-ink-3">Biên nhận đơn hàng dùng chứng từ hiện có; cần quyền đọc đơn. Gói tháng và tài nguyên số chưa có biên nhận riêng.</p>
       </section>
     </> : <>

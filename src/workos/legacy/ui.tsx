@@ -50,8 +50,8 @@ export function Btn({ kind = 'ghost', size = 'm', className = '', ...p }: React.
     ghost: 'bg-white border-line text-ink hover:bg-soft',
     plain: 'text-ink-2 hover:bg-soft hover:text-ink',
   }[kind]
-  const s = { s: 'min-h-7 px-2.5 max-md:min-h-11', m: 'min-h-8 px-3 max-md:min-h-11', l: 'min-h-11 px-4 text-sm' }[size]
-  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-1.5 rounded-r border border-transparent text-[13px] font-medium whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${k} ${s} ${className}`} />
+  const s = { s: 'min-h-11 px-2.5', m: 'min-h-11 px-3', l: 'min-h-11 px-4 text-sm' }[size]
+  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-1.5 rounded-r border border-transparent text-[13px] font-medium whitespace-normal text-center [overflow-wrap:anywhere] transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${k} ${s} ${className}`} />
 }
 
 const stColor: Record<Tone, string> = { run: 'bg-accent', done: 'bg-ok', wait: 'bg-warn', queue: 'bg-idle', stop: 'bg-red-500' }
@@ -170,7 +170,7 @@ export function Modal({ title, children, onClose, wide = false }: { title: React
   const titleId = useId()
   return (
     <div className="fixed inset-0 z-[90] grid place-items-center p-4 bg-ink/40" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`enter w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} bg-background border border-line rounded-r2 p-5 grid gap-4 relative max-h-[90dvh] overflow-auto`} onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`enter w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} bg-background border border-line rounded-r2 p-5 grid gap-4 relative max-h-[90dvh] overflow-auto overscroll-contain`} onClick={(e) => e.stopPropagation()}>
         <button type="button" aria-label="Đóng" onClick={onClose} className="absolute top-2 right-2 size-10 max-md:size-11 grid place-items-center rounded-r text-ink-3 hover:bg-soft"><Icon name="x" /></button>
         <h2 id={titleId} className="text-base pr-8">{title}</h2>
         {children}
@@ -190,7 +190,7 @@ export function Tabs<T extends string>({ value, items, onChange }: { value: T; i
 }
 
 export const Page = ({ children, max = 1280 }: { children: ReactNode; max?: number }) => (
-  <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-5 flex flex-col gap-7 w-full mx-auto" style={{ maxWidth: Math.max(max, 1280) }}>{children}</div>
+  <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-5 flex flex-col gap-7 w-full min-w-0 [overflow-wrap:anywhere] mx-auto" style={{ maxWidth: Math.max(max, 1280) }}>{children}</div>
 )
 
 export function CountBadge({ count = 0 }: { count?: number }) {

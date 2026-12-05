@@ -164,23 +164,23 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
             {register && <>
               <div className="grid gap-1.5">
                 <label htmlFor="login-name" className="text-[13px] font-medium">Tên của bạn</label>
-                <input id="login-name" ref={refs.name} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(t => ({ ...t, name: true }))} autoComplete="name" placeholder="VD: Nguyễn Minh Anh" aria-invalid={!!visible('name')} aria-describedby={visible('name') ? 'login-name-error' : undefined} className={field(!!visible('name'))} />
+                <input id="login-name" name="name" ref={refs.name} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(t => ({ ...t, name: true }))} autoComplete="name" placeholder="VD: Nguyễn Minh Anh" aria-invalid={!!visible('name')} aria-describedby={visible('name') ? 'login-name-error' : undefined} className={field(!!visible('name'))} />
                 {fieldError('name')}
               </div>
               <div className="grid gap-1.5">
                 <label htmlFor="login-business" className="text-[13px] font-medium">Doanh nghiệp / thương hiệu <span className="font-normal text-ink-3">(tùy chọn)</span></label>
-                <input id="login-business" value={businessName} onChange={(e) => setBusinessName(e.target.value)} autoComplete="organization" placeholder="VD: Tiệm cà phê Mộc An" className={field(false)} />
+                <input id="login-business" name="organization" value={businessName} onChange={(e) => setBusinessName(e.target.value)} autoComplete="organization" placeholder="VD: Tiệm cà phê Mộc An" className={field(false)} />
               </div>
             </>}
             <div className="grid gap-1.5">
               <label htmlFor="login-email" className="text-[13px] font-medium">Email</label>
-              <input id="login-email" ref={refs.email} type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched(t => ({ ...t, email: true }))} autoComplete="email" placeholder="ban@example.com" aria-invalid={!!visible('email')} aria-describedby={visible('email') ? 'login-email-error' : undefined} className={field(!!visible('email'))} />
+              <input id="login-email" name="email" spellCheck={false} autoCapitalize="none" ref={refs.email} type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched(t => ({ ...t, email: true }))} autoComplete="email" placeholder="ban@example.com" aria-invalid={!!visible('email')} aria-describedby={visible('email') ? 'login-email-error' : undefined} className={field(!!visible('email'))} />
               {fieldError('email')}
             </div>
             <div className="grid gap-1.5">
               <label htmlFor="login-password" className="text-[13px] font-medium">Mật khẩu</label>
               <div className="relative">
-                <input id="login-password" ref={refs.password} type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} onBlur={() => setTouched(t => ({ ...t, password: true }))} autoComplete={register ? 'new-password' : 'current-password'} placeholder="Tối thiểu 8 ký tự" aria-invalid={!!visible('password')} aria-describedby={[visible('password') ? 'login-password-error' : '', register ? 'login-password-hint' : ''].filter(Boolean).join(' ') || undefined} className={`${field(!!visible('password'))} pr-16`} />
+                <input id="login-password" name="password" ref={refs.password} type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} onBlur={() => setTouched(t => ({ ...t, password: true }))} autoComplete={register ? 'new-password' : 'current-password'} placeholder="Tối thiểu 8 ký tự" aria-invalid={!!visible('password')} aria-describedby={[visible('password') ? 'login-password-error' : '', register ? 'login-password-hint' : ''].filter(Boolean).join(' ') || undefined} className={`${field(!!visible('password'))} pr-16`} />
                 <button type="button" onClick={() => setShowPassword(v => !v)} aria-pressed={showPassword} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} className="absolute inset-y-0 right-0 flex min-w-11 items-center justify-center gap-1 px-3 text-xs font-medium text-ink-3 hover:text-ink">
                   <Icon name="eye" size={15} />{showPassword ? 'Ẩn' : 'Hiện'}
                 </button>
@@ -229,7 +229,7 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
             <Btn onClick={() => setForgot(false)}>Đóng</Btn>
           </Modal>}
           <details className="group rounded-r border border-line text-[13px]">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+            <summary className="ui1-portal-summary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
               Đăng nhập cổng khác
               <span aria-hidden="true" className="transition-transform group-open:rotate-180"><Icon name="down" size={15} /></span>
             </summary>

@@ -10,7 +10,7 @@ function Copy({ label, value, mono = false, strong = false }: { label: string; v
   const [ok, setOk] = useState(false)
   return (
     <div className="flex items-center gap-3 py-2.5 border-t border-line first:border-t-0">
-      <div className="flex-1 min-w-0"><p className="text-xs text-ink-3">{label}</p><p className={`${mono ? 'font-mono' : ''} ${strong ? 'text-base font-medium' : 'text-sm'} truncate tabular-nums`}>{value}</p></div>
+      <div className="flex-1 min-w-0"><p className="text-xs text-ink-3">{label}</p><p className={`${mono ? 'font-mono' : ''} ${strong ? 'text-base font-medium' : 'text-sm'} [overflow-wrap:anywhere] tabular-nums`}>{value}</p></div>
       <button type="button" onClick={() => { navigator.clipboard?.writeText(value.replace(/[.đ\s]/g, mono ? '' : ' ').trim()); setOk(true); setTimeout(() => setOk(false), 1400) }} className="inline-flex items-center gap-1 text-[13px] text-accent font-medium min-h-8 max-md:min-h-11 px-2 rounded-r hover:bg-soft" aria-label={`Sao chép ${label}`}>
         <Icon name={ok ? 'check' : 'copy'} size={14} /> {ok ? 'Đã chép' : 'Chép'}
       </button>
@@ -107,6 +107,8 @@ export default function Payment({ id }: { id: string }) {
                 <div className="grid gap-2 justify-items-center">
                   <img
                     src={qrUrl}
+                    width={220}
+                    height={260}
                     alt={`Mã VietQR thanh toán ${p.ref}`}
                     onError={() => setQrFailed(true)}
                     className="w-[220px] h-auto rounded-r2 border border-line bg-white p-1"
@@ -117,6 +119,7 @@ export default function Payment({ id }: { id: string }) {
             }
             return <div className="size-[120px] grid place-items-center border border-line rounded-r2 text-ink-3"><Icon name="card" size={40} /></div>
           })()}
+          {qrFailed && !expired && <p role="status" className="text-sm text-ink-2">Không tải được mã QR. Bạn có thể chuyển khoản bằng thông tin ngân hàng bên cạnh hoặc bên dưới.</p>}
           {expired ? (
             <div className="grid gap-2 justify-items-center">
               <p className="text-[13px] text-warn">Yêu cầu thanh toán đã hết hạn. Nếu đã chuyển tiền, liên hệ Studio để đối soát.</p>

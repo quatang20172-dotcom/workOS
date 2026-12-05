@@ -4,7 +4,7 @@ import { formatTimecode } from '@/workos/lib/review-timecode'
 
 type Review = Awaited<ReturnType<typeof getPublicReview>>
 type Annotation = { assetId: string; text: string; x: number; y: number; timeSec?: number; endSec?: number; page?: number }
-const control = 'min-h-11 border border-line rounded-r px-3 py-2'
+const control = 'min-h-11 min-w-0 w-full border border-line rounded-r px-3 py-2 enabled:hover:border-accent'
 export default function PublicReview({ token }: { token: string }) {
   const [review, setReview] = useState<Review | null>(null)
   const [error, setError] = useState('')
@@ -51,14 +51,14 @@ export default function PublicReview({ token }: { token: string }) {
       setReview(null); setError(e instanceof Error ? e.message : 'Không gửi được quyết định.');
     } finally { setBusy(false) }
   }
-  return <main className="max-w-xl mx-auto p-4 pb-48 grid gap-4 min-h-dvh">
+  return <main className="max-w-xl mx-auto p-4 pb-48 grid gap-4 min-h-dvh [overflow-wrap:anywhere]">
     <h1 className="text-xl">Duyệt bản nháp{review && ` · Bản ${review.version}`}</h1>
     {loading && <p role="status">Đang kiểm tra link…</p>}
     {done && <p role="status">Đã gửi quyết định qua link duyệt. Cảm ơn bạn!</p>}
     {error && <div className="grid gap-2"><p role="alert">{error}</p><button className={control} disabled={busy} onClick={() => setRefresh(n => n + 1)}>Kiểm tra lại link</button></div>}
     {review && !done && <>
       <p className="text-sm">Link cho phép người nhận xem và duyệt bản nháp. Tên người duyệt do bạn tự nhập và được lưu vào Nhật ký.</p>
-      <label className="grid gap-1">Tên người duyệt<input autoComplete="name" maxLength={100} value={name} onChange={e => setName(e.target.value)} className={control} required /></label>
+      <label className="grid gap-1">Tên người duyệt<input name="reviewer" autoComplete="name" maxLength={100} value={name} onChange={e => setName(e.target.value)} className={control} required /></label>
       {!review.assets.length ? <p>Chưa có tệp xem trước.</p> : <>
         <label className="grid gap-1">Tệp xem trước<select value={assetId} onChange={e => { setAssetId(e.target.value); setTime(0); setPage(1); setPoint({ x: 50, y: 50 }) }} className={control}>{review.assets.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
         <button className={control} onClick={() => setRefresh(n => n + 1)}>Tải lại tệp / gia hạn URL xem</button>
@@ -74,7 +74,7 @@ export default function PublicReview({ token }: { token: string }) {
             {asset.mimeType === 'application/pdf' && <iframe src={asset.url} title={asset.label} className="w-full h-[60vh]" />}
           </div>
           <p className="text-sm">Chạm ảnh hoặc video đang dừng để chọn vị trí; bạn cũng có thể nhập tọa độ bên dưới.</p>
-          <div className="grid grid-cols-2 gap-2">{(['x', 'y'] as const).map(axis => <label key={axis} className="grid gap-1">{axis.toUpperCase()} (%)<input className={`${control} w-full`} type="number" min={0} max={100} value={point[axis]} onChange={e => setPoint(p => ({ ...p, [axis]: Math.max(0, Math.min(100, Number(e.target.value))) }))} /></label>)}</div>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">{(['x', 'y'] as const).map(axis => <label key={axis} className="grid gap-1">{axis.toUpperCase()} (%)<input className={`${control} w-full`} type="number" min={0} max={100} value={point[axis]} onChange={e => setPoint(p => ({ ...p, [axis]: Math.max(0, Math.min(100, Number(e.target.value))) }))} /></label>)}</div>
           {asset.mimeType === 'video/mp4' && <label className="grid gap-1">Mốc video (giây) · {formatTimecode(time)}<input className={control} type="number" min={0} max={asset.durationSec} step={0.01} value={time} onChange={e => setTime(Number(e.target.value))} /></label>}
           {asset.mimeType === 'application/pdf' && <label className="grid gap-1">Trang PDF<input className={control} type="number" min={1} max={10000} value={page} onChange={e => setPage(Number(e.target.value))} /></label>}
           <label className="grid gap-1">Góp ý tại vị trí này<textarea className={control} rows={3} maxLength={1200} value={text} onChange={e => setText(e.target.value)} /></label>
@@ -85,8 +85,8 @@ export default function PublicReview({ token }: { token: string }) {
       <label className="grid gap-1">Ghi chú chung<textarea className={control} rows={3} maxLength={1200} value={note} onChange={e => setNote(e.target.value)} /></label>
       <p className="text-sm">Góp ý được gửi cùng quyết định. Còn {Math.max(0, review.remainingRevisions)} lượt sửa.</p>
       {text.trim() && <p role="status">Hãy thêm góp ý đang nhập vào bản gửi hoặc xóa nội dung trước khi quyết định.</p>}
-      <footer className="fixed bottom-0 left-0 right-0 border-t border-line bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] z-10"><div className="max-w-xl mx-auto grid grid-cols-2 gap-2">
-        <button className={`${control} bg-accent text-white`} disabled={busy || !name.trim() || !!text.trim()} onClick={() => void submit('approved')}>Duyệt</button>
+      <footer className="fixed bottom-0 left-0 right-0 border-t border-line bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] z-10"><div className="max-w-xl mx-auto grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+        <button className={`${control} bg-accent text-white hover:bg-accent-ink`} disabled={busy || !name.trim() || !!text.trim()} onClick={() => void submit('approved')}>Duyệt</button>
         <button className={control} disabled={busy || !name.trim() || !!text.trim() || review.remainingRevisions <= 0} onClick={() => void submit('changes_requested')}>Yêu cầu sửa (1 lượt)</button>
         {busy && <p role="status" className="col-span-2">Đang gửi…</p>}
       </div></footer>

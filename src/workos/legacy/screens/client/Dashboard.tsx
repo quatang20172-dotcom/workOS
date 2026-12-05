@@ -1,3 +1,4 @@
+import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
 import { Stepper } from '../../ui'
 import PendingWork from '../../components/PendingWork'
 import { findService } from '../../lib/catalog'
@@ -96,30 +97,30 @@ export default function Dashboard() {
 
 export function OrderTable({ orders, mini = false }: { orders: Mine['orders']; mini?: boolean }) {
   return (
-    <table className="w-full border-collapse text-[13px]">
-      <thead className="max-sm:hidden">
-        <tr className="text-left text-xs text-ink-3 [&>th]:font-normal [&>th]:pb-2 [&>th]:px-3 [&>th:first-child]:pl-0 [&>th:last-child]:pr-0 [&>th:last-child]:text-right border-b border-line">
-          <th>Đơn</th><th>Phụ trách</th><th>Tiến độ</th><th>Trạng thái</th><th>Hạn giao</th>
+    <ResponsiveTable label="Đơn hàng">
+      <thead role="rowgroup">
+        <tr role="row" className="text-left text-xs text-ink-3 [&>th]:font-normal [&>th]:pb-2 [&>th]:px-3 [&>th:first-child]:pl-0 [&>th:last-child]:pr-0 [&>th:last-child]:text-right border-b border-line">
+          <th scope="col">Đơn</th><th scope="col">Phụ trách</th><th scope="col">Tiến độ</th><th scope="col">Trạng thái</th><th scope="col">Hạn giao</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {orders.map((o) => {
           const s = orderLabel(o), svc = findService(o.service)!
           const pct = Math.round((stepIndex(o) / (STEPS.length - 1)) * 100)
           return (
-            <tr key={o.code} onClick={() => navigate(`/app/don-hang/${o.code}`)} className="cursor-pointer hover:bg-side border-b border-line max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-3 max-sm:gap-y-2 max-sm:py-3 [&>td]:py-[11px] [&>td]:px-3 max-sm:[&>td]:p-0 [&>td:first-child]:pl-0 [&>td:last-child]:pr-0">
-              <td>
+            <tr key={o.code} role="row">
+              <TableCell label="Đơn">
                 <a href={`#/app/don-hang/${o.code}`} className="block text-sm font-medium text-ink" onClick={(e) => e.stopPropagation()}>{svc.name}</a>
                 <span className="block text-xs text-ink-3"><span className="font-mono">{o.code}</span> · {o.brand}</span>
-              </td>
-              <td className="max-sm:order-3"><span className="inline-flex items-center gap-2 text-ink-2 whitespace-nowrap"><Avatar id={svc.agent} size={22} />{svc.agent[0].toUpperCase() + svc.agent.slice(1)}</span></td>
-              <td className="max-sm:col-span-2 max-sm:order-5">{mini ? <Stepper steps={[{ id: 'intake', label: 'Tiếp nhận' }, { id: 'production', label: 'Sản xuất' }, { id: 'review', label: 'Bạn duyệt' }, { id: 'done', label: 'Hoàn tất' }]} current={stepIndex(o) >= 6 ? 'done' : stepIndex(o) >= 5 ? 'review' : stepIndex(o) >= 1 ? 'production' : 'intake'} /> : <Bar pct={pct} />}</td>
-              <td className="max-sm:order-2 max-sm:justify-self-end"><StatusDot status={s.tone}>{s.label}</StatusDot></td>
-              <td className="text-right font-mono text-xs text-ink-2 max-sm:order-4 max-sm:justify-self-end">{day(o.dueAt)}</td>
+              </TableCell>
+              <TableCell label="Phụ trách"><span className="inline-flex items-center gap-2 text-ink-2 whitespace-nowrap"><Avatar id={svc.agent} size={22} />{svc.agent[0].toUpperCase() + svc.agent.slice(1)}</span></TableCell>
+              <TableCell label="Tiến độ">{mini ? <Stepper steps={[{ id: 'intake', label: 'Tiếp nhận' }, { id: 'production', label: 'Sản xuất' }, { id: 'review', label: 'Bạn duyệt' }, { id: 'done', label: 'Hoàn tất' }]} current={stepIndex(o) >= 6 ? 'done' : stepIndex(o) >= 5 ? 'review' : stepIndex(o) >= 1 ? 'production' : 'intake'} /> : <Bar pct={pct} />}</TableCell>
+              <TableCell label="Trạng thái"><StatusDot status={s.tone}>{s.label}</StatusDot></TableCell>
+              <TableCell label="Hạn giao" className="text-right font-mono text-xs text-ink-2">{day(o.dueAt)}</TableCell>
             </tr>
           )
         })}
       </tbody>
-    </table>
+    </ResponsiveTable>
   )
 }
