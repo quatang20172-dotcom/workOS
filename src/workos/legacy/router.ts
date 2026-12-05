@@ -3,7 +3,10 @@ import { resolveAlias, routeHash } from './nav'
 
 /** Hash router: "#/app/don-hang/AIS-2610-014/ban-nhap" → ["app","don-hang","AIS-2610-014","ban-nhap"] */
 const parse = () => {
-  const parts = location.hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?')
+  const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  const packageCode = new URLSearchParams(query).get('goi')
+  if (parts.length === 2 && parts[0] === 'app' && parts[1] === 'dat-viec' && packageCode) parts.push(packageCode)
   const canonical = resolveAlias(parts)
   if (canonical) location.replace(routeHash(canonical))
   return canonical ?? parts

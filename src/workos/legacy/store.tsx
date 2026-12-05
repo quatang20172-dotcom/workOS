@@ -654,7 +654,7 @@ function useStoreImpl() {
       d.session.admin = false
       d.session.member = undefined
       d.me = id
-      d.session.client = { loggedIn: true, email: snapshot.user.email, onboarded: Boolean(snapshot.user.name) }
+      d.session.client = { loggedIn: true, email: snapshot.user.email, onboarded: snapshot.user.onboarded ?? Boolean(snapshot.user.name) }
       d.settings = { ...d.settings, ...snapshot.settings }
       const customerIndex = d.customers.findIndex((customer) => customer.id === id || customer.email === snapshot.user.email)
       if (customerIndex >= 0) d.customers[customerIndex] = { ...d.customers[customerIndex], ...snapshot.customer, businessName: snapshot.user.businessName }

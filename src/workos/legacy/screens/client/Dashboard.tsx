@@ -1,7 +1,8 @@
+import { Stepper } from '../../ui'
 import PendingWork from '../../components/PendingWork'
 import { findService } from '../../lib/catalog'
 import { navigate } from '../../router'
-import { orderLabel, stepIndex, STEPS, useStore, useMine, type Mine } from '../../store'
+import { orderLabel, stepIndex, STEPS, useMine, type Mine } from '../../store'
 import { Avatar, Bar, Box, Btn, Empty, Icon, Page, PageHead, StatusDot, day, left, vnd, when } from '../../ui'
 
 export function todosOf(db: Mine) {
@@ -25,10 +26,8 @@ export default function Dashboard() {
     ...(sa.terms && !sa.terms.acceptedAt ? [{ id: 'terms', title: 'Xem và chấp nhận điều khoản agent bán hàng', sub: `${vnd(sa.terms.monthly)}/tháng · ${sa.terms.includedConv.toLocaleString('vi-VN')} hội thoại`, cta: 'Xem điều khoản', href: '/app/agent/dieu-khoan', tone: 'accent' as const }] : []),
     ...(sa.knowledge.some((k) => k.status === 'proposed') ? [{ id: 'kb', title: 'Duyệt kiến thức agent đề xuất', sub: `${sa.knowledge.filter((k) => k.status === 'proposed').length} mục chờ duyệt`, cta: 'Duyệt', href: '/app/agent/kien-thuc', tone: 'warn' as const }] : []),
   ])
-  const live = db.orders.filter((o) => o.status !== 'canceled' && o.status !== 'awaiting_deposit')
+  const live = db.orders.filter((o) => o.status !== 'canceled' && o.status !== 'completed' && o.status !== 'awaiting_deposit')
   const acts = db.orders.flatMap((o) => o.events.filter((e) => !e.internal).map((e) => ({ ...e, code: o.code }))).sort((a, b) => b.t - a.t).slice(0, 6)
-  const paid = db.payments.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount, 0)
-  const done = db.orders.filter((o) => o.status === 'completed').length
   const empty = db.orders.length === 0 && db.quotes.length === 0
 
   return (
@@ -39,10 +38,11 @@ export default function Dashboard() {
         end={<Btn kind="primary" onClick={() => navigate('/app/dat-viec')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>}
       />
       <PendingWork customer />
+      {(!db.customer.industry || !db.customer.phone) && <Box title="Hoàn tất hồ sơ"><p className="p-4 text-sm">Bổ sung ngành và số điện thoại để Studio tư vấn đúng nhu cầu. <a className="text-accent underline" href="#/app/tai-khoan/ho-so">Cập nhật hồ sơ</a></p></Box>}
 
       <Box title="Việc cần bạn làm" count={todos.length}>
         {todos.length === 0 ? (
-          <Empty text={empty ? 'Chưa có đơn nào — chat với trợ lý để nhận báo giá trong 3 phút.' : 'Không có việc nào cần bạn lúc này.'} cta={<Btn kind="primary" size="s" onClick={() => navigate('/app/chat')}>Chat với trợ lý</Btn>} />
+          <Empty text={empty ? 'Chưa có việc nào.' : 'Không có việc nào cần bạn lúc này.'} hint={empty ? 'Chọn Đặt việc mới để gửi yêu cầu và nhận báo giá.' : 'Studio sẽ báo khi cần bạn duyệt hoặc bổ sung.'} />
         ) : (
           <ul>
             {todos.map((t) => (
@@ -58,13 +58,13 @@ export default function Dashboard() {
 
       <section>
         <div className="flex items-baseline gap-2 mb-2 min-h-7">
-          <h2 className="text-sm">Đơn hàng</h2><span className="text-[13px] text-ink-3">{live.length}</span>
+          <h2 className="text-sm">Đơn đang chạy</h2><span className="text-[13px] text-ink-3">{live.length}</span>
           <a href="#/app/don-hang" className="ml-auto text-[13px] font-medium text-accent hover:underline underline-offset-4">Xem tất cả</a>
         </div>
-        {live.length === 0 ? <Empty text="Đơn của bạn sẽ hiện ở đây, kèm tiến độ trực tiếp." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : <OrderTable orders={live.slice(0, 5)} />}
+        {live.length === 0 ? <Empty text="Chưa có đơn nào." hint="Đơn của bạn sẽ hiện ở đây, kèm tiến độ trực tiếp." /> : <OrderTable orders={live.slice(0, 3)} mini />}
       </section>
 
-      <div className="grid grid-cols-[2fr_1fr] gap-10 max-md:grid-cols-1 max-md:gap-7">
+      <div className="grid gap-7">
         <section>
           <h2 className="text-sm mb-2 min-h-7">Hoạt động gần đây</h2>
           {acts.length === 0 ? <Empty text="Chưa có hoạt động." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : (
@@ -82,32 +82,13 @@ export default function Dashboard() {
             </ol>
           )}
         </section>
-        <section className="grid gap-6 content-start">
-          <div hidden>
-          <div className="flex items-baseline gap-2 mb-2 min-h-7"><h2 className="text-sm">Trợ lý bán hàng cho shop</h2><a href="#/app/agent" className="ml-auto text-[13px] font-medium text-accent hover:underline underline-offset-4">{sa ? 'Mở' : 'Tìm hiểu'}</a></div>
-          {sa ? (
-            <ul className="text-[13px] text-ink-2">
-              {[['Trạng thái', sa.status === 'live' ? 'Đang chạy' : sa.status === 'paused' ? 'Tạm dừng' : 'Đang thiết lập'], ['Hội thoại', sa.conv.toLocaleString('vi-VN')], ['Khách quan tâm mới', String(sa.leads.filter((l) => l.status === 'new').length)]].map(([k, v], i) => (
-                <li key={k} className={`flex items-baseline justify-between gap-3 py-2.5 ${i ? 'border-t border-line' : 'pt-1'}`}>{k}<b className="text-sm text-ink tabular-nums">{v}</b></li>
-              ))}
-            </ul>
-          ) : <p className="text-[13px] text-ink-3">Trợ lý trả lời người mua 24/7 trên website, Zalo, Messenger và chuyển khách quan tâm cho nhân viên của bạn.</p>}
-          </div>
-          <div>
-          <h2 className="text-sm mb-2 min-h-7">Tổng kết</h2>
-          <ul className="text-[13px] text-ink-2">
-            {[['Đơn hoàn tất', String(done)], ['Đang thực hiện', String(db.orders.filter((o) => o.status === 'active' && o.job !== 'completed').length)], ['Đã thanh toán', vnd(paid)]].map(([k, v], i) => (
-              <li key={k} className={`flex items-baseline justify-between gap-3 py-2.5 ${i ? 'border-t border-line' : 'pt-1'}`}>{k}<b className="text-sm text-ink tabular-nums">{v}</b></li>
-            ))}
-          </ul>
-          </div>
-        </section>
+
       </div>
     </Page>
   )
 }
 
-export function OrderTable({ orders }: { orders: Mine['orders'] }) {
+export function OrderTable({ orders, mini = false }: { orders: Mine['orders']; mini?: boolean }) {
   return (
     <table className="w-full border-collapse text-[13px]">
       <thead className="max-sm:hidden">
@@ -126,7 +107,7 @@ export function OrderTable({ orders }: { orders: Mine['orders'] }) {
                 <span className="block text-xs text-ink-3"><span className="font-mono">{o.code}</span> · {o.brand}</span>
               </td>
               <td className="max-sm:order-3"><span className="inline-flex items-center gap-2 text-ink-2 whitespace-nowrap"><Avatar id={svc.agent} size={22} />{svc.agent[0].toUpperCase() + svc.agent.slice(1)}</span></td>
-              <td className="max-sm:col-span-2 max-sm:order-5"><Bar pct={pct} /></td>
+              <td className="max-sm:col-span-2 max-sm:order-5">{mini ? <Stepper steps={[{ id: 'intake', label: 'Tiếp nhận' }, { id: 'production', label: 'Sản xuất' }, { id: 'review', label: 'Bạn duyệt' }, { id: 'done', label: 'Hoàn tất' }]} current={stepIndex(o) >= 6 ? 'done' : stepIndex(o) >= 5 ? 'review' : stepIndex(o) >= 1 ? 'production' : 'intake'} /> : <Bar pct={pct} />}</td>
               <td className="max-sm:order-2 max-sm:justify-self-end"><StatusDot status={s.tone}>{s.label}</StatusDot></td>
               <td className="text-right font-mono text-xs text-ink-2 max-sm:order-4 max-sm:justify-self-end">{day(o.dueAt)}</td>
             </tr>

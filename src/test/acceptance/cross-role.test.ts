@@ -115,6 +115,27 @@ async function releaseQC(code: string) {
 }
 
 describe('cross-role acceptance on the local backend through the registry', () => {
+  it('persists new-customer onboarding before creating the first package quote', async () => {
+    const { actions: a, as, ids } = fixture
+    expect(await as('customer', () => a.snapshot.getAppSnapshot())).toMatchObject({ user: { onboarded: false } })
+    expect(await as('customer', () => a.appAuth.updateAppProfile({
+      businessName: 'Moc An', contact: 'Alice', industry: 'Cà phê · F&B', phone: '0901234567', goal7Days: 'Prepare next week content',
+    }))).toEqual({ ok: true })
+    expect(await as('customer', () => a.snapshot.getAppSnapshot())).toMatchObject({ user: { onboarded: true }, customer: { industry: 'Cà phê · F&B' } })
+    // Skipping onboarding persists independently for the other customer.
+    expect(await as('other', () => a.appAuth.completeAppOnboarding())).toEqual({ ok: true })
+    expect(await as('other', () => a.snapshot.getAppSnapshot())).toMatchObject({ user: { onboarded: true } })
+    expect(await as('admin', () => a.appAuth.completeAppOnboarding())).toMatchObject({ ok: false })
+    expect(await a.appAuth.completeAppOnboarding()).toMatchObject({ ok: false })
+    expect(await as('admin', () => a.staff.initializeSmePackages())).toEqual({ ok: true })
+    expect(await as('customer', () => a.commerce.persistQuote({
+      code: 'BG-FIRST-PACKAGE', serviceCode: 'sme-weekly', brand: 'Moc An', brief: '', briefFormVersion: 1,
+      briefAnswers: { goal: 'Prepare next week content', audience: 'Local coffee lovers', message: 'Introduce our new coffee' }, options: [], rush: false,
+    }))).toEqual({ ok: true })
+    expect(rows('quotes')[0].data).toMatchObject({ customer: ids.customer, packageSnapshot: { code: 'sme-weekly', price: 1490000, depositPct: 50 } })
+    expect(await as('customer', () => a.snapshot.getAppSnapshot())).toMatchObject({ quotes: [{ code: 'BG-FIRST-PACKAGE', packageSnapshot: { code: 'sme-weekly' } }] })
+  })
+
   it('selects a package, submits its brief and preserves quote terms in the order', async () => {
     const { actions: a, as } = fixture
     expect(await as('customer', () => a.staff.initializeSmePackages())).toMatchObject({ ok: false })

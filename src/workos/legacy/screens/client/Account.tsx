@@ -1,3 +1,4 @@
+import ProfileForm from '../../components/ProfileForm'
 import { useState, useTransition } from 'react'
 import AccountData from '../../components/AccountData'
 import { useMine, useStore, type Customer } from '../../store'
@@ -7,13 +8,11 @@ import { updateAppProfile } from '@/workos/actions/appAuth'
 export default function Account() {
   const me = useMine()
   const { db, saveProfile, syncApp } = useStore()
-  const [f, setF] = useState<Partial<Customer>>(me.customer)
+  const [f, setF] = useState<Partial<Customer>>({ ...me.customer, name: me.customer.businessName ?? '' })
   const [saved, setSaved] = useState(false)
   const [prefs, setPrefs] = useState(() => ({ draft: me.customer.notifications?.draft ?? true, pay: me.customer.notifications?.payment ?? true, marketing: me.customer.notifications?.marketing ?? false }))
   const [error, setError] = useState('')
   const [saving, startSaving] = useTransition()
-  const field = 'h-9 max-md:h-11 px-3 border border-line rounded-r text-sm outline-none focus:border-accent w-full'
-  const set = (k: keyof Customer) => (e: React.ChangeEvent<HTMLInputElement>) => { setF({ ...f, [k]: e.target.value }); setSaved(false) }
   return (
     <Page max={760}>
       <PageHead title="Tài khoản" sub={db.session.client.email} />
@@ -23,7 +22,7 @@ export default function Account() {
           setError('')
           const result = await updateAppProfile({
             businessName: f.name ?? '', contact: f.contact ?? '', phone: f.phone, industry: f.industry,
-            taxId: f.taxId, channel: f.channel, notifications: { draft: prefs.draft, payment: prefs.pay, marketing: prefs.marketing },
+            goal7Days: f.goal7Days, taxId: f.taxId, channel: f.channel, notifications: { draft: prefs.draft, payment: prefs.pay, marketing: prefs.marketing },
           })
           if (!result.ok) { setError(result.error); return }
           saveProfile(f)
@@ -32,11 +31,7 @@ export default function Account() {
         })
       }}>
         <h2 className="text-sm">Hồ sơ tài khoản</h2>
-        <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-3">
-          {([['name', 'Doanh nghiệp / thương hiệu (tùy chọn)'], ['contact', 'Tên của bạn'], ['phone', 'Số điện thoại'], ['taxId', 'Mã số thuế']] as const).map(([k, l]) => (
-            <label key={k} className="grid gap-1.5"><span className="text-[13px] text-ink-2">{l}</span><input value={(f[k] as string) ?? ''} onChange={set(k)} className={field} /></label>
-          ))}
-        </div>
+        <ProfileForm value={f} onChange={value => { setF(value); setSaved(false) }} />
         {error && <p role="alert" className="text-[13px] text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
         <div className="flex items-center gap-3"><Btn type="submit" kind="primary" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</Btn>{saved && <span role="status" className="text-[13px] text-ok inline-flex items-center gap-1"><Icon name="check" size={14} /> Đã lưu</span>}</div>
       </form>

@@ -28,7 +28,7 @@ export type CustomerSnapshot = {
   authenticated: true
   kind: 'customer'
   catalog: (import('@/workos/lib/services').ManagedService & { active: boolean })[]
-  user: { id: string; email: string; name: string; businessName: string; phone: string }
+  user: { id: string; email: string; name: string; businessName: string; phone: string; onboarded?: boolean }
   settings: SnapshotSettings
   customer: {
     notifications?: { draft: boolean; payment: boolean; marketing: boolean }
@@ -519,7 +519,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     authenticated: true,
     kind: 'customer',
     catalog: servicesResult.docs.map(service => ({ ...service, briefForm: serviceBriefForm(service.code, service.briefForm), code: serviceCode(service.code) })),
-    user: { id: user.id, email: user.email, name: user.name, businessName: user.businessName ?? '', phone: user.phone ?? '' },
+    user: { onboarded: user.onboarded ?? Boolean(user.name), id: user.id, email: user.email, name: user.name, businessName: user.businessName ?? '', phone: user.phone ?? '' },
     settings: settingsResult,
     customer: {
       notifications: { draft: user.notificationPreferences?.draft ?? true, payment: user.notificationPreferences?.payment ?? true, marketing: user.notificationPreferences?.marketing ?? false },

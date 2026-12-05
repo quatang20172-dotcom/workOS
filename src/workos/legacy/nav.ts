@@ -48,7 +48,7 @@ export const ADMIN_NAV: NavItem[] = [
 export const CLIENT_NAV: NavItem[] = [
   item('', 'Tổng quan', 'Không gian làm việc', 'grid', []),
   item('dat-viec', 'Đặt việc', 'Không gian làm việc', 'box', []),
-  item('don-hang', 'Đơn hàng', 'Không gian làm việc', 'file', [tab('don', 'Đơn', 'Orders'), tab('bao-gia', 'Báo giá', 'Quotes')]),
+  item('don-hang', 'Đơn hàng', 'Không gian làm việc', 'file', [tab('don', 'Đơn', 'Orders'), tab('bao-gia', 'Báo giá', 'Quotes'), tab('viec-qua-chat', 'Việc qua chat', 'WorkRequests')]),
   item('chat', 'Trợ lý', 'Không gian làm việc', 'chat', []),
   item('thuong-hieu', 'Thương hiệu', 'Không gian làm việc', 'file', []),
   item('tai-khoan', 'Tài khoản', 'Không gian làm việc', 'user', [tab('ho-so', 'Hồ sơ', 'Account'), tab('goi-thang', 'Gói tháng', 'Plans'), tab('bao-mat', 'Mật khẩu', 'PasswordPage')]),

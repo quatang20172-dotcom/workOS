@@ -116,6 +116,7 @@ export async function updateAppProfile(input: {
     collection: 'users',
     id: user.id,
     data: {
+      onboarded: true,
       name: contact,
       businessName,
       phone,
@@ -139,3 +140,10 @@ export async function updateAppProfile(input: {
 }
 
 export { changeOwnPassword, resetUserPassword, getAccountSecurity, getPasswordSupport } from './accountSecurity'
+export async function completeAppOnboarding(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await appAuth.currentUser()
+  if (!user || user.collection !== 'users' || user.role !== 'customer' || user.active === false) return { ok: false, error: 'Phiên đăng nhập không hợp lệ.' }
+  const payload = await getPayloadClient()
+  await payload.update({ collection: 'users', id: user.id, data: { onboarded: true }, depth: 0, user, overrideAccess: false })
+  return { ok: true }
+}

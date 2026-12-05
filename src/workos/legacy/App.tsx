@@ -3,7 +3,7 @@ import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE
 import { findService } from './lib/catalog'
 import { getResourceStorefront } from '@/workos/actions/resources'
 import { getModules } from '@/workos/actions/modules'
-import Packages from './screens/client/Packages'
+import NewWork from './screens/client/NewWork'
 import PendingWork, { usePendingWork } from './components/PendingWork'
 import BrandKits from './screens/client/BrandKits'
 import ModuleShopStaff from './screens/ModuleShopStaff'
@@ -144,9 +144,9 @@ function Router() {
     : a === 'chat' ? <Chat request={id} />
     : a === 'bao-gia' ? (id ? <QuoteDetail code={id} /> : <Quotes />)
     : a === 'thanh-toan' && id ? <Payment id={id} />
-    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : <Orders />}</HubPage> : <OrderDetail code={id} tab={tab} />)
+    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' || id === 'viec-qua-chat' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : id === 'viec-qua-chat' ? <WorkRequests selectedId={tab} /> : <Orders />}</HubPage> : <OrderDetail code={id} tab={tab} />)
     : a === 'agent' ? <ModuleSales />
-    : a === 'dat-viec' ? <Packages />
+    : a === 'dat-viec' ? <NewWork key={id ?? ''} code={id} />
     : a === 'goi' ? <Plans />
     : a === 'tai-nguyen' ? <Resources embedded selectedSlug={id} />
     : a === 'thuong-hieu' ? <BrandKits />

@@ -24,7 +24,7 @@ async function loadOrCreateProfile(authUserId: string, email: string, metadata: 
   const doc = {
     email, name, ...(businessName ? { businessName } : {}),
     role: count ? 'customer' : 'admin',
-    preferredChannel: 'email',
+    onboarded: false, preferredChannel: 'email',
     notificationPreferences: { draft: true, payment: true, marketing: false },
     maxQueue: 8, active: true, createdAt: now, updatedAt: now,
   }

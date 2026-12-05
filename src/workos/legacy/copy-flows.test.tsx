@@ -63,7 +63,7 @@ it('prefills editable privacy drafts and sends only after the customer submits',
 })
 it('leaves business and industry empty for a personal account', () => {
   render(<Onboarding />)
-  expect((screen.getByPlaceholderText('Quán Mộc An') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('Doanh nghiệp / thương hiệu (tùy chọn)') as HTMLInputElement).value).toBe('')
   expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('')
   expect(screen.getByRole('option', { name: 'Chọn ngành' })).toBeTruthy()
 })
@@ -71,5 +71,5 @@ it('leaves business and industry empty for a personal account', () => {
 it('preserves an explicit business name even when it matches the contact name', () => {
   m.mine.mockReturnValue({ ...m.mine(), customer: { ...m.mine().customer, businessName: 'Long' } })
   render(<Onboarding />)
-  expect((screen.getByPlaceholderText('Quán Mộc An') as HTMLInputElement).value).toBe('Long')
+  expect((screen.getByLabelText('Doanh nghiệp / thương hiệu (tùy chọn)') as HTMLInputElement).value).toBe('Long')
 })

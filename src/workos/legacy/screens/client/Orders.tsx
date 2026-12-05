@@ -20,7 +20,7 @@ export default function Orders() {
   const list = db.orders.filter(match[f]).filter((o) => db.orders.length <= 10 || !q || (o.code + o.brand).toLowerCase().includes(q.toLowerCase()))
   return (
     <Page>
-      <PageHead title="Đơn hàng" sub={`${db.orders.length} đơn`} end={<Btn kind="primary" onClick={() => navigate('/app/chat')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>} />
+      <PageHead title="Đơn hàng" sub={`${db.orders.length} đơn`} end={<Btn kind="primary" onClick={() => navigate('/app/dat-viec')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>} />
       <div className="grid gap-4">
         <div className="flex items-end gap-4 max-sm:flex-col max-sm:items-stretch">
           <div className="flex-1 min-w-0">

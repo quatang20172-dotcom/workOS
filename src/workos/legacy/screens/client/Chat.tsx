@@ -6,7 +6,6 @@ import { useStore, useMine } from '../../store'
 import { useVoiceInput } from '../../lib/useVoiceInput'
 import { QuoteLines } from '../../components/QuoteLines'
 import { AIBadge, Avatar, Btn, Icon, left, when } from '../../ui'
-import { WorkRequests } from '../../components/WorkRequests'
 
 const requestDraft = (request?: string) => request === 'xuat-du-lieu'
   ? 'Tôi muốn yêu cầu xuất toàn bộ dữ liệu cá nhân của mình. Studio hướng dẫn giúp tôi các bước xác nhận.'
@@ -17,6 +16,7 @@ const requestDraft = (request?: string) => request === 'xuat-du-lieu'
 export default function Chat({ request }: { request?: string }) {
   const db = useMine()
   const { typing, send, newIntake } = useStore()
+  const [briefOpen, setBriefOpen] = useState(false)
   const [draft, setDraft] = useState(() => requestDraft(request))
   const [attachment, setAttachment] = useState<File | null>(null)
   const [fileError, setFileError] = useState('')
@@ -67,7 +67,7 @@ export default function Chat({ request }: { request?: string }) {
   const filled = brief.filter(([, v]) => v).length
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_280px] max-xl:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))] min-h-0">
+    <div className="grid grid-cols-1 relative h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))] min-h-0">
       <section className="flex flex-col min-w-0 min-h-0">
         <header className="flex items-center gap-2.5 px-6 py-3 border-b border-line max-md:px-4 flex-wrap">
           <Avatar size={28} />
@@ -76,14 +76,19 @@ export default function Chat({ request }: { request?: string }) {
             <p className="text-xs text-ink-3">{live ? 'Chuyên viên studio đang trả lời trực tiếp' : paused ? 'Đã chuyển cho chuyên viên' : 'Trả lời tự động · giá lấy từ bảng giá, không do AI tự đặt'}</p>
           </div>
           <div className="ml-auto flex gap-2">
+            <Btn size="s" aria-expanded={briefOpen} aria-controls="chat-brief" onClick={() => setBriefOpen(true)}>Brief {filled}/5 · Xem</Btn>
             <Btn size="s" onClick={newIntake}><Icon name="plus" size={14} /><span className="max-sm:hidden">Yêu cầu mới</span></Btn>
-            {!paused && <Btn size="s" onClick={() => submit('Cho tôi nói chuyện với người thật')}><Icon name="user" size={14} /><span className="max-sm:hidden">Nói chuyện với người</span></Btn>}
+            {!paused && <Btn size="s" onClick={() => submit('Cho tôi nói chuyện với người thật')}><Icon name="user" size={14} /><span className="max-sm:hidden">Nói chuyện với nhân viên</span></Btn>}
           </div>
         </header>
         {paused && <p className="px-6 py-2.5 text-[13px] bg-soft border-b border-line text-ink-2 flex items-center gap-2"><Icon name="clock" size={14} /> {live ? 'Chuyên viên studio đã vào cuộc trò chuyện. Trợ lý AI tạm dừng.' : 'Đã chuyển cho chuyên viên — phản hồi trong giờ làm việc. Trợ lý AI tạm dừng.'}</p>}
 
-        <WorkRequests />
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-5 p-6 max-md:px-4 w-full max-w-[760px] mx-auto" aria-live="polite">
+          {!db.thread.messages.some(message => message.from === 'me' || message.from === 'owner') && <section className="grid gap-3 py-6" aria-label="Bắt đầu trò chuyện">
+            <h2 className="text-lg">Chào bạn! Studio có thể giúp gì hôm nay?</h2>
+            <p className="text-sm text-ink-3">Chọn một gợi ý để soạn tin nhắn, rồi bấm Gửi khi bạn sẵn sàng.</p>
+            {['Tôi cần lịch đăng bài tuần này', 'Báo giá landing page', 'Đơn của tôi đến đâu rồi?'].map(text => <button key={text} type="button" className="border border-line rounded-r2 p-3 text-left text-sm hover:bg-soft" onClick={() => { setDraft(text); ta.current?.focus() }}>{text}</button>)}
+          </section>}
           {db.thread.messages.map((m) => (
             <div key={m.id} className={`enter flex gap-2.5 items-start ${m.from === 'me' ? 'self-end max-w-[min(520px,85%)]' : ''}`}>
               {m.from === 'ai' && <Avatar size={28} />}
@@ -118,7 +123,7 @@ export default function Chat({ request }: { request?: string }) {
             </div>
           )}
           <div className="flex items-end gap-0.5 min-h-11 border border-line rounded-r2 focus-within:border-[#d4d4d4] transition-colors bg-white">
-            <input ref={picker} type="file" accept="image/*,.pdf,application/pdf" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
+            <input ref={picker} type="file" accept="image/*,.pdf,application/pdf" hidden onChange={(e) => pickFile(e.target.files?.[0])} />
             <button type="button" onClick={() => picker.current?.click()} aria-label="Đính kèm ảnh hoặc PDF" className="size-[42px] grid place-items-center text-ink-3 hover:text-ink"><Icon name="clip" /></button>
             <button type="button" onClick={voice.toggle} disabled={!voice.supported || typing} aria-label={voice.listening ? 'Dừng nghe' : 'Nhập bằng giọng nói'} aria-pressed={voice.listening} title={voice.supported ? 'Nhập bằng giọng nói' : 'Trình duyệt chưa hỗ trợ giọng nói'} className={`size-[42px] grid place-items-center rounded-r transition-colors disabled:opacity-30 ${voice.listening ? 'bg-accent/10 text-accent live' : 'text-ink-3 hover:text-ink hover:bg-soft'}`}><Icon name="mic" /></button>
             <textarea ref={ta} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(draft) } }} rows={1} placeholder={paused ? 'Nhắn cho chuyên viên…' : 'Nhắn cho trợ lý…'} aria-label="Tin nhắn" className="flex-1 resize-none outline-none bg-transparent py-[11px] px-1 text-sm leading-5 max-h-36 placeholder:text-ink-3" />
@@ -131,7 +136,8 @@ export default function Chat({ request }: { request?: string }) {
         </form>
       </section>
 
-      <aside className="border-l border-line px-5 py-4 grid gap-2.5 content-start self-start sticky top-[53px] max-xl:hidden">
+      {briefOpen && <aside id="chat-brief" aria-label="Yêu cầu chi tiết" className="absolute right-0 inset-y-0 z-20 w-full max-w-[360px] overflow-y-auto bg-white border-l border-line px-5 py-4 grid gap-2.5 content-start shadow-lg">
+        <Btn onClick={() => setBriefOpen(false)}>Đóng brief</Btn>
         <div className="flex items-baseline gap-2"><h2 className="text-sm">Yêu cầu chi tiết (brief)</h2><span className="ml-auto font-mono text-xs text-ink-3">{filled}/{brief.length}</span></div>
         <div className="flex gap-1">{brief.map(([k, v]) => <span key={k} className={`h-1 flex-1 rounded-sm ${v ? 'bg-accent' : 'bg-hover'}`} />)}</div>
         <dl>
@@ -143,7 +149,7 @@ export default function Chat({ request }: { request?: string }) {
           ))}
         </dl>
         <p className="text-xs text-ink-3 leading-relaxed">Yêu cầu chi tiết (brief) được gửi cho đội sản xuất sau khi bạn thanh toán cọc.</p>
-      </aside>
+      </aside>}
     </div>
   )
 }

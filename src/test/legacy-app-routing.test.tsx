@@ -25,6 +25,7 @@ vi.mock('@/workos/legacy/components/PendingWork', () => ({
   usePendingWork: () => ({ data: { userId: 'staff', items: [] } }),
 }))
 
+vi.mock('@/workos/legacy/screens/client/NewWork', () => ({ default: (props: { code?: string }) => <div data-testid="NewWork">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/client/Packages', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Packages">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/client/BrandKits', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="BrandKits">{JSON.stringify(props)}</div> }))
 vi.mock('@/workos/legacy/screens/ModuleShopStaff', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModuleShopStaff">{JSON.stringify(props)}</div> }))
@@ -119,11 +120,11 @@ describe('Legacy hub routing', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
     await waitFor(() => expect(search.value).toBe(''))
   })
-  it('opens customer packages from the CTA and plans inside account', async () => {
+  it('opens the one-page new-work flow from the CTA and plans inside account', async () => {
     state.db.session.admin = false
     window.history.replaceState(null, '', '/#/app/dat-viec')
     render(<App />)
-    expect(screen.getByTestId('Packages')).toBeTruthy()
+    expect(screen.getByTestId('NewWork')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Đặt việc mới' }).getAttribute('href')).toBe('#/app/dat-viec')
     window.location.hash = '/app/tai-khoan/goi-thang'
     fireEvent(window, new HashChangeEvent('hashchange'))

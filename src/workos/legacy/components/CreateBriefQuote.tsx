@@ -8,7 +8,7 @@ import { navigate } from '../router'
 import { Btn } from '../ui'
 import { BriefFields, BriefSummary } from './BriefFields'
 
-export default function CreateBriefQuote({ onClose, serviceCode }: { onClose: () => void; serviceCode?: string }) {
+export default function CreateBriefQuote({ onClose, serviceCode, onCreated }: { onClose: () => void; serviceCode?: string; onCreated?: (code: string) => void }) {
   const { customer } = useMine()
   const { syncApp } = useStore()
   const [code, setCode] = useState(serviceCode ?? CATALOG[0]?.code ?? '')
@@ -70,7 +70,7 @@ export default function CreateBriefQuote({ onClose, serviceCode }: { onClose: ()
           const result = await persistQuote({ code: quoteCode, serviceCode: code, brand, brief: form ? 'Brief theo dịch vụ' : legacy, ...(form ? { briefAnswers: cleanBriefAnswers(form, answers), briefFormVersion: form.version } : {}), options: [], rush: false })
           if (!result.ok) { setError(result.error); setReview(false); return }
           try { localStorage.removeItem(storageKey) } catch { /* Submission succeeded even if storage is unavailable. */ }
-          setDraft(false); await syncApp(); navigate(`/app/bao-gia/${quoteCode}`); onClose()
+          setDraft(false); await syncApp(); if (onCreated) onCreated(quoteCode); else { navigate(`/app/bao-gia/${quoteCode}`); onClose() }
         } catch (e) { setError(e instanceof Error ? e.message : 'Không thể gửi yêu cầu.'); setReview(false) }
         finally { setBusy(false) }
       }}>{busy ? 'Đang gửi…' : review ? 'Gửi yêu cầu báo giá' : 'Xem lại'}</Btn>

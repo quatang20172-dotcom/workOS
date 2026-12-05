@@ -67,3 +67,4 @@ export const changeOwnPassword: typeof S.changeOwnPassword = (...args: unknown[]
 export const resetUserPassword: typeof S.resetUserPassword = (...args: unknown[]) => rpc('appAuth', 'resetUserPassword', args) as never
 export const getAccountSecurity: typeof S.getAccountSecurity = (...args: unknown[]) => rpc('appAuth', 'getAccountSecurity', args) as never
 export const getPasswordSupport: typeof S.getPasswordSupport = (...args: unknown[]) => rpc('appAuth', 'getPasswordSupport', args) as never
+export const completeAppOnboarding: typeof S.completeAppOnboarding = (...args: unknown[]) => rpc('appAuth', 'completeAppOnboarding', args) as never
