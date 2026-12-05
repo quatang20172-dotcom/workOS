@@ -128,7 +128,7 @@ export function SkRows({ n = 3 }: { n?: number }) {
   )
 }
 
-export function PageHead({ title, sub, end, back }: { title: ReactNode; sub?: ReactNode; end?: ReactNode; back?: () => void }) {
+export function PageHead({ title, sub, end, back, level = 1 }: { title: ReactNode; sub?: ReactNode; end?: ReactNode; back?: () => void; level?: 1 | 2 }) {
   return (
     <div className="flex items-end gap-4 flex-wrap">
       <div className="min-w-0">
@@ -137,7 +137,7 @@ export function PageHead({ title, sub, end, back }: { title: ReactNode; sub?: Re
             <Icon name="back" size={14} /> Quay lại
           </button>
         )}
-        <h1 className="text-xl">{title}</h1>
+        {level === 1 ? <h1 className="text-xl">{title}</h1> : <h2 className="text-sm font-medium">{title}</h2>}
         {sub && <p className="text-[13px] text-ink-3 mt-0.5">{sub}</p>}
       </div>
       {end && <div className="ml-auto max-sm:ml-0 max-sm:w-full flex gap-2 max-sm:[&>*]:flex-1">{end}</div>}
@@ -186,3 +186,24 @@ export function Tabs<T extends string>({ value, items, onChange }: { value: T; i
 export const Page = ({ children, max = 1280 }: { children: ReactNode; max?: number }) => (
   <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-5 flex flex-col gap-7 w-full mx-auto" style={{ maxWidth: Math.max(max, 1280) }}>{children}</div>
 )
+
+export function CountBadge({ count = 0 }: { count?: number }) {
+  return count > 0 ? <span className="rounded-full bg-hover px-2 py-0.5 text-xs tabular-nums">{count}</span> : null
+}
+
+export function SectionTabs({ base, tabs, value }: { base: string; tabs: { slug: string; label: string; count?: number }[]; value: string }) {
+  return <nav aria-label="Các mục trong trang" className="flex gap-1 overflow-x-auto border-b border-line px-4">
+    {tabs.map(tab => <a key={tab.slug} href={base + '/' + tab.slug} aria-current={value === tab.slug ? 'page' : undefined}
+      className={`min-h-11 shrink-0 inline-flex items-center gap-2 px-3 border-b-2 text-[13px] ${value === tab.slug ? 'border-accent text-accent' : 'border-transparent text-ink-2'}`}>
+      {tab.label}<CountBadge count={tab.count} />
+    </a>)}
+  </nav>
+}
+
+export function HubPage({ title, base, tabs, value, children, hasPageHeading = true }: { title: string; base: string; tabs: { slug: string; label: string; count?: number }[]; value: string; children: ReactNode; hasPageHeading?: boolean }) {
+  return <div className="min-w-0">
+    <div className="px-4 pt-4 pb-2"><PageHead title={title} level={hasPageHeading ? 2 : 1} /></div>
+    <SectionTabs base={base} tabs={tabs} value={value} />
+    {children}
+  </div>
+}

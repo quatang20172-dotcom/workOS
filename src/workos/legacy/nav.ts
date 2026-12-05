@@ -1,0 +1,102 @@
+import { permissionsFor, type StaffPermission, type StaffRole } from '../lib/staffPermissions'
+import type { DB } from './store'
+
+export type NavTab = { slug: string; label: string; permissions: StaffPermission[]; component: string; count?: number }
+export type NavItem = { id: string; href: string; label: string; short: string; icon: string; group: string; permissions: StaffPermission[]; tabs: NavTab[]; count?: number; hot?: boolean }
+export type NavDB = Pick<DB, 'session' | 'staff' | 'me' | 'sales'> & { hasResourceProducts?: boolean; hasSalesAgent?: boolean }
+const tab = (slug: string, label: string, component: string, ...permissions: StaffPermission[]): NavTab => ({ slug, label, component, permissions })
+const item = (id: string, label: string, group: string, icon: string, tabs: NavTab[], permissions: StaffPermission[] = []): NavItem =>
+  ({ id, label, short: label, group, icon, tabs, permissions, href: '#/admin' + (id ? '/' + id : '') })
+const inbox: StaffPermission[] = ['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage']
+export const ADMIN_NAV: NavItem[] = [
+  item('', 'Tổng quan', 'Vận hành', 'grid', [], ['dashboard.view']),
+  item('hop-thu', 'Cần xử lý', 'Vận hành', 'chat', [
+    tab('viec-cho', 'Việc chờ', 'PendingWork', ...inbox),
+    tab('hoi-thoai', 'Hội thoại', 'Inbox', 'conversations.manage'),
+    tab('duyet', 'Duyệt QC', 'Approvals', 'approvals.manage'),
+  ]),
+  item('viec', 'Sản xuất', 'Vận hành', 'box', [
+    tab('bang-viec', 'Bảng việc', 'Jobs', 'work.read', 'work.manage', 'approvals.manage'),
+    tab('don-hang', 'Đơn & thanh toán', 'AdminOrders', 'orders.read'),
+    tab('doi-tac', 'Đối tác', 'ModulePartners', 'partners.manage'),
+  ]),
+  item('khach-hang', 'Khách hàng', 'Kinh doanh', 'user', [
+    tab('danh-sach', 'Danh sách', 'Customers', 'customers.read'),
+    tab('tro-ly-ban-hang', 'Trợ lý bán hàng của khách', 'ModuleSales', 'sales.manage'),
+  ]),
+  item('dich-vu', 'Dịch vụ & gói', 'Kinh doanh', 'spark', [
+    tab('dich-vu', 'Dịch vụ', 'Services', 'services.manage'),
+    tab('goi-sme', 'Gói SME', 'Services', 'services.manage'),
+    tab('kho', 'Kho tài nguyên', 'ResourceProducts', 'services.manage'),
+  ]),
+  item('tai-chinh', 'Tài chính', 'Kinh doanh', 'card', [
+    tab('tong-quan', 'Tổng quan', 'Finance', 'finance.read'),
+    tab('bao-cao', 'Báo cáo', 'Reports', 'reports.read'),
+  ]),
+  item('agent', 'Studio AI', 'Hệ thống', 'spark', [
+    tab('agent', 'Agent', 'ModuleAgents', 'agents.read'),
+    tab('ket-noi', 'Kết nối', 'ModuleAgentsRuntime', 'agents.read'),
+  ]),
+  item('cai-dat', 'Cài đặt', 'Hệ thống', 'shield', [
+    tab('chung', 'Chung', 'Settings', 'settings.manage'),
+    tab('nhan-su', 'Nhân sự', 'Team', 'team.manage'),
+  ]),
+]
+export const CLIENT_NAV: NavItem[] = [
+  item('', 'Tổng quan', 'Không gian làm việc', 'grid', []),
+  item('dat-viec', 'Đặt việc', 'Không gian làm việc', 'box', []),
+  item('don-hang', 'Đơn hàng', 'Không gian làm việc', 'file', [tab('don', 'Đơn', 'Orders'), tab('bao-gia', 'Báo giá', 'Quotes')]),
+  item('chat', 'Trợ lý', 'Không gian làm việc', 'chat', []),
+  item('thuong-hieu', 'Thương hiệu', 'Không gian làm việc', 'file', []),
+  item('tai-khoan', 'Tài khoản', 'Không gian làm việc', 'user', [tab('ho-so', 'Hồ sơ', 'Account'), tab('goi-thang', 'Gói tháng', 'Plans')]),
+].map(n => ({ ...n, href: n.href.replace('/admin', '/app') }))
+
+const roleSections: Record<StaffRole, string[]> = {
+  admin: ADMIN_NAV.map(n => n.id),
+  manager: ['', 'hop-thu', 'viec', 'khach-hang', 'tai-chinh', 'agent'],
+  specialist: ['', 'hop-thu', 'viec', 'khach-hang'],
+  finance: ['', 'tai-chinh', 'viec', 'khach-hang'],
+}
+export function canNav(db: NavDB, permissions: StaffPermission[]) {
+  const member = db.staff.find(m => m.id === db.session.member)
+  const granted = permissionsFor(member?.role ?? db.session.staff, member?.permissions)
+  return !permissions.length || permissions.some(p => granted.includes(p))
+}
+export function menuFor(db: NavDB): NavItem[] {
+  if (!db.session.admin) {
+    const utilities = [
+      ...(db.hasResourceProducts ? [item('tai-nguyen', 'Kho tài nguyên', 'Tiện ích', 'box', [])] : []),
+      ...(db.hasSalesAgent || db.sales.some(s => s.customer === db.me) ? [item('agent', 'Trợ lý bán hàng cho shop', 'Tiện ích', 'spark', [])] : []),
+    ].map(n => ({ ...n, href: n.href.replace('/admin', '/app') }))
+    return [...CLIENT_NAV, ...utilities]
+  }
+  const role = db.staff.find(m => m.id === db.session.member)?.role ?? db.session.staff
+  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id)).map(n => {
+    const tabs = n.tabs.filter(t => canNav(db, t.permissions) && (role !== 'finance' || n.id !== 'viec' || t.slug === 'don-hang'))
+    const label = role === 'specialist' && !n.id ? 'Việc của tôi' : n.label
+    return { ...n, label, short: label, tabs }
+  }).filter(n => n.tabs.length || (!ADMIN_NAV.find(a => a.id === n.id)?.tabs.length && canNav(db, n.permissions)))
+}
+export function mobileTabsFor(db: NavDB): NavItem[] {
+  const role = db.staff.find(m => m.id === db.session.member)?.role ?? db.session.staff
+  const ids = !db.session.admin ? ['', 'dat-viec', 'don-hang', 'chat'] : role === 'manager' ? ['', 'hop-thu', 'viec', 'agent'] : role === 'finance' ? ['', 'tai-chinh', 'viec'] : role === 'specialist' ? ['', 'hop-thu', 'viec'] : ['', 'hop-thu', 'viec', 'khach-hang']
+  const menu = menuFor(db)
+  return ids.flatMap(id => {
+    const n = menu.find(n => n.id === id)
+    return n ? [{ ...n, ...(db.session.admin && role === 'finance' && id === 'viec' ? { href: '#/admin/viec/don-hang', short: 'Đơn' } : {}) }] : []
+  })
+}
+export function isTabSlug(section: string, slug: string) {
+  return [...ADMIN_NAV, ...CLIENT_NAV].some(n => n.id === section && n.tabs.some(t => t.slug === slug))
+}
+export const ROUTE_PERMISSION = Object.fromEntries(ADMIN_NAV.map(n => [n.id, n.tabs.length ? n.tabs.flatMap(t => t.permissions) : n.permissions])) as Record<string, StaffPermission[]>
+export function resolveAlias(parts: readonly string[]): string[] | null {
+  const [portal, section, ...tail] = parts
+  const aliases: Record<string, string[]> = portal === 'admin' ? {
+    duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'doi-tac': ['viec', 'doi-tac'],
+    'trung-tam-agent': ['agent', 'agent'], 'bao-cao': ['tai-chinh', 'bao-cao'],
+    'kho-tai-nguyen': ['dich-vu', 'kho'], 'agent-khach': ['khach-hang', 'tro-ly-ban-hang'], 'nhan-su': ['cai-dat', 'nhan-su'],
+  } : portal === 'app' ? { 'goi-dich-vu': ['dat-viec'], goi: ['tai-khoan', 'goi-thang'], ...(!tail.length ? { 'bao-gia': ['don-hang', 'bao-gia'] } : {}) } : {}
+  return aliases[section] ? [portal, ...aliases[section], ...tail] : null
+}
+export const routeHash = (parts: readonly string[]) => '#/' + parts.map(encodeURIComponent).join('/')

@@ -1,4 +1,3 @@
-import PendingWork from '../../components/PendingWork'
 import { BriefFields } from '../../components/BriefFields'
 import { validateBrief, cleanBriefAnswers, type BriefAnswers } from '@/workos/lib/brief-form'
 import { listBrandKits } from '@/workos/actions/brand'
@@ -17,7 +16,7 @@ type F = 'all' | 'waiting' | 'ai' | 'unread'
 /** A-04: hộp thư hợp nhất — tiếp quản chat, gợi ý trả lời, chèn báo giá, hồ sơ khách. */
 export default function Inbox({ selected, selectedWork }: { selected?: string; selectedWork?: string }) {
   const { db } = useStore()
-  return <div className="min-w-0"><PendingWork />{canStaff(db, 'conversations.manage') && <ConversationInbox selected={selected} selectedWork={selectedWork} />}</div>
+  return <div className="min-w-0">{canStaff(db, 'conversations.manage') && <ConversationInbox selected={selected} selectedWork={selectedWork} />}</div>
 }
 
 function ConversationInbox({ selected, selectedWork }: { selected?: string; selectedWork?: string }) {

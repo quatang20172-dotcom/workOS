@@ -1,0 +1,126 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
+import type { NavDB } from '@/workos/legacy/nav'
+
+const state = vi.hoisted(() => ({
+  db: {
+    me: 'customer', orders: [], quotes: [], customers: [], sales: [], notifs: [], threads: [], staff: [],
+    session: { admin: true, staff: 'admin', member: 'staff', provider: '', client: { loggedIn: true, email: '', onboarded: true } },
+  } as NavDB & { orders: never[]; quotes: never[]; customers: never[]; notifs: never[]; threads: never[] },
+}))
+vi.mock('@/workos/legacy/store', () => ({
+  StoreProvider: ({ children }: { children: ReactNode }) => children,
+  useStore: () => ({ db: state.db, logout: vi.fn(), readNotifs: vi.fn() }),
+  useMine: () => ({ orders: [], quotes: [], customer: { name: 'Customer' }, credit: 0 }),
+  canStaff: (db: NavDB, permission: string) => Boolean(db && permission),
+}))
+vi.mock('@/workos/actions/appAuth', () => ({ logoutAppUser: vi.fn() }))
+vi.mock('@/workos/actions/modules', () => ({ getModules: vi.fn(async () => ({ sales: [] })) }))
+vi.mock('@/workos/actions/resources', () => ({ getResourceStorefront: vi.fn(async () => []) }))
+vi.mock('@/workos/legacy/components/PendingWork', () => ({
+  default: () => <div data-testid="PendingWork" />,
+  usePendingWork: () => ({ data: { userId: 'staff', items: [] } }),
+}))
+
+vi.mock('@/workos/legacy/screens/client/Packages', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Packages">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/BrandKits', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="BrandKits">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ModuleShopStaff', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModuleShopStaff">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ModuleAgentConsole', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModuleAgentConsole">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ShopInvoices', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ShopInvoices">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/Landing', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Landing">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Dashboard', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Dashboard">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Chat', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Chat">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Quotes', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Quotes">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/QuoteDetail', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="QuoteDetail">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Payment', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Payment">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Orders', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Orders">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/OrderDetail', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="OrderDetail">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Revise', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Revise">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/AdminDashboard', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="AdminDashboard">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Approvals', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Approvals">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Jobs', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Jobs">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Inbox', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Inbox">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/AdminOrders', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="AdminOrders">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Customers', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Customers">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Finance', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Finance">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Services', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Services">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/ResourceProducts', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ResourceProducts">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Settings', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Settings">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/Login', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Login">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Onboarding', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Onboarding">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Plans', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Plans">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/client/Account', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Account">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/SpecialistHome', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="SpecialistHome">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Team', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Team">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/Reports', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Reports">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/Resources', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="Resources">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/admin/ModuleAgents', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModuleAgents">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ModuleSales', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModuleSales">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ModulePartners', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModulePartners">{JSON.stringify(props)}</div> }))
+vi.mock('@/workos/legacy/screens/ModuleWidget', () => ({ default: (props: { selected?: string; code?: string; runtime?: boolean; mine?: boolean }) => <div data-testid="ModuleWidget">{JSON.stringify(props)}</div> }))
+
+import App from '@/workos/legacy/App'
+
+beforeEach(() => {
+  state.db.session.admin = true
+  state.db.session.staff = 'admin'
+  state.db.staff = []
+  window.history.replaceState(null, '', '/#/admin')
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+})
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+describe('Legacy hub routing', () => {
+  it('replaces the approval alias and preserves its selected order', () => {
+    window.history.replaceState(null, '', '/#/admin/duyet/AIS-1')
+    render(<App />)
+    expect(window.location.hash).toBe('#/admin/hop-thu/duyet/AIS-1')
+    expect(screen.getByTestId('Approvals').textContent).toContain('AIS-1')
+    expect(screen.getByRole('link', { name: 'Duyệt QC' }).getAttribute('aria-current')).toBe('page')
+  })
+  it('renders NoAccess for an explicit tab without permission', () => {
+    state.db.session.staff = 'manager'
+    state.db.staff = [{ id: 'staff', name: 'Limited', email: '', role: 'manager', permissions: ['work.read'], active: true, skills: [], maxQueue: 1, createdAt: 0 }]
+    window.history.replaceState(null, '', '/#/admin/hop-thu/duyet/AIS-1')
+    render(<App />)
+    expect(screen.getByRole('heading', { name: 'Bạn chưa được cấp quyền' })).toBeTruthy()
+    expect(screen.queryByTestId('Approvals')).toBeNull()
+  })
+  it('keeps order and customer detail identifiers out of tab selection', async () => {
+    window.history.replaceState(null, '', '/#/admin/viec/AIS-1')
+    render(<App />)
+    expect(screen.getByTestId('Jobs').textContent).toContain('AIS-1')
+    window.location.hash = '/admin/khach-hang/customer'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.getByTestId('Customers').textContent).toContain('customer'))
+  })
+  it('opens a permitted default tab for finance', async () => {
+    state.db.session.staff = 'finance'
+    window.history.replaceState(null, '', '/#/admin/viec')
+    render(<App />)
+    await waitFor(() => expect(window.location.hash).toBe('#/admin/viec/don-hang'))
+    expect(screen.getByTestId('AdminOrders')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Bảng việc' })).toBeNull()
+  })
+  it('clears search text when the route changes', async () => {
+    render(<App />)
+    const search = screen.getByRole('searchbox') as HTMLInputElement
+    fireEvent.change(search, { target: { value: 'AIS' } })
+    expect(search.value).toBe('AIS')
+    window.location.hash = '/admin/viec/bang-viec'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(search.value).toBe(''))
+  })
+  it('opens customer packages from the CTA and plans inside account', async () => {
+    state.db.session.admin = false
+    window.history.replaceState(null, '', '/#/app/dat-viec')
+    render(<App />)
+    expect(screen.getByTestId('Packages')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Đặt việc mới' }).getAttribute('href')).toBe('#/app/dat-viec')
+    window.location.hash = '/app/tai-khoan/goi-thang'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.getByTestId('Plans')).toBeTruthy())
+    expect(screen.queryByTestId('PendingWork')).toBeNull()
+  })
+})

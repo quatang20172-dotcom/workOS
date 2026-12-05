@@ -1,5 +1,8 @@
+import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavTab } from './nav'
+import { getResourceStorefront } from '@/workos/actions/resources'
+import { getModules } from '@/workos/actions/modules'
 import Packages from './screens/client/Packages'
-import { usePendingWork } from './components/PendingWork'
+import PendingWork, { usePendingWork } from './components/PendingWork'
 import BrandKits from './screens/client/BrandKits'
 import ModuleShopStaff from './screens/ModuleShopStaff'
 import ModuleAgentConsole from './screens/ModuleAgentConsole'
@@ -8,8 +11,8 @@ import { logoutAppUser } from '@/workos/actions/appAuth'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { navigate, useRoute } from './router'
 import { canStaff, StoreProvider, useMine, useStore } from './store'
-import { ROLE_LABELS, type StaffPermission } from '@/workos/lib/staffPermissions'
-import { Icon, when } from './ui'
+import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
+import { HubPage, CountBadge, Icon, when } from './ui'
 import Landing from './screens/Landing'
 import Dashboard from './screens/client/Dashboard'
 import Chat from './screens/client/Chat'
@@ -42,14 +45,6 @@ import ModuleSales from './screens/ModuleSales'
 import ModulePartners from './screens/ModulePartners'
 import ModuleWidget from './screens/ModuleWidget'
 
-const ROUTE_PERMISSION: Record<string, StaffPermission> = {
-  '': 'dashboard.view', 'hop-thu': 'conversations.manage', duyet: 'approvals.manage', viec: 'work.read',
-  'trung-tam-agent': 'agents.read', 'don-hang': 'orders.read', 'khach-hang': 'customers.read',
-  'tai-chinh': 'finance.read', 'bao-cao': 'reports.read', 'dich-vu': 'services.manage', 'kho-tai-nguyen': 'services.manage',
-  'agent-khach': 'sales.manage', 'doi-tac': 'partners.manage', agent: 'agents.manage',
-  'nhan-su': 'team.manage', 'cai-dat': 'settings.manage',
-}
-const canInbox = (db: Parameters<typeof canStaff>[0]) => (['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage'] as const).some(p => canStaff(db, p))
 const staffOf = (db: { staff: { id: string; name: string; role: keyof typeof ROLE_LABELS }[]; session: { member?: string; staff: keyof typeof ROLE_LABELS } }) => {
   const m = db.staff.find((x) => x.id === db.session.member) ?? db.staff.find((x) => x.role === db.session.staff)
   const role = m?.role ?? db.session.staff
@@ -74,6 +69,12 @@ function Router() {
   const { db } = useStore()
   useEffect(() => { document.documentElement.lang = 'vi' }, [])
   useEffect(() => {
+    const section = menuFor(db).find(n => n.id === r[1])
+    if (r.length === 2 && section?.tabs.length && ((r[0] === 'admin' && db.session.admin) || (r[0] === 'app' && !db.session.admin && db.session.client.loggedIn))) {
+      location.replace(routeHash([r[0], r[1], section.tabs[0].slug]))
+    }
+  }, [r, db.session, db.staff])
+  useEffect(() => {
     if (r[0] === 'app' && db.session.admin) navigate('/admin')
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
@@ -89,10 +90,38 @@ function Router() {
   if (r[0] === 'admin') {
     if (r[1] === 'dang-nhap' || !db.session.admin) return <Login admin />
     const [, a, id] = r
-    if (!(a === 'hop-thu' ? canInbox(db) : a === 'viec' ? (['work.read', 'work.manage', 'approvals.manage'] as const).some(p => canStaff(db, p)) : canStaff(db, ROUTE_PERMISSION[a ?? ''] ?? 'dashboard.view'))) return <Shell admin active={a ?? ''}><NoAccess /></Shell>
-    const v = !a ? (db.session.staff === 'specialist' ? <SpecialistHome /> : <AdminDashboard />) : a === 'hop-thu' ? <Inbox selected={id} selectedWork={r[3]} /> : a === 'duyet' ? <Approvals selected={id} /> : a === 'viec' ? <Jobs selected={id} />
-      : a === 'don-hang' ? <AdminOrders /> : a === 'khach-hang' ? <Customers selected={id} /> : a === 'tai-chinh' ? <Finance /> : a === 'dich-vu' ? <Services /> : a === 'kho-tai-nguyen' ? <ResourceProducts /> : a === 'cai-dat' ? <Settings /> : a === 'agent' ? <ModuleAgents runtime /> : a === 'agent-khach' ? <ModuleSales staff customer={id} /> : a === 'nhan-su' ? <Team /> : a === 'bao-cao' ? <Reports /> : a === 'trung-tam-agent' ? <ModuleAgents selectedCall={id} /> : a === 'doi-tac' ? <ModulePartners selected={id === 'viec' ? r[3] : undefined} /> : <NotFound />
-    return <Shell admin active={a ?? ''} flush={a === 'hop-thu'}>{v}</Shell>
+    const definition = ADMIN_NAV.find(n => n.id === (a ?? ''))
+    const menu = menuFor(db)
+    const section = menu.find(n => n.id === (a ?? ''))
+    if (definition && (!section || !canNav(db, ROUTE_PERMISSION[a ?? '']))) return <Shell admin active={a ?? ''}><NoAccess /></Shell>
+    if (!definition) return <Shell admin active={a ?? ''}><NotFound /></Shell>
+    if (!a) return <Shell admin active="">{db.session.staff === 'specialist' ? <SpecialistHome /> : <AdminDashboard />}</Shell>
+    const explicit = definition.tabs.find(t => t.slug === id)
+    // Non-tab identifiers retain the legacy detail route semantics.
+    const detailTab = a === 'hop-thu' ? 'hoi-thoai' : a === 'viec' ? 'bang-viec' : a === 'khach-hang' ? 'danh-sach' : null
+    const selectedTab = explicit ?? (id && detailTab ? definition.tabs.find(t => t.slug === detailTab) : section?.tabs[0])
+    const tabs = section?.tabs ?? []
+    if (!selectedTab || !tabs.some(t => t.slug === selectedTab.slug)) return <Shell admin active={a}><NoAccess /></Shell>
+    const selected = explicit ? r[3] : id
+    const key = selectedTab.component
+    const content = key === 'PendingWork' ? <PendingWork />
+      : key === 'Inbox' ? <Inbox selected={selected} selectedWork={explicit ? r[4] : r[3]} />
+      : key === 'Approvals' ? <Approvals selected={selected} />
+      : key === 'Jobs' ? <Jobs selected={selected} mine={db.session.staff === 'specialist'} />
+      : key === 'AdminOrders' ? <AdminOrders />
+      : key === 'ModulePartners' ? <ModulePartners selected={selected === 'viec' ? r[4] : selected} />
+      : key === 'Customers' ? <Customers selected={selected} />
+      : key === 'ModuleSales' ? <ModuleSales staff customer={selected} />
+      : key === 'Services' ? <Services />
+      : key === 'ResourceProducts' ? <ResourceProducts />
+      : key === 'Finance' ? <Finance />
+      : key === 'Reports' ? <Reports />
+      : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
+      : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />
+      : key === 'Settings' ? <Settings /> : key === 'Team' ? <Team /> : <NotFound />
+    return <Shell admin active={a}>{a === 'hop-thu'
+      ? <AttentionHub tabs={tabs} value={selectedTab.slug}>{content}</AttentionHub>
+      : <HubPage title={definition.label} base={'#/admin/' + a} tabs={tabs} value={selectedTab.slug}>{content}</HubPage>}</Shell>
   }
   if (db.session.admin) return null
   if (db.session.agent) return <ModuleAgentConsole />
@@ -103,15 +132,27 @@ function Router() {
     : a === 'chat' ? <Chat />
     : a === 'bao-gia' ? (id ? <QuoteDetail code={id} /> : <Quotes />)
     : a === 'thanh-toan' && id ? <Payment id={id} />
-    : a === 'don-hang' ? (!id ? <Orders /> : tab === 'sua' ? <Revise code={id} /> : <OrderDetail code={id} tab={tab} />)
+    : a === 'don-hang' ? (!id || id === 'don' || id === 'bao-gia' ? <HubPage title="Đơn hàng" base="#/app/don-hang" tabs={CLIENT_NAV.find(n => n.id === 'don-hang')!.tabs} value={id ?? 'don'}>{id === 'bao-gia' ? <Quotes /> : <Orders />}</HubPage> : tab === 'sua' ? <Revise code={id} /> : <OrderDetail code={id} tab={tab} />)
     : a === 'agent' ? <ModuleSales />
-    : a === 'goi-dich-vu' ? <Packages />
+    : a === 'dat-viec' ? <Packages />
     : a === 'goi' ? <Plans />
     : a === 'tai-nguyen' ? <Resources embedded selectedSlug={id} />
     : a === 'thuong-hieu' ? <BrandKits />
-    : a === 'tai-khoan' ? <Account />
+    : a === 'tai-khoan' ? <HubPage title="Tài khoản" base="#/app/tai-khoan" tabs={CLIENT_NAV.find(n => n.id === 'tai-khoan')!.tabs} value={id ?? 'ho-so'}>{!id || id === 'ho-so' ? <Account /> : id === 'goi-thang' ? <Plans /> : <NotFound />}</HubPage>
     : <NotFound />
   return <Shell active={a ?? ''}>{v}</Shell>
+}
+
+
+function AttentionHub({ tabs, value, children }: { tabs: NavTab[]; value: string; children: ReactNode }) {
+  const { db } = useStore()
+  const { data } = usePendingWork()
+  const counts: Record<string, number> = {
+    'viec-cho': data?.items.filter(item => item.responsible === data?.userId).length ?? 0,
+    'hoi-thoai': db.threads.reduce((sum, thread) => sum + thread.unread, 0),
+    duyet: db.orders.filter(order => order.job === 'pending_approval' || order.status === 'active' && order.plan?.status === 'pending').length,
+  }
+  return <HubPage title="Cần xử lý" base="#/admin/hop-thu" tabs={tabs.map(tab => ({ ...tab, count: counts[tab.slug] }))} value={value} hasPageHeading={value !== 'viec-cho'}>{children}</HubPage>
 }
 
 type NavItem = { id: string; href: string; label: string; short: string; icon: string; count?: number; hot?: boolean }
@@ -120,64 +161,39 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
   const { db, logout } = useStore()
   const me = useMine()
   const { data: pendingWork } = usePendingWork()
-  const pendingCount = pendingWork?.items.length ?? 0
+  const pendingCount = pendingWork?.items.filter(item => !admin || item.responsible === pendingWork?.userId).length ?? 0
   const [more, setMore] = useState(false)
   const needAction = me.orders.filter((o) => o.job === 'client_review' || o.status === 'awaiting_deposit' || o.status === 'awaiting_final').length
   const openQuotes = me.quotes.filter((q) => q.status === 'sent').length
-  const pending = db.orders.filter((o) => o.job === 'pending_approval' || (o.status === 'active' && o.plan?.status === 'pending')).length
   const termsReq = db.sales.filter((a) => a.termsRequested).length
   const newLeads = me.sales?.leads.filter((l) => l.status === 'new').length ?? 0
-  const running = db.orders.filter((o) => o.status === 'active' && o.job !== 'completed').length
+  const overdue = db.orders.filter(o => o.status === 'active' && !['accepted', 'completed'].includes(o.job) && o.dueAt < Date.now()).length
 
-  let groups: [string, NavItem[]][] = admin
-    ? [
-        ['Vận hành', [
-          { id: '', href: '#/admin', label: 'Tổng quan', short: 'Tổng quan', icon: 'grid' },
-          { id: 'hop-thu', href: '#/admin/hop-thu', label: 'Hộp thư', short: 'Hộp thư', icon: 'chat', count: pendingCount, hot: pendingCount > 0 },
-          { id: 'duyet', href: '#/admin/duyet', label: 'Hàng chờ duyệt', short: 'Duyệt', icon: 'eye', count: pending, hot: pending > 0 },
-          { id: 'viec', href: '#/admin/viec', label: 'Bảng việc', short: 'Việc', icon: 'box', count: running },
-          { id: 'trung-tam-agent', href: '#/admin/trung-tam-agent', label: 'Trung tâm agent', short: 'Agent', icon: 'spark' },
-          { id: 'don-hang', href: '#/admin/don-hang', label: 'Đơn hàng', short: 'Đơn', icon: 'file' },
-        ]],
-        ['Kinh doanh', [
-          { id: 'khach-hang', href: '#/admin/khach-hang', label: 'Khách hàng', short: 'Khách', icon: 'user', count: db.customers.length },
-          { id: 'tai-chinh', href: '#/admin/tai-chinh', label: 'Tài chính', short: 'Tài chính', icon: 'card' },
-          { id: 'bao-cao', href: '#/admin/bao-cao', label: 'Báo cáo', short: 'Báo cáo', icon: 'pulse' },
-          { id: 'dich-vu', href: '#/admin/dich-vu', label: 'Dịch vụ & bảng giá', short: 'Dịch vụ', icon: 'spark' },
-          { id: 'kho-tai-nguyen', href: '#/admin/kho-tai-nguyen', label: 'Kho tài nguyên', short: 'Kho', icon: 'box' },
-          { id: 'agent-khach', href: '#/admin/agent-khach', label: 'Agent bán hàng', short: 'Agent KH', icon: 'chat', count: termsReq, hot: termsReq > 0 },
-          { id: 'doi-tac', href: '#/admin/doi-tac', label: 'Đối tác', short: 'Đối tác', icon: 'split', count: db.offers.filter((o) => o.status === 'delivered').length, hot: db.offers.some((o) => o.status === 'delivered') },
-        ]],
-        ['Hệ thống', [
-          { id: 'agent', href: '#/admin/agent', label: 'Runtime & agent', short: 'Runtime', icon: 'pulse' },
-          { id: 'nhan-su', href: '#/admin/nhan-su', label: 'Nhân sự & phân quyền', short: 'Nhân sự', icon: 'user' },
-          { id: 'cai-dat', href: '#/admin/cai-dat', label: 'Cài đặt', short: 'Cài đặt', icon: 'shield' },
-        ]],
-      ]
-    : [
-        ['Không gian làm việc', [
-          { id: '', href: '#/app', label: 'Tổng quan', short: 'Tổng quan', icon: 'grid' },
-          { id: 'chat', href: '#/app/chat', label: 'Chat với trợ lý', short: 'Chat', icon: 'chat' },
-          { id: 'goi-dich-vu', href: '#/app/goi-dich-vu', label: 'Gói dịch vụ', short: 'Gói dịch vụ', icon: 'box' },
-          { id: 'bao-gia', href: '#/app/bao-gia', label: 'Báo giá', short: 'Báo giá', icon: 'file', count: openQuotes, hot: openQuotes > 0 },
-          { id: 'don-hang', href: '#/app/don-hang', label: 'Đơn hàng', short: 'Đơn hàng', icon: 'pulse', count: needAction, hot: needAction > 0 },
-          { id: 'agent', href: '#/app/agent', label: 'Agent bán hàng', short: 'Agent', icon: 'spark', count: newLeads, hot: newLeads > 0 },
-        ]],
-        ['Tài khoản', [
-          { id: 'tai-nguyen', href: '#/app/tai-nguyen', label: 'Kho tài nguyên', short: 'Tài nguyên', icon: 'box' },
-          { id: 'goi', href: '#/app/goi', label: 'Gói & credit', short: 'Gói', icon: 'card' },
-          { id: 'thuong-hieu', href: '#/app/thuong-hieu', label: 'Thương hiệu', short: 'Thương hiệu', icon: 'file' },
-          { id: 'tai-khoan', href: '#/app/tai-khoan', label: 'Tài khoản · Cần bạn xử lý', short: 'Tài khoản', icon: 'user', count: pendingCount, hot: pendingCount > 0 },
-        ]],
-      ]
-  if (admin) groups = groups.map(([g, n]) => [g, n.filter((x) => x.id === 'hop-thu' ? canInbox(db) : canStaff(db, ROUTE_PERMISSION[x.id] ?? 'dashboard.view'))] as [string, NavItem[]]).filter(([, n]) => n.length)
-  const flat = groups.flatMap(([, n]) => n)
-  const tabs = admin ? flat.filter((n) => ['', 'hop-thu', 'duyet', 'viec'].includes(n.id)) : flat.slice(0, 4)
-  const rest = flat.filter((n) => !tabs.includes(n))
+  const [utilities, setUtilities] = useState({ hasResourceProducts: false, hasSalesAgent: false })
+  useEffect(() => {
+    if (admin) return
+    let alive = true
+    setUtilities({ hasResourceProducts: false, hasSalesAgent: false })
+    void getResourceStorefront().then(products => {
+      if (alive) setUtilities(v => ({ ...v, hasResourceProducts: products.length > 0 }))
+    }).catch(() => {})
+    void getModules().then(modules => {
+      if (alive) setUtilities(v => ({ ...v, hasSalesAgent: modules.sales.some(s => s.customer === db.me) }))
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [admin, db.me])
+  const navDB = { ...db, ...utilities }
+  const counts: Record<string, number> = admin
+    ? { 'hop-thu': pendingCount, viec: overdue, 'khach-hang': termsReq }
+    : { '': pendingCount, 'don-hang': needAction + openQuotes, agent: newLeads }
+  const flat = menuFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))
+  const groups: [string, NavItem[]][] = [...new Set(flat.map(n => n.group))].map(g => [g, flat.filter(n => n.group === g)])
+  const tabs = mobileTabsFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))
+  const rest = flat.filter(n => !tabs.some(t => t.id === n.id))
   const navLink = (n: NavItem) => (
     <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`flex items-center gap-2.5 w-full min-h-8 px-2 py-1.5 rounded-r text-[13px] transition-colors ${active === n.id ? 'bg-hover text-ink font-medium [&>svg]:text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink'}`}>
       <Icon name={n.icon} />{n.label}
-      {!!n.count && <span className={`ml-auto text-xs tabular-nums ${n.hot ? 'text-accent font-medium' : 'text-ink-3'}`}>{n.count}</span>}
+      <span className="ml-auto"><CountBadge count={n.count} /></span>
     </a>
   )
 
@@ -191,7 +207,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         <nav className="grid gap-0.5 overflow-auto">
           {groups.map(([g, items]) => <div key={g} className="grid gap-0.5"><p className="text-xs text-ink-3 px-2 pt-3.5 pb-1">{g}</p>{items.map(navLink)}</div>)}
         </nav>
-        {!admin && <a href="#/app/chat" className="mt-3 mx-1 inline-flex items-center justify-center gap-1.5 min-h-8 rounded-r bg-accent text-white text-[13px] font-medium hover:bg-accent-ink"><Icon name="plus" size={14} /> Đặt việc mới</a>}
+        {!admin && <a href="#/app/dat-viec" className="mt-3 mx-1 inline-flex items-center justify-center gap-1.5 min-h-8 rounded-r bg-accent text-white text-[13px] font-medium hover:bg-accent-ink"><Icon name="plus" size={14} /> Đặt việc mới</a>}
         <div className="flex-1" />
         <div className="flex items-center gap-2.5 px-2 pt-3 border-t border-line">
           <span className="size-7 rounded-full bg-hover grid place-items-center text-xs font-medium text-ink-2 flex-none">{admin ? staffOf(db).initials : (me.customer.name || 'K').split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>
@@ -213,7 +229,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         <main className={`flex-1 ${flush ? '' : 'max-md:pb-24'}`}>{children}</main>
       </div>
 
-      <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 bg-white border-t border-line px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]" aria-label="Điều hướng chính">
+      <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 grid bg-white border-t border-line px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]" aria-label="Điều hướng chính" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
         {tabs.map((n) => (
           <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`relative grid justify-items-center gap-0.5 min-h-[52px] py-1.5 text-xs ${active === n.id ? 'text-accent font-medium' : 'text-ink-3'}`}>
             <Icon name={n.icon} size={20} />{n.short}
@@ -226,8 +242,8 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         <div className="md:hidden fixed inset-0 z-[60] bg-ink/40" onClick={() => setMore(false)}>
           <div className="enter absolute inset-x-0 bottom-0 bg-white rounded-t-[14px] p-3 pb-[calc(12px+env(safe-area-inset-bottom))] grid gap-1" onClick={(e) => e.stopPropagation()}>
             <span className="mx-auto w-10 h-1 rounded-full bg-line mb-2" />
-            {rest.map((n) => <a key={n.id} href={n.href} onClick={() => setMore(false)} className={`flex items-center gap-3 min-h-12 px-3 rounded-r text-sm ${active === n.id ? 'bg-hover font-medium' : ''}`}><Icon name={n.icon} />{n.label}{!!n.count && <span className="ml-auto text-xs text-ink-3">{n.count}</span>}</a>)}
-            {!admin && <a href="#/app/chat" onClick={() => setMore(false)} className="mt-1 flex items-center justify-center gap-2 min-h-12 rounded-r bg-accent text-white text-sm font-medium"><Icon name="plus" size={15} /> Đặt việc mới</a>}
+            {rest.map((n) => <a key={n.id} href={n.href} onClick={() => setMore(false)} className={`flex items-center gap-3 min-h-12 px-3 rounded-r text-sm ${active === n.id ? 'bg-hover font-medium' : ''}`}><Icon name={n.icon} />{n.label}<span className="ml-auto"><CountBadge count={n.count} /></span></a>)}
+            {!admin && <a href="#/app/dat-viec" onClick={() => setMore(false)} className="mt-1 flex items-center justify-center gap-2 min-h-12 rounded-r bg-accent text-white text-sm font-medium"><Icon name="plus" size={15} /> Đặt việc mới</a>}
           </div>
         </div>
       )}
@@ -276,6 +292,8 @@ function Search({ admin }: { admin: boolean }) {
   const [q, setQ] = useState('')
   const [focus, setFocus] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const route = useRoute().join('/')
+  useEffect(() => { setQ(''); setFocus(false) }, [route])
   useEffect(() => {
     const on = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); input.current?.focus() } }
     addEventListener('keydown', on)

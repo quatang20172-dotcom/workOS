@@ -1,3 +1,4 @@
+import PendingWork from '../../components/PendingWork'
 import { findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { orderLabel, stepIndex, STEPS, useStore, useMine, type Mine } from '../../store'
@@ -35,8 +36,9 @@ export default function Dashboard() {
       <PageHead
         title={`Chào ${db.customer.contact || db.customer.name || "bạn"}`}
         sub={empty ? `${db.customer.name || 'Bạn'} chưa có đơn nào` : todos.length ? `${todos.length} việc cần chị xử lý` : 'Mọi việc đang chạy đúng tiến độ'}
-        end={<Btn kind="primary" onClick={() => navigate('/app/chat')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>}
+        end={<Btn kind="primary" onClick={() => navigate('/app/dat-viec')}><Icon name="plus" size={14} /> Đặt việc mới</Btn>}
       />
+      <PendingWork />
 
       <Box title="Việc cần bạn làm" count={todos.length}>
         {todos.length === 0 ? (

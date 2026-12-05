@@ -15,3 +15,13 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 });
+
+// Legacy screen routing remains inside the root page.
+describe("Legacy route compatibility", () => {
+  it("keeps approval identifiers while selecting the canonical hub tab", async () => {
+    const { resolveAlias, ADMIN_NAV } = await import("@/workos/legacy/nav")
+    const route = resolveAlias(["admin", "duyet", "AIS-1"])
+    expect(route).toEqual(["admin", "hop-thu", "duyet", "AIS-1"])
+    expect(ADMIN_NAV.find(section => section.id === route?.[1])?.tabs.find(tab => tab.slug === route?.[2])?.component).toBe("Approvals")
+  })
+})

@@ -26,10 +26,10 @@ const reviewLate = (o: Order, now: number) => o.reviewRounds?.some(r => r.versio
 const needsAttention = (o: Order, now: number) => reviewLate(o, now) || o.dueAt < now || o.capHit || ['input_required', 'on_hold', 'pending_approval', 'client_review'].includes(o.job) || o.status === 'awaiting_final'
 const priority = (o: Order, now: number) => (reviewLate(o, now) || o.dueAt < now ? -10_000_000_000 : 0) + (o.capHit ? -5_000_000_000 : 0) + (['input_required', 'pending_approval'].includes(o.job) ? -2_000_000_000 : 0) + o.dueAt
 
-export default function Jobs({ selected }: { selected?: string }) {
+export default function Jobs({ selected, mine = false }: { selected?: string; mine?: boolean }) {
   const { db } = useStore()
   const [view, setView] = useState<'board' | 'list'>('board')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(mine ? 'mine' : 'all')
   useEffect(()=>{if(window.matchMedia('(max-width: 767px)').matches)setView('list')},[])
   const now = Date.now()
   const active = db.orders.filter((o) => o.status !== 'canceled')
