@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { listBrandKits } from '@/workos/actions/brand'
 import { persistQuote } from '@/workos/actions/commerce'
 import { validateBrief, cleanBriefAnswers, type BriefAnswers } from '@/workos/lib/brief-form'
@@ -11,6 +11,8 @@ import { BriefFields, BriefSummary } from './BriefFields'
 export type RepeatBrief = { serviceCode: string; brand: string; brief: string; brandKit: string; briefAnswers: BriefAnswers }
 
 export default function CreateBriefQuote({ onClose, serviceCode, onCreated, initialDraft, closeLabel = 'Đóng' }: { onClose: () => void; initialDraft?: RepeatBrief; serviceCode?: string; onCreated?: (code: string) => void; closeLabel?: string }) {
+  const prefix = useId()
+  const root = useRef<HTMLElement>(null)
   const { customer } = useMine()
   const { db, syncApp } = useStore()
   const [code, setCode] = useState(serviceCode ?? CATALOG[0]?.code ?? '')
@@ -55,29 +57,40 @@ export default function CreateBriefQuote({ onClose, serviceCode, onCreated, init
     try { localStorage.setItem(storageKey, JSON.stringify({ version: form?.version, brand, answers, legacy })) }
     catch { setError('Trình duyệt không cho lưu nháp.') }
   }, [ready, readyKey, draft, storageKey, form?.version, brand, answers, legacy])
-  return <section className="border border-line rounded-r2 p-5 grid gap-4" aria-label="Tạo yêu cầu mới">
+  useEffect(() => {
+    if (!error) return
+    const invalid = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    const target = invalid?.matches('fieldset') ? invalid.querySelector<HTMLElement>('input, select, textarea') : invalid
+    ;(target ?? root.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus()
+  }, [error, errors, review])
+  return <section ref={root} className="border border-line rounded-r2 p-5 grid gap-4" aria-label="Tạo yêu cầu mới">
     <h2 className="text-lg">{review ? 'Xem lại yêu cầu' : 'Yêu cầu chi tiết (brief)'}</h2>
     {!review ? <>
       <label className="grid gap-1 text-sm">Dịch vụ<select disabled={uploading || busy} className="border border-line rounded-r p-2 min-h-11" value={code} onChange={e => setCode(e.target.value)}>{choices.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
-      <label className="grid gap-1 text-sm">Tên thương hiệu<input className="border border-line rounded-r p-2" maxLength={160} value={brand} onChange={e => setBrand(e.target.value)} /></label>
+      <label className="grid gap-1 text-sm">Tên thương hiệu<input aria-invalid={Boolean(errors._brand)} aria-describedby={errors._brand ? `${prefix}-brand-error` : undefined} className="border border-line rounded-r p-2" maxLength={160} value={brand} onChange={e => setBrand(e.target.value)} />{errors._brand && <span id={`${prefix}-brand-error`} className="text-red-600">{errors._brand}</span>}</label>
       {initialDraft && <>
         <p className="text-sm text-ink-3">Đã sao chép brief. Kiểm tra lại câu hỏi theo dịch vụ hiện tại trước khi gửi.</p>
         {form && initialDraft.brief && <details className="text-sm"><summary className="cursor-pointer min-h-11">Xem brief đơn cũ để đối chiếu</summary><p className="whitespace-pre-wrap break-words">{initialDraft.brief}</p></details>}
-        <label className="grid gap-1 text-sm">Bộ thương hiệu<select className="border border-line rounded-r p-2 min-h-11" value={brandKit} onChange={e => { setBrandKit(e.target.value); setAnswers(prev => ({ ...prev, ...Object.fromEntries((form?.fields ?? []).filter(f => f.type === 'brand_kit').map(f => [f.key, e.target.value])) })) }}><option value="">Dùng bộ mặc định hiện tại</option>{brandKit && !kits.some(k => k.id === brandKit) && <option value={brandKit}>Bộ cũ không còn hoạt động — chọn lại</option>}{kits.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">Bộ thương hiệu<select aria-invalid={Boolean(errors._kit)} aria-describedby={errors._kit ? `${prefix}-kit-error` : undefined} className="border border-line rounded-r p-2 min-h-11" value={brandKit} onChange={e => { setBrandKit(e.target.value); setAnswers(prev => ({ ...prev, ...Object.fromEntries((form?.fields ?? []).filter(f => f.type === 'brand_kit').map(f => [f.key, e.target.value])) })) }}><option value="">Dùng bộ mặc định hiện tại</option>{brandKit && !kits.some(k => k.id === brandKit) && <option value={brandKit}>Bộ cũ không còn hoạt động — chọn lại</option>}{kits.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select>{errors._kit && <span id={`${prefix}-kit-error`} className="text-red-600">{errors._kit}</span>}</label>
       </>}
-      {form ? <BriefFields form={form} answers={answers} onChange={values => { setAnswers(values); if (initialDraft) { const field = form.fields.find(f => f.type === 'brand_kit'); if (field) setBrandKit(String(values[field.key] ?? '')) } }} errors={errors} customer={customer.id} kits={kits} onBusy={setUploading} /> : <label className="grid gap-1">Mô tả yêu cầu<textarea className="border border-line rounded-r p-2" value={legacy} maxLength={4000} onChange={e => setLegacy(e.target.value)} /></label>}
+      {form ? <BriefFields form={form} answers={answers} onChange={values => { setAnswers(values); if (initialDraft) { const field = form.fields.find(f => f.type === 'brand_kit'); if (field) setBrandKit(String(values[field.key] ?? '')) } }} errors={errors} customer={customer.id} kits={kits} onBusy={setUploading} /> : <label className="grid gap-1">Mô tả yêu cầu<textarea aria-invalid={Boolean(errors._legacy)} aria-describedby={errors._legacy ? `${prefix}-legacy-error` : undefined} className="border border-line rounded-r p-2" value={legacy} maxLength={4000} onChange={e => setLegacy(e.target.value)} />{errors._legacy && <span id={`${prefix}-legacy-error`} className="text-red-600">{errors._legacy}</span>}</label>}
       <label className="text-sm flex gap-2"><input type="checkbox" checked={draft} onChange={e => { setDraft(e.target.checked); if (!e.target.checked) { try { localStorage.removeItem(storageKey) } catch { setError('Không thể xóa nháp.') } } }} />Lưu nháp trên thiết bị này (có thể chứa thông tin riêng tư)</label>
     </> : <><p className="text-sm">{service?.name} · {brand}</p><BriefSummary form={form} answers={answers} fallback={legacy} /></>}
-    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    {error && <p role="alert" tabIndex={-1} className="text-sm text-red-600">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <Btn disabled={busy || uploading} onClick={review ? () => setReview(false) : onClose}>{review ? 'Quay lại' : closeLabel}</Btn>
       <Btn kind="primary" disabled={busy || uploading || ready !== readyKey} onClick={async () => {
         setError('')
-        if (initialDraft && brandKit && !kits.some(k => k.id === brandKit)) { setError('Bộ thương hiệu cũ không còn hoạt động. Vui lòng chọn lại.'); return }
-        if (!brand.trim()) { setError('Vui lòng nhập tên thương hiệu.'); return }
-        const nextErrors = form ? validateBrief(form, answers) : {}
+        const nextErrors: Record<string, string> = form ? validateBrief(form, answers) : legacy.trim() ? {} : { _legacy: 'Bạn hãy mô tả yêu cầu.' }
+        if (!brand.trim()) nextErrors._brand = 'Bạn hãy nhập tên thương hiệu.'
+        const invalidKit = initialDraft && brandKit && !kits.some(k => k.id === brandKit)
+        if (invalidKit) nextErrors._kit = 'Bạn hãy chọn lại bộ thương hiệu.'
         setErrors(nextErrors)
-        if (Object.keys(nextErrors).length || (!form && !legacy.trim())) { setError('Vui lòng hoàn tất các câu hỏi.'); return }
+        if (Object.keys(nextErrors).length) {
+          setError(invalidKit ? 'Bộ thương hiệu cũ không còn hoạt động. Vui lòng chọn lại.' : !brand.trim() ? 'Vui lòng nhập tên thương hiệu.' : 'Vui lòng hoàn tất các câu hỏi.')
+          setReview(false)
+          return
+        }
         if (!review) { setReview(true); return }
         setBusy(true)
         try {

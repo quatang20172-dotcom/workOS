@@ -76,14 +76,14 @@ export default function Chat({ request }: { request?: string }) {
             <p className="text-xs text-ink-3">{live ? 'Chuyên viên studio đang trả lời trực tiếp' : paused ? 'Đã chuyển cho chuyên viên' : 'Trả lời tự động · giá lấy từ bảng giá, không do AI tự đặt'}</p>
           </div>
           <div className="ml-auto flex gap-2">
-            <Btn size="s" aria-expanded={briefOpen} aria-controls="chat-brief" onClick={() => setBriefOpen(true)}>Brief {filled}/5 · Xem</Btn>
-            <Btn size="s" onClick={newIntake}><Icon name="plus" size={14} /><span className="max-sm:hidden">Yêu cầu mới</span></Btn>
-            {!paused && <Btn size="s" onClick={() => submit('Cho tôi nói chuyện với người thật')}><Icon name="user" size={14} /><span className="max-sm:hidden">Nói chuyện với nhân viên</span></Btn>}
+            <Btn size="s" className="min-h-11 min-w-11" aria-expanded={briefOpen} aria-controls="chat-brief" onClick={() => setBriefOpen(true)}>Brief {filled}/5 · Xem</Btn>
+            <Btn size="s" className="min-h-11 min-w-11" aria-label="Yêu cầu mới" onClick={newIntake}><Icon name="plus" size={14} /><span className="max-sm:hidden">Yêu cầu mới</span></Btn>
+            {!paused && <Btn size="s" className="min-h-11 min-w-11" aria-label="Nói chuyện với nhân viên" onClick={() => submit('Cho tôi nói chuyện với người thật')}><Icon name="user" size={14} /><span className="max-sm:hidden">Nói chuyện với nhân viên</span></Btn>}
           </div>
         </header>
         {paused && <p className="px-6 py-2.5 text-[13px] bg-soft border-b border-line text-ink-2 flex items-center gap-2"><Icon name="clock" size={14} /> {live ? 'Chuyên viên studio đã vào cuộc trò chuyện. Trợ lý AI tạm dừng.' : 'Đã chuyển cho chuyên viên — phản hồi trong giờ làm việc. Trợ lý AI tạm dừng.'}</p>}
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-5 p-6 max-md:px-4 w-full max-w-[760px] mx-auto" aria-live="polite">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-5 p-6 max-md:px-4 w-full max-w-[760px] mx-auto" role="log" aria-label="Tin nhắn trò chuyện" aria-live="polite">
           {!db.thread.messages.some(message => message.from === 'me' || message.from === 'owner') && <section className="grid gap-3 py-6" aria-label="Bắt đầu trò chuyện">
             <h2 className="text-lg">Chào bạn! Studio có thể giúp gì hôm nay?</h2>
             <p className="text-sm text-ink-3">Chọn một gợi ý để soạn tin nhắn, rồi bấm Gửi khi bạn sẵn sàng.</p>
@@ -97,7 +97,7 @@ export default function Chat({ request }: { request?: string }) {
                 {m.from === 'owner' && <span className="text-xs text-ink-3 -mb-1.5"><b className="text-ink">Studio</b> · Chuyên viên</span>}
                 {m.from === 'me' ? <p className="bg-soft px-3 py-2 rounded-r2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text}</p> : <p className="text-sm leading-relaxed pt-px whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text}</p>}
                 {m.quoteCode && <InlineQuote code={m.quoteCode} />}
-                {m.links && m.links.length > 0 && <div className="flex flex-wrap gap-1.5">{m.links.map((link) => <a key={link.href} href={link.href} className="inline-flex min-h-[30px] max-md:min-h-11 items-center gap-1 rounded-r border border-line px-2.5 text-[13px] text-accent hover:bg-soft">{link.label}<Icon name="arrow" size={12} /></a>)}</div>}
+                {m.links && m.links.length > 0 && <div className="flex flex-wrap gap-1.5">{m.links.map((link) => <a key={link.href} href={link.href} className="inline-flex min-h-11 items-center gap-1 rounded-r border border-line px-2.5 text-[13px] text-accent hover:bg-soft">{link.label}<Icon name="arrow" size={12} /></a>)}</div>}
                 {m.resources?.map((resource) => <InlineResource key={resource.slug} resource={resource} />)}
                 <span className="text-xs text-ink-3">{when(m.t)}</span>
               </div>
@@ -107,7 +107,7 @@ export default function Chat({ request }: { request?: string }) {
           {!typing && !paused && lastChips && (
             <div className="flex flex-wrap gap-1.5 pl-[38px]">
               {lastChips.map((c) => (
-                <button key={c} type="button" onClick={() => submit(c)} className="min-h-[30px] max-md:min-h-11 px-2.5 border border-line rounded-r text-[13px] text-ink-2 hover:bg-soft hover:text-ink">{c}</button>
+                <button key={c} type="button" onClick={() => submit(c)} className="min-h-11 px-2.5 border border-line rounded-r text-[13px] text-ink-2 hover:bg-soft hover:text-ink">{c}</button>
               ))}
             </div>
           )}
@@ -120,15 +120,15 @@ export default function Chat({ request }: { request?: string }) {
               <Icon name="file" size={14} />
               <span className="truncate">{attachment.name}</span>
               <span className="text-xs text-ink-3">{attachment.size < 1024 * 1024 ? `${Math.ceil(attachment.size / 1024)} KB` : `${(attachment.size / 1024 / 1024).toFixed(1)} MB`}</span>
-              <button type="button" onClick={() => { setAttachment(null); if (picker.current) picker.current.value = '' }} aria-label="Bỏ tệp đính kèm" className="size-7 grid place-items-center rounded-r text-ink-3 hover:bg-hover hover:text-ink"><Icon name="x" size={14} /></button>
+              <button type="button" onClick={() => { setAttachment(null); if (picker.current) picker.current.value = '' }} aria-label="Bỏ tệp đính kèm" className="size-11 shrink-0 grid place-items-center rounded-r text-ink-3 hover:bg-hover hover:text-ink"><Icon name="x" size={14} /></button>
             </div>
           )}
           <div className="flex items-end gap-0.5 min-h-11 border border-line rounded-r2 focus-within:border-[#d4d4d4] transition-colors bg-white">
             <input ref={picker} type="file" accept="image/*,.pdf,application/pdf" hidden onChange={(e) => pickFile(e.target.files?.[0])} />
-            <button type="button" onClick={() => picker.current?.click()} aria-label="Đính kèm ảnh hoặc PDF" className="size-[42px] grid place-items-center text-ink-3 hover:text-ink"><Icon name="clip" /></button>
-            <button type="button" onClick={voice.toggle} disabled={!voice.supported || typing} aria-label={voice.listening ? 'Dừng nghe' : 'Nhập bằng giọng nói'} aria-pressed={voice.listening} title={voice.supported ? 'Nhập bằng giọng nói' : 'Trình duyệt chưa hỗ trợ giọng nói'} className={`size-[42px] grid place-items-center rounded-r transition-colors disabled:opacity-30 ${voice.listening ? 'bg-accent/10 text-accent live' : 'text-ink-3 hover:text-ink hover:bg-soft'}`}><Icon name="mic" /></button>
-            <textarea ref={ta} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(draft) } }} rows={1} placeholder={paused ? 'Nhắn cho chuyên viên…' : 'Nhắn cho trợ lý…'} aria-label="Tin nhắn" className="flex-1 resize-none outline-none bg-transparent py-[11px] px-1 text-sm leading-5 max-h-36 placeholder:text-ink-3" />
-            <button type="submit" disabled={(!draft.trim() && !attachment) || typing} aria-label="Gửi" className="size-[34px] max-md:size-[42px] m-1 max-md:m-0 rounded-r bg-accent text-white grid place-items-center hover:bg-accent-ink flex-none disabled:opacity-40"><Icon name="send" size={15} /></button>
+            <button type="button" onClick={() => picker.current?.click()} aria-label="Đính kèm ảnh hoặc PDF" className="size-11 shrink-0 grid place-items-center text-ink-3 hover:text-ink"><Icon name="clip" /></button>
+            <button type="button" onClick={voice.toggle} disabled={!voice.supported || typing} aria-label={voice.listening ? 'Dừng nghe' : 'Nhập bằng giọng nói'} aria-pressed={voice.listening} title={voice.supported ? 'Nhập bằng giọng nói' : 'Trình duyệt chưa hỗ trợ giọng nói'} className={`size-11 shrink-0 grid place-items-center rounded-r transition-colors disabled:opacity-30 ${voice.listening ? 'bg-accent/10 text-accent live' : 'text-ink-3 hover:text-ink hover:bg-soft'}`}><Icon name="mic" /></button>
+            <textarea ref={ta} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(draft) } }} rows={1} placeholder={paused ? 'Nhắn cho chuyên viên…' : 'Nhắn cho trợ lý…'} aria-label="Tin nhắn" className="min-w-0 flex-1 resize-none outline-none bg-transparent py-[11px] px-1 text-sm leading-5 max-h-36 placeholder:text-ink-3" />
+            <button type="submit" disabled={(!draft.trim() && !attachment) || typing} aria-label="Gửi" className="size-11 shrink-0 m-0 rounded-r bg-accent text-white grid place-items-center hover:bg-accent-ink flex-none disabled:opacity-40"><Icon name="send" size={15} /></button>
           </div>
           {voice.listening && <p role="status" className="text-xs text-accent mt-2 inline-flex gap-1.5 items-center"><span className="size-1.5 rounded-full bg-accent live" />Đang nghe tiếng Việt… Bấm micro để dừng.</p>}
           {voice.error && <p role="alert" className="text-xs text-warn mt-2">{voice.error}</p>}

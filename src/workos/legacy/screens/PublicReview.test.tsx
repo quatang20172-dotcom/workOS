@@ -55,3 +55,16 @@ it('provides image coordinates and PDF page feedback without exposing a download
   expect(screen.getByAltText('Ảnh nháp')).toBeTruthy()
   expect(screen.queryByText(/tệp gốc/i)).toBeNull()
 })
+
+it('keeps decision actions after the inputs in normal flow while editing', async () => {
+  const { container } = render(<PublicReview token="keyboard" />)
+  await screen.findByLabelText('Tên người duyệt')
+  const note = screen.getByLabelText('Ghi chú chung')
+  fireEvent.focus(note)
+  fireEvent.change(note, { target: { value: 'Góp ý khi bàn phím đang mở' } })
+  const footer = container.querySelector('footer')!
+  expect(footer.classList.contains('fixed')).toBe(false)
+  expect(footer.classList.contains('sticky')).toBe(false)
+  expect(note.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Duyệt' })).toBeTruthy()
+})

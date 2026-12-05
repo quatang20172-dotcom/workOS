@@ -78,3 +78,17 @@ Các dòng dưới là phát hiện rà tĩnh, P1/P2 còn mở; focus dùng chun
 ## Checklist nghiệm thu còn cần
 
 360/768/1280px: zoom 200%, tên/brand/email không khoảng trắng, số tiền lớn; keyboard Tab/Shift+Tab/Enter, focus sau modal, đọc table bằng VoiceOver; vùng chạm >=44px (CSS hiện có áp dụng dưới 768px, desktop chưa đồng nhất); sticky không che control khi mở keyboard. Đo contrast chữ nhỏ text-warn/text-ok trên nền sáng (P1), chưa thay token. Giữ light portal và dark landing; chưa có chế độ dark portal. Helper tiền/ngày hiện dùng vi-VN/Asia Ho Chi Minh; P2 rà nốt copy “tôi”, “comment”, “Capture” và định dạng trong module con. Không chứng minh mọi P0 đã hết qua rà tĩnh.
+
+## UI2 · Thiết kế bổ sung trước khi sửa
+
+Mục tiêu: bạn đọc bảng giá/sổ credit ở 360px không cuộn ngang, sửa brief bằng bàn phím và duyệt khi mở bàn phím ảo. Dùng ResponsiveTable hiện có; desktop giữ bảng, mobile là thẻ có nhãn. CTA điều hướng dùng liên kết; thanh CTA landing nằm trong luồng sticky, không đè nội dung. Footer duyệt nằm trong luồng để bàn phím không che ô nhập.
+
+Wireframe: bảng → thẻ [tên → giá → cọc → ngày → vòng]; brief lỗi → focus control đầu tiên → mô tả lỗi; khoanh vùng → Thêm vùng → nhập X/Y/rộng/cao → góp ý. Clipboard có trạng thái đang chép/thành công/lỗi; chỉ xác nhận sau promise. Giữ trạng thái tải/rỗng/lỗi và nghiệp vụ hiện có.
+
+```mermaid
+flowchart LR
+  Brief --> Validate{Hợp lệ?}
+  Validate -->|Không| Focus[Focus trường lỗi đầu tiên]
+  Validate -->|Có| Review[Xem lại và gửi]
+  Region[Thêm vùng] --> Coordinates[Nhập tọa độ và kích thước] --> Comment[Góp ý]
+```

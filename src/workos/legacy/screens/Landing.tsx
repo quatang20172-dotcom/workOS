@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { activeServices, useStore } from '../store'
-import { navigate } from '../router'
-import { Btn, Icon, vnd } from '../ui'
+import { Icon, vnd } from '../ui'
 import { smePackage } from '@/workos/lib/sme-packages'
 import { getResourceStorefront } from '@/workos/actions/resources'
 
@@ -260,13 +259,13 @@ export default function Landing() {
               </button>
             ))}
           </div>
-          <Btn kind="plain" onClick={() => navigate(db.session.client.loggedIn ? '/app' : '/dang-nhap')} className="text-studio-paper hover:bg-white/10">
+          <a href={db.session.client.loggedIn ? '#/app' : '#/dang-nhap'} className="inline-flex min-h-11 items-center px-3 rounded-full text-studio-paper hover:bg-white/10">
             {db.session.client.loggedIn ? t.enter : t.login}
-          </Btn>
-          <Btn kind="plain" onClick={() => navigate(start)} aria-label={t.order} className="rounded-full border-studio-lime bg-studio-lime text-studio-dark hover:bg-white max-md:hidden">
+          </a>
+          <a href={`#${start}`} aria-label={t.order} className="inline-flex min-h-11 items-center gap-2 px-4 rounded-full border-studio-lime bg-studio-lime text-studio-dark hover:bg-white max-md:hidden">
             {t.order}
             <Icon name="arrow" size={15} />
-          </Btn>
+          </a>
         </div>
       </header>
 
@@ -285,13 +284,13 @@ export default function Landing() {
             <div className="landing-reveal mt-8 grid max-w-2xl gap-7 max-md:mt-6 max-md:gap-6" style={{ animationDelay: '380ms' }}>
               <p className="text-lg leading-relaxed text-studio-paper/80 max-md:text-[15px]">{t.intro}</p>
               <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={() => navigate(start)} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-studio-lime px-6 text-[15px] font-semibold text-studio-dark whitespace-nowrap transition-colors hover:bg-white max-sm:w-full max-sm:justify-center">
+                <a href={`#${start}`} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-studio-lime px-6 text-[15px] font-semibold text-studio-dark whitespace-nowrap transition-colors hover:bg-white max-sm:w-full max-sm:justify-center">
                   {t.orderNow}
                   <Icon name="arrow" size={16} />
-                </button>
-                <button type="button" onClick={() => scrollTo('bang-gia')} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/25 px-6 text-[15px] font-medium transition-colors whitespace-nowrap hover:border-studio-lime hover:text-studio-lime max-sm:w-full max-sm:justify-center">
+                </a>
+                <a href="#bang-gia" onClick={(event) => { event.preventDefault(); scrollTo('bang-gia') }} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/25 px-6 text-[15px] font-medium transition-colors whitespace-nowrap hover:border-studio-lime hover:text-studio-lime max-sm:w-full max-sm:justify-center">
                   {t.seePricing}
-                </button>
+                </a>
               </div>
               <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-studio-muted" aria-label={language === 'vi' ? 'Cam kết' : 'What you get'}>
                 {t.trust.map(item => <li key={item} className="flex items-center gap-1.5"><Icon name="check" size={14} className="text-studio-lime" />{item}</li>)}
@@ -302,10 +301,10 @@ export default function Landing() {
           <figure className="landing-reveal relative aspect-[4/5] max-h-[640px] w-full overflow-hidden rounded-[28px] bg-studio-purple max-lg:aspect-[4/3] max-md:aspect-[4/3.4]" style={{ animationDelay: '260ms' }}>
             <img src={HERO_IMAGE} alt={language === 'vi' ? 'Chân dung sáng tạo trong studio' : 'Creative portrait in a studio'} width={1400} height={1750} fetchPriority="high" decoding="async" className="absolute inset-0 size-full object-cover grayscale-[15%]" />
             <div className="absolute inset-0 bg-gradient-to-t from-studio-dark/80 via-transparent to-transparent" />
-            <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full bg-studio-dark/80 px-3 py-2 font-mono text-[10px] tracking-[0.12em] backdrop-blur-md">
+            <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full bg-studio-dark px-3 py-2 font-mono text-[10px] tracking-[0.12em] backdrop-blur-md">
               <i className="live size-1.5 rounded-full bg-studio-lime" /> {t.illustration}
             </div>
-            <figcaption className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/15 bg-studio-dark/85 p-5 backdrop-blur-xl max-md:inset-x-3 max-md:bottom-3 max-md:p-4">
+            <figcaption className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/15 bg-studio-dark p-5 backdrop-blur-xl max-md:inset-x-3 max-md:bottom-3 max-md:p-4">
               <div className="mb-4 flex items-start gap-3">
                 <span className="grid size-9 flex-none place-items-center rounded-full bg-studio-lime text-studio-dark"><Icon name="spark" size={16} /></span>
                 <div className="min-w-0">
@@ -429,10 +428,10 @@ export default function Landing() {
                           {t.from} <b className="ml-1 text-xl text-studio-paper">{vnd(service.basePrice)}</b>
                           <span className="mt-1 block">{service.includedRevisions} {t.revisions}{days ? ` · ${t.slaNote(days)}` : ''}</span>
                         </p>
-                        <button type="button" onClick={() => navigate(start)} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors ${pack && index === 0 ? 'bg-studio-lime text-studio-dark hover:bg-white' : 'border border-white/20 text-studio-paper hover:border-studio-lime hover:text-studio-lime'}`}>
+                        <a href={`#${start}`} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors ${pack && index === 0 ? 'bg-studio-lime text-studio-dark hover:bg-white' : 'border border-white/20 text-studio-paper hover:border-studio-lime hover:text-studio-lime'}`}>
                           {t.book}
                           <Icon name="arrow" size={14} />
-                        </button>
+                        </a>
                       </div>
                     </li>
                   )
@@ -467,11 +466,11 @@ export default function Landing() {
           <p className="mb-6 font-mono text-[11px] tracking-[0.16em] text-studio-purple">{t.finalKicker}</p>
           <h2 id="landing-final" className="mx-auto max-w-5xl text-[clamp(2.4rem,6.5vw,7rem)] leading-[.9] tracking-[-0.06em]">{t.finalTitle}</h2>
           <p className="mx-auto mt-7 max-w-lg text-sm text-studio-dark/60">{t.finalBody}</p>
-          {/* Plain button: Btn's ghost kind forces bg-white, which hid the white label (B12/B13 screenshot bug). */}
-          <button type="button" onClick={() => navigate(start)} className="mt-9 inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-studio-dark bg-studio-dark px-7 text-[15px] font-medium whitespace-nowrap text-white transition-colors hover:bg-studio-purple">
+          {/* Keep navigation available to native browser link actions. */}
+          <a href={`#${start}`} className="mt-9 inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-studio-dark bg-studio-dark px-7 text-[15px] font-medium whitespace-nowrap text-white transition-colors hover:bg-studio-purple">
             {t.orderNow}
             <Icon name="arrow" size={15} />
-          </button>
+          </a>
         </section>
       </main>
 
@@ -488,13 +487,13 @@ export default function Landing() {
         <a href="#/hoan-tien">Chính sách hoàn tiền / hủy</a>
       </footer>
 
-      <div data-testid="landing-sticky-cta" aria-hidden={!showSticky} className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-studio-dark/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md transition-transform duration-300 md:hidden ${showSticky ? 'translate-y-0' : 'pointer-events-none translate-y-full'}`}>
+      <div data-testid="landing-sticky-cta" aria-hidden={!showSticky} className={`sticky inset-x-0 bottom-0 z-50 border-t border-white/10 bg-studio-dark/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md transition-transform duration-300 md:hidden ${showSticky ? '' : 'hidden'}`}>
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 text-[12px] leading-snug text-studio-muted">{t.stickyNote}</p>
-          <button type="button" tabIndex={showSticky ? 0 : -1} onClick={() => navigate(start)} className="inline-flex min-h-11 flex-none items-center gap-1.5 rounded-full bg-studio-lime px-5 text-sm font-semibold text-studio-dark">
+          <a href={`#${start}`} tabIndex={showSticky ? 0 : -1} className="inline-flex min-h-11 flex-none items-center gap-1.5 rounded-full bg-studio-lime px-5 text-sm font-semibold text-studio-dark">
             {t.orderNow}
             <Icon name="arrow" size={14} />
-          </button>
+          </a>
         </div>
       </div>
     </div>

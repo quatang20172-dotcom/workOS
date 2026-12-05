@@ -243,7 +243,10 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
               {visible.length === 0 && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs bg-white/90 rounded-r px-2.5 py-1 text-ink-2 inline-flex items-center gap-1.5 pointer-events-none"><Icon name={mode === 'pin' ? 'pin' : 'region'} size={13} /> {mode === 'pin' ? 'Bấm vào chỗ cần sửa' : 'Kéo quanh vùng cần sửa'}</span>}
             </div>
           </div>}
-          {!videoAsset && <Btn className="justify-self-start" onClick={() => add({ x: 50, y: 50 })}>Thêm góp ý ở giữa bản nháp</Btn>}
+          {!videoAsset && <div className="flex flex-wrap gap-2">
+            <Btn onClick={() => add({ x: 50, y: 50 })}>Thêm góp ý ở giữa bản nháp</Btn>
+            <Btn onClick={() => add({ x: 25, y: 25 }, { x: 25, y: 25, width: 50, height: 50 })}>Thêm vùng</Btn>
+          </div>}
         </section>
 
         <aside className="grid gap-4 content-start xl:sticky xl:top-[118px]">
@@ -269,6 +272,18 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
                     </button>
                     <button type="button" aria-label={`Xóa góp ý ${i + 1}`} onClick={() => remove(a.id)} className="min-h-11 min-w-11 text-xs text-ink-3 hover:text-ink hover:bg-soft rounded-r">Xóa</button>
                     </div>
+                    {a.kind === 'region' && a.region && <fieldset className="grid grid-cols-2 gap-2">
+                      <legend className="text-xs text-ink-3">Vùng góp ý {i + 1} (%)</legend>
+                      {(['x', 'y', 'width', 'height'] as const).map(axis => <label key={axis} className="grid gap-1 text-xs">
+                        {{ x: 'X', y: 'Y', width: 'Chiều rộng', height: 'Chiều cao' }[axis]}
+                        <input type="number" min={axis === 'width' || axis === 'height' ? 1 : 0} max={axis === 'x' ? 100 - a.region!.width : axis === 'y' ? 100 - a.region!.height : axis === 'width' ? 100 - a.region!.x : 100 - a.region!.y} step={1} value={a.region![axis]} className="min-h-11 min-w-0 w-full border border-line rounded-r px-2" onChange={e => {
+                          const region = { ...a.region! }
+                          const max = axis === 'x' ? 100 - region.width : axis === 'y' ? 100 - region.height : axis === 'width' ? 100 - region.x : 100 - region.y
+                          region[axis] = Math.max(axis === 'width' || axis === 'height' ? 1 : 0, Math.min(max, Number(e.target.value)))
+                          update(a.id, { region, x: region.x, y: region.y })
+                        }} />
+                      </label>)}
+                    </fieldset>}
                     {a.kind === 'timecode' && <label className="grid gap-1 text-xs text-ink-3">Kết thúc tại giây (tùy chọn)<input type="number" min={a.timeSec ?? 0} step="0.01" value={a.endSec ?? ''} onChange={e => update(a.id, { endSec: e.target.value === '' ? undefined : Number(e.target.value) })} className="border border-line rounded-r px-2 py-1" /></label>}
                     <textarea aria-label={`Nội dung góp ý ${i + 1}`} value={a.text} onFocus={() => setActive(a.id)} onChange={(e) => update(a.id, { text: e.target.value })} rows={3} placeholder="Vị trí này cần thay đổi gì?" className="w-full resize-none text-[13px] outline-none bg-transparent placeholder:text-ink-3" />
                     {active === a.id && <button type="button" onClick={voice.toggle} disabled={!voice.supported} className={`justify-self-start min-h-7 px-2 rounded-r inline-flex items-center gap-1.5 text-xs ${voice.listening ? 'bg-accent/10 text-accent' : 'text-ink-3 hover:bg-soft'}`}><Icon name="mic" size={13} />{voice.listening ? 'Đang nghe…' : 'Nói góp ý'}</button>}

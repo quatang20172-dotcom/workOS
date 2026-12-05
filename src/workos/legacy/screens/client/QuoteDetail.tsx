@@ -70,14 +70,14 @@ export default function QuoteDetail({ code }: { code: string }) {
     <Page max={960}>
       <DetailLayout back={() => navigate('/app/don-hang/bao-gia')} title={`Báo giá ${svc.name.toLowerCase()}`}
         status={<StatusDot status={q.status === 'sent' ? 'wait' : q.status === 'accepted' ? 'done' : 'stop'}>{{ sent: left(q.expiresAt - Date.now()), accepted: 'Đã chấp nhận', expired: 'Đã hết hạn', rejected: 'Đã từ chối' }[q.status]}</StatusDot>}>
-      <p className="text-sm text-ink-3 mb-4"><span className="font-mono">{q.code}</span> · {q.brand} · tạo {day(q.createdAt)}</p>
+      <p className="text-sm text-ink-3 mb-4 [overflow-wrap:anywhere]"><span className="font-mono">{q.code}</span> · {q.brand} · tạo {day(q.createdAt)}</p>
       <LifecycleStepper order={q.orderCode ? db.orders.find(o => o.code === q.orderCode) : undefined} quoteNote={q.status === 'rejected' ? 'Bạn đã từ chối báo giá. Có thể đặt việc mới khi cần.' : q.status === 'expired' || (q.status === 'sent' && !open) ? 'Báo giá đã hết hạn. Bạn có thể yêu cầu báo giá lại.' : undefined} />
       <p className="text-sm my-4">Chấp nhận báo giá sẽ tạo đơn và chuyển sang thanh toán cọc.</p>
       {error && !open && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
 
       <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-8 max-lg:grid-cols-1">
-        <div className="grid gap-6 content-start">
-          <section className="border border-line rounded-r2 p-5 grid gap-4">
+        <div className="min-w-0 grid gap-6 content-start">
+          <section className="min-w-0 border border-line rounded-r2 p-5 grid gap-4 [&_li]:flex-wrap [&_b]:whitespace-normal [&_b]:[overflow-wrap:anywhere]">
             <h2 className="text-sm">Hạng mục</h2>
             <QuoteLines price={q.price} />
           </section>
@@ -87,7 +87,7 @@ export default function QuoteDetail({ code }: { code: string }) {
             {briefOpen && (
               <dl className="px-5 pb-4 text-[13px]">
                 {[['Thương hiệu', q.brand], ['Mô tả', q.style], ['Giao hàng', q.rush ? 'Gấp trong 24 giờ' : `Tiêu chuẩn ${svc.slaDays} ngày`], ['Bàn giao', svc.deliverables.join(' · ')]].map(([k, v]) => (
-                  <div key={k} className="grid grid-cols-[100px_1fr] gap-3 py-2 border-t border-line max-sm:grid-cols-1 max-sm:gap-1"><dt className="text-ink-3">{k}</dt><dd className="whitespace-pre-wrap break-words">{k === 'Mô tả' && q.briefFormSnapshot && q.briefAnswers ? <BriefSummary form={q.briefFormSnapshot} answers={q.briefAnswers} fallback={q.style} /> : v}</dd></div>
+                  <div key={k} className="grid grid-cols-[100px_minmax(0,1fr)] gap-3 py-2 border-t border-line max-sm:grid-cols-1 max-sm:gap-1"><dt className="text-ink-3">{k}</dt><dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{k === 'Mô tả' && q.briefFormSnapshot && q.briefAnswers ? <BriefSummary form={q.briefFormSnapshot} answers={q.briefAnswers} fallback={q.style} /> : v}</dd></div>
                 ))}
               </dl>
             )}
@@ -104,7 +104,7 @@ export default function QuoteDetail({ code }: { code: string }) {
           </section>
         </div>
 
-        <aside className="border border-line rounded-r2 p-5 grid gap-4 content-start self-start lg:sticky lg:top-[77px]">
+        <aside className="min-w-0 [overflow-wrap:anywhere] border border-line rounded-r2 p-5 grid gap-4 content-start self-start lg:sticky lg:top-[77px]">
           <div className="grid gap-0.5">
             <p className="text-xs text-ink-3">{q.price.depositPct === 100 ? 'Thanh toán trước' : `Cọc ${q.price.depositPct}% hôm nay`}</p>
             <p className="text-2xl font-medium tabular-nums">{q.price.depositAmount.toLocaleString('vi-VN')}đ</p>

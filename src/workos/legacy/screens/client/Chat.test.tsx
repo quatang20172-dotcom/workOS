@@ -28,3 +28,12 @@ it('hides the native file picker and expands brief details only on request', () 
   expect(screen.queryByText('JSON')).toBeNull()
   expect(screen.queryByText('Giao việc')).toBeNull()
 })
+
+it('names the live message log and exposes labelled touch-sized composer actions', () => {
+  render(<Chat />)
+  expect(screen.getByRole('log', { name: 'Tin nhắn trò chuyện' }).getAttribute('aria-live')).toBe('polite')
+  expect(screen.getByRole('textbox', { name: 'Tin nhắn' })).toBeTruthy()
+  for (const name of ['Gửi', 'Đính kèm ảnh hoặc PDF', 'Nhập bằng giọng nói']) {
+    expect(screen.getByRole('button', { name }).classList.contains('size-11')).toBe(true)
+  }
+})

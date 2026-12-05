@@ -51,7 +51,7 @@ export default function PublicReview({ token }: { token: string }) {
       setReview(null); setError(e instanceof Error ? e.message : 'Không gửi được quyết định.');
     } finally { setBusy(false) }
   }
-  return <main className="max-w-xl mx-auto p-4 pb-48 grid gap-4 min-h-dvh [overflow-wrap:anywhere]">
+  return <main className="max-w-xl mx-auto p-4 grid gap-4 min-h-dvh content-start [overflow-wrap:anywhere]">
     <h1 className="text-xl">Duyệt bản nháp{review && ` · Bản ${review.version}`}</h1>
     {loading && <p role="status">Đang kiểm tra link…</p>}
     {done && <p role="status">Đã gửi quyết định qua link duyệt. Cảm ơn bạn!</p>}
@@ -85,7 +85,7 @@ export default function PublicReview({ token }: { token: string }) {
       <label className="grid gap-1">Ghi chú chung<textarea className={control} rows={3} maxLength={1200} value={note} onChange={e => setNote(e.target.value)} /></label>
       <p className="text-sm">Góp ý được gửi cùng quyết định. Còn {Math.max(0, review.remainingRevisions)} lượt sửa.</p>
       {text.trim() && <p role="status">Hãy thêm góp ý đang nhập vào bản gửi hoặc xóa nội dung trước khi quyết định.</p>}
-      <footer className="fixed bottom-0 left-0 right-0 border-t border-line bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] z-10"><div className="max-w-xl mx-auto grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+      <footer className="relative border-t border-line bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] z-10"><div className="max-w-xl mx-auto grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
         <button className={`${control} bg-accent text-white hover:bg-accent-ink`} disabled={busy || !name.trim() || !!text.trim()} onClick={() => void submit('approved')}>Duyệt</button>
         <button className={control} disabled={busy || !name.trim() || !!text.trim() || review.remainingRevisions <= 0} onClick={() => void submit('changes_requested')}>Yêu cầu sửa (1 lượt)</button>
         {busy && <p role="status" className="col-span-2">Đang gửi…</p>}

@@ -20,11 +20,10 @@ it('hides packages and resource links when the public catalogs are empty', async
   expect(screen.getByText(/Bảng giá đang được cập nhật/)).toBeTruthy()
   expect(container.querySelector('.landing-marquee')).toBeNull()
   expect(container.querySelectorAll('h1')).toHaveLength(1)
-  fireEvent.click(screen.getAllByRole('button', { name: 'Đặt việc' })[0])
-  expect(m.navigate).toHaveBeenCalledWith('/dang-nhap/dat-viec')
+  expect(screen.getAllByRole('link', { name: 'Đặt việc' })[0].getAttribute('href')).toBe('#/dang-nhap/dat-viec')
   // hero: primary order CTA, secondary pricing link and trust line
-  expect(screen.getAllByRole('button', { name: 'Đặt việc ngay' }).length).toBeGreaterThanOrEqual(2)
-  expect(screen.getByRole('button', { name: 'Xem bảng giá' })).toBeTruthy()
+  expect(screen.getAllByRole('link', { name: 'Đặt việc ngay' }).length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByRole('link', { name: 'Xem bảng giá' })).toBeTruthy()
   expect(container.textContent).toContain('Thanh toán VietQR')
 })
 it('shows one pricing section with package/service tabs using only active rows', () => {
@@ -48,8 +47,7 @@ it('shows one pricing section with package/service tabs using only active rows',
   fireEvent.click(screen.getByRole('tab', { name: 'Dịch vụ lẻ' }))
   expect(screen.getByRole('heading', { name: 'Logo tối giản' })).toBeTruthy()
   expect(screen.queryByText('Gói đang bán')).toBeNull()
-  fireEvent.click(screen.getAllByRole('button', { name: 'Đặt việc' })[0])
-  expect(m.navigate).toHaveBeenCalledWith('/app/dat-viec')
+  expect(screen.getAllByRole('link', { name: 'Đặt việc' })[0].getAttribute('href')).toBe('#/app/dat-viec')
 })
 it('keeps the resource link hidden when the storefront fails', async () => {
   m.storefront.mockRejectedValue(new Error('offline'))
@@ -69,4 +67,12 @@ it('labels sample work honestly, lazy-loads below-the-fold images and lists the 
   for (const q of ['Bao lâu thì tôi nhận được sản phẩm?', 'Tôi được sửa bao nhiêu lần?', 'Nếu tôi không hài lòng thì sao?']) expect(container.textContent).toContain(q)
   expect(container.querySelector('[data-testid="landing-sticky-cta"]')).toBeTruthy()
   expect(container.querySelector('a[href="#/dieu-khoan"]')).toBeTruthy()
+})
+
+it('keeps all navigation CTAs as links and the mobile CTA in document flow', () => {
+  const { container } = render(<Landing />)
+  expect(screen.getByRole('link', { name: 'Xem bảng giá' }).getAttribute('href')).toBe('#bang-gia')
+  expect(screen.getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('#/dang-nhap')
+  expect(container.querySelector('[data-testid="landing-sticky-cta"]')?.classList.contains('fixed')).toBe(false)
+  expect(container.querySelector('figcaption')?.classList.contains('bg-studio-dark')).toBe(true)
 })

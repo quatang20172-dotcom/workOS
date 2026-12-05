@@ -31,10 +31,10 @@ export default function Quotes() {
               return (
                 <li key={q.code} className="flex items-center gap-4 py-3.5 border-b border-line max-sm:flex-wrap">
                   <a href={`#/app/bao-gia/${q.code}`} className="flex-1 min-w-0 group">
-                    <p className="text-sm font-medium group-hover:underline underline-offset-4">{svc.name} · {q.brand}</p>
+                    <p className="text-sm font-medium [overflow-wrap:anywhere] group-hover:underline underline-offset-4">{svc.name} · {q.brand}</p>
                     <p className="text-xs text-ink-3"><span className="font-mono">{q.code}</span> · tạo {day(q.createdAt)}{q.status === 'sent' && <> · <span className="text-warn">{left(q.expiresAt - Date.now())}</span></>}</p>
                   </a>
-                  <span className="font-mono text-[13px] tabular-nums">{vnd(q.price.total)}</span>
+                  <span className="min-w-0 max-w-full [overflow-wrap:anywhere] font-mono text-[13px] tabular-nums">{vnd(q.price.total)}</span>
                   {q.status === 'sent' && <Btn size="s" kind="primary" onClick={() => navigate(`/app/bao-gia/${q.code}`)}>Xem & chấp nhận</Btn>}
                   {q.status === 'accepted' && <StatusDot status="done">Đơn {q.orderCode}</StatusDot>}
                   {q.status === 'expired' && <Btn size="s" disabled={requotePending} onClick={() => startRequote(async () => {

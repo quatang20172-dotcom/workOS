@@ -6,14 +6,30 @@ import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
 import { Btn, Icon, Page, PageHead, vnd } from '../../ui'
 
-function Copy({ label, value, mono = false, strong = false }: { label: string; value: string; mono?: boolean; strong?: boolean }) {
-  const [ok, setOk] = useState(false)
+export function Copy({ label, value, mono = false, strong = false }: { label: string; value: string; mono?: boolean; strong?: boolean }) {
+  const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle')
+  const ok = status === 'copied'
+  useEffect(() => {
+    if (!ok) return
+    const timer = setTimeout(() => setStatus('idle'), 1400)
+    return () => clearTimeout(timer)
+  }, [ok])
+  const copy = async () => {
+    setStatus('copying')
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(value.replace(/[.đ\s]/g, mono ? '' : ' ').trim())
+      setStatus('copied')
+    } catch { setStatus('error') }
+  }
   return (
-    <div className="flex items-center gap-3 py-2.5 border-t border-line first:border-t-0">
+    <div className="flex flex-wrap items-center gap-3 py-2.5 border-t border-line first:border-t-0">
       <div className="flex-1 min-w-0"><p className="text-xs text-ink-3">{label}</p><p className={`${mono ? 'font-mono' : ''} ${strong ? 'text-base font-medium' : 'text-sm'} [overflow-wrap:anywhere] tabular-nums`}>{value}</p></div>
-      <button type="button" onClick={() => { navigator.clipboard?.writeText(value.replace(/[.đ\s]/g, mono ? '' : ' ').trim()); setOk(true); setTimeout(() => setOk(false), 1400) }} className="inline-flex items-center gap-1 text-[13px] text-accent font-medium min-h-8 max-md:min-h-11 px-2 rounded-r hover:bg-soft" aria-label={`Sao chép ${label}`}>
-        <Icon name={ok ? 'check' : 'copy'} size={14} /> {ok ? 'Đã chép' : 'Chép'}
+      <button type="button" onClick={() => void copy()} disabled={status === 'copying'} className="inline-flex items-center gap-1 text-[13px] text-accent font-medium min-h-11 px-2 rounded-r hover:bg-soft" aria-label={`Sao chép ${label}`}>
+        <Icon name={ok ? 'check' : 'copy'} size={14} /> {status === 'copying' ? 'Đang chép…' : ok ? 'Đã chép' : 'Chép'}
       </button>
+      <span role="status" className="sr-only">{ok ? `Đã sao chép ${label}` : ''}</span>
+      {status === 'error' && <p role="alert" className="basis-full text-xs text-warn">Không sao chép được. Bạn hãy chọn và chép thông tin thủ công.</p>}
     </div>
   )
 }
@@ -55,8 +71,8 @@ export default function Payment({ id }: { id: string }) {
       else await navigator.clipboard.writeText(text)
       setShared(true)
       setTimeout(() => setShared(false), 1800)
-    } catch {
-      // The native share sheet can be dismissed without changing payment state.
+    } catch (cause) {
+      if (!(cause instanceof Error && cause.name === 'AbortError')) setError('Không chia sẻ hoặc sao chép được. Bạn hãy chép thông tin thủ công.')
     }
   }
 

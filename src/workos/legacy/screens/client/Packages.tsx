@@ -1,3 +1,4 @@
+import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
 import { useState } from 'react'
 import { recommendPackage, smePackage } from '@/workos/lib/sme-packages'
 import { useMine, useStore } from '../../store'
@@ -28,9 +29,9 @@ export default function Packages() {
         </article>
       })}
     </div>
-    {!!packages.length && <div className="overflow-x-auto my-6" role="region" aria-label="So sánh gói" tabIndex={0}>
-      <table className="w-full text-sm text-left"><caption className="text-left py-2">So sánh gói dịch vụ</caption><thead><tr>{['Gói', 'Giá VND', 'Cọc 50%', 'Ngày mục tiêu', 'Vòng sửa'].map(h => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead>
-      <tbody>{packages.map(s => <tr key={s.code} className="border-t border-line"><th className="p-2">{s.name}</th><td className="p-2">{vnd(s.basePrice)}</td><td className="p-2">{vnd(Math.round(s.basePrice / 2))}</td><td className="p-2">{s.slaDays}</td><td className="p-2">{s.includedRevisions}</td></tr>)}</tbody></table>
+    {!!packages.length && <div className="my-6">
+      <ResponsiveTable label="So sánh gói dịch vụ"><caption className="text-left py-2">So sánh gói dịch vụ</caption><thead><tr>{['Gói', 'Giá VND', 'Cọc 50%', 'Ngày mục tiêu', 'Vòng sửa'].map(h => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead>
+      <tbody>{packages.map(s => <tr key={s.code} className="border-t border-line"><TableCell label="Gói" className="p-2">{s.name}</TableCell><TableCell label="Giá VND" className="p-2">{vnd(s.basePrice)}</TableCell><TableCell label="Cọc 50%" className="p-2">{vnd(Math.round(s.basePrice / 2))}</TableCell><TableCell label="Ngày mục tiêu" className="p-2">{s.slaDays}</TableCell><TableCell label="Vòng sửa" className="p-2">{s.includedRevisions}</TableCell></tr>)}</tbody></ResponsiveTable>
     </div>}
     {selected && packages.some(p => p.code === selected) && <CreateBriefQuote key={selected} serviceCode={selected} onClose={() => setSelected('')} closeLabel="Quay lại" />}
   </Page>
