@@ -1,4 +1,5 @@
-import { createContext, useContext, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useDialogFocus } from './lib/use-dialog-focus'
+import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { personas } from './lib/catalog'
 import type { Tone } from './store'
 
@@ -165,11 +166,13 @@ export function left(ms: number) {
 }
 
 export function Modal({ title, children, onClose, wide = false }: { title: ReactNode; children: ReactNode; onClose: () => void; wide?: boolean }) {
+  const ref = useDialogFocus(onClose)
+  const titleId = useId()
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[90] grid place-items-center p-4 bg-ink/40" onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <div className={`enter w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} bg-background border border-line rounded-r2 p-5 grid gap-4 relative max-h-[90dvh] overflow-auto`} onClick={(e) => e.stopPropagation()}>
-        <button type="button" aria-label="Đóng" onClick={onClose} className="absolute top-2 right-2 size-10 grid place-items-center rounded-r text-ink-3 hover:bg-soft"><Icon name="x" /></button>
-        <h2 className="text-base pr-8">{title}</h2>
+    <div className="fixed inset-0 z-[90] grid place-items-center p-4 bg-ink/40" onClick={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`enter w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} bg-background border border-line rounded-r2 p-5 grid gap-4 relative max-h-[90dvh] overflow-auto`} onClick={(e) => e.stopPropagation()}>
+        <button type="button" aria-label="Đóng" onClick={onClose} className="absolute top-2 right-2 size-10 max-md:size-11 grid place-items-center rounded-r text-ink-3 hover:bg-soft"><Icon name="x" /></button>
+        <h2 id={titleId} className="text-base pr-8">{title}</h2>
         {children}
       </div>
     </div>

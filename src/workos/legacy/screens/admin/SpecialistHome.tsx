@@ -51,7 +51,8 @@ export default function SpecialistHome() {
         <h2 className="text-sm">Đội agent bạn giám sát</h2>
         <ul className="flex flex-wrap gap-2">
           {(['mai', 'khoa', 'minh', 'lan'] as const).map((id) => {
-            const a = db.agents.find((x) => x.id === id)!
+            const a = db.agents.find((x) => x.id === id)
+            if (!a) return null
             const n = db.orders.filter((o) => o.status === 'active' && (id === 'lan' ? ['submitted', 'qc_review'].includes(o.job) : findService(o.service)?.agent === id && ['running', 'revision_requested'].includes(o.job))).length
             return <li key={id} className="border border-line rounded-r2 px-3 py-2 flex items-center gap-2 text-[13px]"><Avatar id={id} size={22} />{a.name}<span className="text-xs text-ink-3">{!a.enabled ? 'đã tắt' : n ? `${n} việc` : 'rảnh'}</span></li>
           })}

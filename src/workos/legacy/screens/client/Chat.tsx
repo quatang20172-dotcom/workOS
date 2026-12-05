@@ -5,7 +5,7 @@ import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
 import { useVoiceInput } from '../../lib/useVoiceInput'
 import { QuoteLines } from '../../components/QuoteLines'
-import { AIBadge, Avatar, Btn, Icon, left, when } from '../../ui'
+import { AIBadge, Avatar, Btn, Icon, Modal, left, when } from '../../ui'
 
 const requestDraft = (request?: string) => request === 'xuat-du-lieu'
   ? 'Tôi muốn yêu cầu xuất toàn bộ dữ liệu cá nhân của mình. Studio hướng dẫn giúp tôi các bước xác nhận.'
@@ -136,7 +136,7 @@ export default function Chat({ request }: { request?: string }) {
         </form>
       </section>
 
-      {briefOpen && <aside id="chat-brief" aria-label="Yêu cầu chi tiết" className="absolute right-0 inset-y-0 z-20 w-full max-w-[360px] overflow-y-auto bg-white border-l border-line px-5 py-4 grid gap-2.5 content-start shadow-lg">
+      {briefOpen && <Modal title="Yêu cầu chi tiết" onClose={() => setBriefOpen(false)}>
         <Btn onClick={() => setBriefOpen(false)}>Đóng brief</Btn>
         <div className="flex items-baseline gap-2"><h2 className="text-sm">Yêu cầu chi tiết (brief)</h2><span className="ml-auto font-mono text-xs text-ink-3">{filled}/{brief.length}</span></div>
         <div className="flex gap-1">{brief.map(([k, v]) => <span key={k} className={`h-1 flex-1 rounded-sm ${v ? 'bg-accent' : 'bg-hover'}`} />)}</div>
@@ -149,7 +149,7 @@ export default function Chat({ request }: { request?: string }) {
           ))}
         </dl>
         <p className="text-xs text-ink-3 leading-relaxed">Yêu cầu chi tiết (brief) được gửi cho đội sản xuất sau khi bạn thanh toán cọc.</p>
-      </aside>}
+      </Modal>}
     </div>
   )
 }

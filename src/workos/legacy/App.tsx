@@ -1,4 +1,5 @@
 import { SettingsLayout } from './components/SettingsLayout'
+import { MobileMoreSheet } from './components/MobileMoreSheet'
 import { PasswordBoundary, PasswordPage } from './components/PasswordSecurity'
 import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavItem as NavMenuItem, type NavTab } from './nav'
 import { findService } from './lib/catalog'
@@ -68,7 +69,7 @@ function NotFound() {
   return <div className="p-10 grid gap-2 justify-items-start"><h1 className="text-xl">Không tìm thấy trang</h1><a href="#/app" className="text-accent text-[13px] font-medium">Về tổng quan</a></div>
 }
 
-function Router() {
+export function Router() {
   const r = useRoute()
   const { db } = useStore()
   useEffect(() => { document.documentElement.lang = 'vi' }, [])
@@ -205,7 +206,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
   const tabs = mobileTabsFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))
   const rest = flat.filter(n => !tabs.some(t => t.id === n.id))
   const navLink = (n: NavItem) => (
-    <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`flex items-center gap-2.5 w-full min-h-8 px-2 py-1.5 rounded-r text-[13px] transition-colors ${active === n.id ? 'bg-hover text-ink font-medium [&>svg]:text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink'}`}>
+    <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`flex items-center gap-2.5 w-full min-h-8 max-md:min-h-11 px-2 py-1.5 rounded-r text-[13px] transition-colors ${active === n.id ? 'bg-hover text-ink font-medium [&>svg]:text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink'}`}>
       <Icon name={n.icon} />{n.label}
       <span className="ml-auto"><CountBadge count={n.count} /></span>
     </a>
@@ -233,7 +234,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
 
       <div className="min-w-0 flex flex-col">
         <header className="flex items-center gap-3 h-[53px] max-md:h-14 px-6 max-md:px-4 border-b border-line bg-white sticky top-0 z-30">
-          <a href="#/" className="md:hidden size-7 rounded-r bg-ink text-white grid place-items-center" aria-label="Trang chủ"><Icon name="spark" size={15} /></a>
+          <a href="#/" className="md:hidden size-11 rounded-r bg-ink text-white grid place-items-center" aria-label="Trang chủ"><Icon name="spark" size={15} /></a>
           <Search admin={admin} pages={flat} />
           {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
           <div className="ml-auto flex items-center gap-1">
@@ -248,20 +249,12 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         {tabs.map((n) => (
           <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`relative grid justify-items-center gap-0.5 min-h-[52px] py-1.5 text-xs ${active === n.id ? 'text-accent font-medium' : 'text-ink-3'}`}>
             <Icon name={n.icon} size={20} />{n.short}
-            {n.hot && <span className="absolute top-1.5 left-[calc(50%+8px)] size-1.5 rounded-full bg-accent" />}
+            <span className="absolute top-0 right-1"><CountBadge count={n.count} /></span>
           </a>
         ))}
-        <button type="button" onClick={() => setMore(true)} aria-expanded={more} className={`grid justify-items-center gap-0.5 min-h-[52px] py-1.5 text-xs ${rest.some((n) => n.id === active) ? 'text-accent font-medium' : 'text-ink-3'}`}><Icon name="grid" size={20} />Thêm</button>
+        <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`grid justify-items-center gap-0.5 min-h-[52px] py-1.5 text-xs ${rest.some((n) => n.id === active) ? 'text-accent font-medium' : 'text-ink-3'}`}><Icon name="grid" size={20} />Thêm</button>
       </nav>
-      {more && (
-        <div className="md:hidden fixed inset-0 z-[60] bg-ink/40" onClick={() => setMore(false)}>
-          <div className="enter absolute inset-x-0 bottom-0 bg-white rounded-t-[14px] p-3 pb-[calc(12px+env(safe-area-inset-bottom))] grid gap-1" onClick={(e) => e.stopPropagation()}>
-            <span className="mx-auto w-10 h-1 rounded-full bg-line mb-2" />
-            {rest.map((n) => <a key={n.id} href={n.href} onClick={() => setMore(false)} className={`flex items-center gap-3 min-h-12 px-3 rounded-r text-sm ${active === n.id ? 'bg-hover font-medium' : ''}`}><Icon name={n.icon} />{n.label}<span className="ml-auto"><CountBadge count={n.count} /></span></a>)}
-            {!admin && <a href="#/app/dat-viec" onClick={() => setMore(false)} className="mt-1 flex items-center justify-center gap-2 min-h-12 rounded-r bg-accent text-white text-sm font-medium"><Icon name="plus" size={15} /> Đặt việc mới</a>}
-          </div>
-        </div>
-      )}
+      {more && <MobileMoreSheet items={rest} active={active} admin={admin} onClose={() => setMore(false)} />}
     </div>
   )
 }

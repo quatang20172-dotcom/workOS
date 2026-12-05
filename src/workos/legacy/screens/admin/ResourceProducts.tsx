@@ -17,7 +17,10 @@ export default function ResourceProducts() {
   const [err, setErr] = useState('')
   const [edit, setEdit] = useState<(ProductInput & { fileName?: string; coverUrl?: string }) | null>(null)
   const [codesFor, setCodesFor] = useState<AdminProduct | null>(null)
-  const load = async () => { const r = await listAdminProducts(); if (r.ok) { setRows(r.products); setServices(r.services) } else { setErr(r.error); setRows([]) } }
+  const load = async () => {
+    try { const r = await listAdminProducts(); if (r.ok) { setRows(r.products); setServices(r.services) } else { setErr(r.error); setRows([]) } }
+    catch { setErr('Chưa tải được kho tài nguyên. Vui lòng thử lại.'); setRows([]) }
+  }
   useEffect(() => { void load() }, [])
   return (
     <Page max={1180}>

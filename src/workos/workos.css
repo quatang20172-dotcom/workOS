@@ -195,3 +195,24 @@
 .figma-bypass-link:focus {
   transform: translateY(0);
 }
+
+/* Mobile targets include native controls and links outside the shared button component. */
+@media (width < 48rem) {
+  button,
+  a[href],
+  input:not([type='hidden']):not(.sr-only),
+  select,
+  textarea,
+  summary,
+  [role='button'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Keep intrinsic table width inside its existing scroll frame, including grid children. */
+  .overflow-x-auto {
+    min-width: 0;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+  }
+}

@@ -64,3 +64,38 @@ Test filesystem mock không chứng minh độ bền filesystem thật, nhiều 
   quyết định cùng/khác nhau, stale expected và rollback comment/intent; xác minh quyền RPC service role.
   Không dùng dữ liệu tiền/PII thật, không thêm SQL trong B7.
 - B7 chỉ kiểm thanh toán nội bộ bằng credit seed; payOS/SePay và webhook thật nằm ngoài bằng chứng này.
+
+## B23 · IA, mobile và trợ năng (chờ Hark nghiệm thu)
+
+Test mới: `src/test/acceptance/ia-nav.test.ts`, `src/workos/legacy/dialog-focus.test.tsx`.
+Render router/screen thật với snapshot rỗng và RPC fixture; duyệt menu/tab của admin,
+manager, specialist, finance, khách và menu portal đối tác; kiểm một h1, alias, chặn tab
+ngoài quyền. Không thay thế nghiệm thu dữ liệu seed thật, persistence hoặc tích hợp.
+
+Hark chạy apply-check, tsc, toàn bộ test, build:node và smoke local trước khi commit.
+Agent chưa chạy các cổng này. Sau deploy, Hark dùng Playwright viewport trên Render
+hoặc Long dùng điện thoại thật; ghi URL, ngày, vai trò, kết quả và ảnh lỗi.
+
+Kiểm **cả 360px và 390px** cho từng dòng sau:
+
+| Màn chính | Kiểm tay |
+| --- | --- |
+| Tổng quan Studio | KPI xuống dòng, badge số và bottom tab đúng vai trò |
+| Cần xử lý | Tab hub có aria-current, lọc và mục chờ không tràn |
+| Sản xuất | Bảng/card, nút và chi tiết không bị bottom bar che |
+| Khách hàng | Bảng cuộn trong khung, liên kết hồ sơ dễ chạm |
+| Tài chính | Bảng giao dịch cuộn ngang, số tiền và bộ lọc đọc được |
+| Studio AI | Thẻ và modal cấu hình cuộn được, Esc và trả focus |
+| Tổng quan khách | CTA, trạng thái có chữ và badge đúng số |
+| Đặt việc | Chọn dịch vụ, form brief, lỗi và nút gửi đủ 44px |
+| Đơn hàng khách | Tab, chi tiết, duyệt nháp và sổ credit không tràn |
+| Cổng đối tác | Bốn mục portal, ứng tuyển, hồ sơ và thu nhập dễ chạm |
+
+- [ ] Lặp cả bốn vai trò Studio, khách và đối tác bằng tài khoản seed/local thật.
+- [ ] “Thêm” có nhóm như sidebar; badge cùng giá trị với sidebar và bottom tab.
+- [ ] Modal/brief/Thêm: Tab và Shift+Tab không thoát, Esc đóng, focus về nút mở;
+  thử modal lồng, nội dung dài, bàn phím ảo và đổi hướng màn hình.
+- [ ] Mỗi trang đúng một h1; tab hub được trình đọc màn hình báo là trang hiện tại.
+- [ ] Control chạm tối thiểu 44×44px; trạng thái vẫn hiểu khi bỏ màu.
+- [ ] Bảng rộng cuộn trong khung ở 360/390px; trang không có cuộn ngang toàn thân.
+- [ ] Kiểm loading/error/empty và dữ liệu dài; xác nhận trên Render sau deploy.

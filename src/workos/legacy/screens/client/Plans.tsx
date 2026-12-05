@@ -78,12 +78,12 @@ export default function Plans() {
       <section>
         <h2 className="text-sm mb-2">Sổ credit</h2>
         {me.ledger.length === 0 ? <Empty text="Chưa có giao dịch credit." cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : (
-          <table className="w-full text-[13px] border-collapse">
+          <div className="overflow-x-auto" role="region" aria-label="Sổ credit" tabIndex={0}><table className="w-full min-w-[540px] text-[13px] border-collapse">
             <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:pb-2"><th>Thời gian</th><th>Nội dung</th><th className="text-right">Thay đổi</th></tr></thead>
             <tbody>{me.ledger.slice().sort((a, b) => b.t - a.t).map((l) => (
               <tr key={l.id} className="border-b border-line [&>td]:py-2.5"><td className="font-mono text-xs text-ink-3 w-36">{when(l.t)}</td><td>{l.orderCode ? <a href={`#/app/don-hang/${l.orderCode}`} className="hover:underline underline-offset-4">{l.text}</a> : l.text}</td><td className={`text-right font-mono tabular-nums ${l.delta > 0 ? 'text-ok' : ''}`}>{l.delta > 0 ? '+' : '−'}{vnd(Math.abs(l.delta))}</td></tr>
             ))}</tbody>
-          </table>
+          </table></div>
         )}
       </section>
 
