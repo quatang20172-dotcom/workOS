@@ -31,6 +31,8 @@ describe('operator MCP endpoint', () => {
     expect((await call(calling, 'wrong-token-0123456789abcdef')).status).toBe(401)
     expect((await call([{ jsonrpc: '2.0', id: 1, method: 'tools/list' }, calling], null)).status).toBe(401)
     expect((await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, null)).status).toBe(200)
+    const discover = await (await call({ jsonrpc: '2.0', id: 9, method: 'server/discover' }, null)).json()
+    expect(discover.error.code).toBe(-32601)
     delete process.env.WORKOS_MCP_TOKEN
     expect((await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).status).toBe(503)
   })

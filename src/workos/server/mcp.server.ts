@@ -10,7 +10,7 @@ const PROTOCOL_VERSION = '2025-06-18'
 const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const ACTOR = 'mcp:operator'
 const startedAt = Date.now()
-const DISCOVERY = new Set(['initialize', 'ping', 'tools/list'])
+const DISCOVERY = new Set(['server/discover', 'initialize', 'ping', 'tools/list'])
 
 type JsonRpcRequest = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any }
 type ToolDef = { name: string; description: string; inputSchema: Record<string, unknown>; annotations?: Record<string, unknown>; run: (args: any) => Promise<unknown> }
@@ -170,7 +170,6 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
 export async function handleMcpRequest(request: Request): Promise<Response> {
   if (!process.env.WORKOS_MCP_TOKEN?.trim()) return json({ error: 'MCP endpoint not configured' }, 503)
   const authorized = mcpAuthorized(request)
-  if (request.method !== 'POST' && !authorized) return json({ error: 'Unauthorized' }, 401, { 'www-authenticate': 'Bearer' })
   if (request.method === 'GET') return json({ error: 'SSE stream not supported; use POST' }, 405, { allow: 'POST, DELETE' })
   if (request.method === 'DELETE') return new Response(null, { status: 204 })
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { allow: 'POST' })
