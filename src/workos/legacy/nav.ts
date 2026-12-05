@@ -15,7 +15,10 @@ export const ADMIN_NAV: NavItem[] = [
     tab('hoi-thoai', 'Hội thoại', 'Inbox', 'conversations.manage'),
     tab('duyet', 'Kiểm tra chất lượng', 'Approvals', 'approvals.manage'),
   ]),
-  item('viec', 'Sản xuất', 'Vận hành', 'box', [
+  item('viec', 'Quy trình & Pipeline', 'Vận hành', 'box', [
+    tab('pipeline-ban-hang', 'Pipeline bán hàng', 'SalesPipeline', 'work.read'),
+    tab('pipeline-san-xuat', 'Pipeline sản xuất', 'ProductionPipeline', 'work.read'),
+    tab('mau-quy-trinh', 'Mẫu quy trình', 'Workflows', 'work.read', 'settings.manage'),
     tab('bang-viec', 'Bảng việc', 'Jobs', 'work.read', 'work.manage', 'approvals.manage'),
     tab('don-hang', 'Đơn & thanh toán', 'AdminOrders', 'orders.read'),
     tab('bao-gia', 'Báo giá', 'AdminQuotes', 'work.read', 'approvals.manage'),
@@ -28,7 +31,6 @@ export const ADMIN_NAV: NavItem[] = [
   ]),
   item('dich-vu', 'Dịch vụ & gói', 'Kinh doanh', 'spark', [
     tab('dich-vu', 'Dịch vụ', 'Services', 'services.manage'),
-    tab('quy-trinh', 'Quy trình', 'Workflows', 'settings.manage'),
     tab('goi-sme', 'Gói SME', 'Services', 'services.manage'),
     tab('kho', 'Kho tài nguyên', 'ResourceProducts', 'services.manage'),
   ]),
@@ -85,7 +87,7 @@ export function menuFor(db: NavDB): NavItem[] {
     return [...CLIENT_NAV, ...utilities]
   }
   const role = db.staff.find(m => m.id === db.session.member)?.role ?? db.session.staff
-  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id) || n.id === 'cai-dat' && canNav(db, ['team.manage', 'settings.manage']) || n.id === 'hop-thu' && canNav(db, ['customers.read']) && canNav(db, ['settings.manage'])).map(n => {
+  return ADMIN_NAV.filter(n => roleSections[role].includes(n.id) || n.id === 'viec' && canNav(db, ['settings.manage']) || n.id === 'cai-dat' && canNav(db, ['team.manage', 'settings.manage']) || n.id === 'hop-thu' && canNav(db, ['customers.read']) && canNav(db, ['settings.manage'])).map(n => {
     const tabs = n.tabs.filter(t => canNav(db, t.permissions) && (role !== 'finance' || n.id !== 'viec' || t.slug === 'don-hang'))
     const label = role === 'specialist' && !n.id ? 'Việc của tôi' : n.label
     return { ...n, label, short: label, tabs }
@@ -108,6 +110,7 @@ export function resolveAlias(parts: readonly string[]): string[] | null {
   const [portal, section, ...tail] = parts
   if (portal === 'app' && section === 'tai-khoan' && (!tail.length || tail[0] === 'ho-so')) return ['ho-so', 'ca-nhan']
   if (portal === 'app' && section === 'tai-khoan' && tail[0] === 'bao-mat') return ['ho-so', 'bao-mat']
+  if (portal === 'admin' && section === 'dich-vu' && tail[0] === 'quy-trinh') return [portal, 'viec', 'mau-quy-trinh', ...tail.slice(1)]
   if (portal === 'admin' && section === 'cai-dat' && tail[0] === 'chung') return [portal, section, 'doanh-nghiep', ...tail.slice(1)]
   // Old/printed links used #/admin/san-xuat/*; the production hub lives at #/admin/viec/*.
   if (portal === 'admin' && section === 'san-xuat') return [portal, 'viec', ...(tail[0] === 'viec' ? ['bang-viec', ...tail.slice(1)] : tail)]

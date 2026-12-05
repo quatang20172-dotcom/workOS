@@ -4,7 +4,7 @@ import { JOB_STAGE_LABELS, JOB_STATES } from '../../lib/job-machine'
 import type { DB } from '../../store'
 
 const mocks = vi.hoisted(() => ({ useStore: vi.fn(), listPendingWork: vi.fn(), syncApp: vi.fn() }))
-vi.mock('../../store', () => ({ useStore: mocks.useStore }))
+vi.mock('../../store', () => ({ useStore: mocks.useStore, canStaff: () => false }))
 vi.mock('@/workos/actions/pendingWork', () => ({ listPendingWork: mocks.listPendingWork }))
 import AdminDashboard from './AdminDashboard'
 import Jobs from './Jobs'

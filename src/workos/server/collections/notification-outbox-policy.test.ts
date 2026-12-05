@@ -7,7 +7,7 @@ const round = { id: 'r', order: 'o', version: 2, stage: 'client', status: 'pendi
 describe('notification event projection', () => {
   it('enqueues all six business events at their time boundaries', () => {
     const rows = notificationCandidates([{ ...source, status: 'sent' }], [source, { ...source, id: 'deposit', status: 'awaiting_deposit' }, { ...source, id: 'done', status: 'completed' }, { ...source, id: 'final', status: 'awaiting_final' }], [round], now)
-    expect(new Set(rows.map(r => r.event))).toEqual(new Set(notificationEvents.filter(event => !event.startsWith('workflow_'))))
+    expect(new Set(rows.map(r => r.event))).toEqual(new Set(notificationEvents.filter(event => !event.startsWith('workflow_') && !['deposit_confirmed', 'revision_requested'].includes(event))))
     expect(rows.find(r => r.event === 'draft_pending')?.job).toBe('round:r')
   })
   it('does not remind early, notify canceled orders or old/decided/internal rounds', () => {
@@ -40,4 +40,12 @@ describe('notification event projection', () => {
       expect(content.templateData.message).toBe(content.text)
     }
   })
+})
+
+it('projects paid deposits and current customer revision requests without duplicates or internal QC leaks', () => {
+  const rows = notificationCandidates([], [{ ...source, paid: 50, jobState: 'revision_requested' }], [{ ...round, status: 'changes_requested' }], now)
+  expect(rows.map(r => r.event)).toEqual(['deposit_confirmed', 'revision_requested'])
+  expect(rows[1].job).toBe('round:r')
+  expect(notificationCandidates([], [{ ...source, paid: 50, status: 'awaiting_deposit' }], [], now).some(r => r.event === 'deposit_confirmed')).toBe(false)
+  expect(notificationCandidates([], [{ ...source, jobState: 'revision_requested' }], [{ ...round, stage: 'internal_qc', status: 'changes_requested' }], now)).toEqual([])
 })

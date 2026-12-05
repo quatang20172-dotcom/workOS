@@ -29,6 +29,15 @@ describe('Role navigation', () => {
     const conversations = ADMIN_NAV.find(n => n.id === 'hop-thu')!.tabs.find(t => t.slug === 'hoi-thoai')!
     expect(canNav(db, conversations.permissions)).toBe(false)
   })
+  it('discovers pipeline for work.read and limits template editing entry to sensible permissions', () => {
+    const reader = menuFor(fixture('specialist', ['work.read'])).find(n => n.id === 'viec')!
+    expect(reader.label).toBe('Quy trình & Pipeline')
+    expect(reader.tabs.slice(0, 3).map(t => t.slug)).toEqual(['pipeline-ban-hang', 'pipeline-san-xuat', 'mau-quy-trinh'])
+    const config = menuFor(fixture('specialist', ['settings.manage'])).find(n => n.id === 'viec')!
+    expect(config.tabs.map(t => t.slug)).toEqual(['mau-quy-trinh'])
+    expect(menuFor(fixture('manager', ['approvals.manage'])).find(n => n.id === 'viec')?.tabs.some(t => t.slug.startsWith('pipeline'))).toBe(false)
+    expect(ADMIN_NAV.find(n => n.id === 'dich-vu')?.tabs.some(t => t.component === 'Workflows')).toBe(false)
+  })
   it('shows six customer entries and adds only confirmed utilities', () => {
     const db = fixture()
     db.session.admin = false
@@ -49,6 +58,7 @@ describe('Role navigation', () => {
 })
 describe('Legacy aliases', () => {
   it.each([
+    ['admin/dich-vu/quy-trinh', 'admin/viec/mau-quy-trinh'],
     ['admin/duyet', 'admin/hop-thu/duyet'],
     ['admin/duyet/AIS-1', 'admin/hop-thu/duyet/AIS-1'],
     ['admin/don-hang', 'admin/viec/don-hang'],

@@ -75,7 +75,7 @@ export async function processOutbox() {
       if (now - Date.parse(row.updatedAt) > 5 * 60000) await replaceOutbox(row, { ...row, status: 'uncertain', lastError: 'Tiến trình gửi bị gián đoạn; cần đối soát.', updatedAt: new Date().toISOString() })
       continue
     }
-    if (processed >= 20 || !['pending', 'failed', 'unconfigured'].includes(row.status) || row.attempts >= MAX_ATTEMPTS || Date.parse(row.nextAttemptAt) > now) continue
+    if (row.retryable === false || processed >= 20 || !['pending', 'failed', 'unconfigured'].includes(row.status) || row.attempts >= MAX_ATTEMPTS || Date.parse(row.nextAttemptAt) > now) continue
     const stamp = new Date(now).toISOString()
     if (!row.test && !active.has(JSON.stringify([row.event, row.job, row.recipient]))) {
       await replaceOutbox(row, { ...row, status: 'canceled', lastError: 'Sự kiện không còn cần xử lý.', updatedAt: stamp }); continue
@@ -89,7 +89,13 @@ export async function processOutbox() {
       if (row.status !== 'unconfigured' || row.lastError !== missing) await replaceOutbox(row, { ...row, status: 'unconfigured', lastError: missing, updatedAt: stamp })
       continue
     }
-    const sending: OutboxEntry = { ...row, status: 'sending', attempts: row.attempts + 1, updatedAt: stamp }
+    // Resend retains idempotency keys for 24 hours. Leave a safety margin and
+    // never replay an ambiguous email after a long worker outage.
+    if (row.channel === 'email' && row.attempts > 0 && (!Number.isFinite(Date.parse(row.firstAttemptAt ?? row.createdAt)) || now - Date.parse(row.firstAttemptAt ?? row.createdAt) >= 23 * 3600000)) {
+      await replaceOutbox(row, { ...row, status: 'uncertain', lastError: 'Đã quá cửa sổ chống trùng email; cần đối soát Resend trước khi gửi lại.', updatedAt: stamp })
+      continue
+    }
+    const sending: OutboxEntry = { ...row, firstAttemptAt: row.firstAttemptAt ?? stamp, status: 'sending', attempts: row.attempts + 1, updatedAt: stamp }
     if (!await replaceOutbox(row, sending)) continue
     processed++
     let next: OutboxEntry
@@ -97,7 +103,7 @@ export async function processOutbox() {
       const result = await sendNotification(sending, profile, settings)
       next = { ...sending, ...result, status: 'sent', lastError: '', updatedAt: new Date().toISOString() }
     } catch (error) {
-      next = { ...sending, status: error instanceof DeliveryFailure && error.uncertain ? 'uncertain' : 'failed', lastError: error instanceof DeliveryFailure ? error.message : 'Không gửi được thông báo.', nextAttemptAt: new Date(now + retryDelay(sending.attempts)).toISOString(), updatedAt: new Date().toISOString() }
+      next = { ...sending, retryable: !(error instanceof DeliveryFailure) || error.retryable, status: error instanceof DeliveryFailure && error.uncertain ? 'uncertain' : 'failed', lastError: error instanceof DeliveryFailure ? error.message : 'Không gửi được thông báo.', nextAttemptAt: new Date(now + retryDelay(sending.attempts)).toISOString(), updatedAt: new Date().toISOString() }
     }
     await replaceOutbox(sending, next)
   }

@@ -1,3 +1,4 @@
+import { PipelineSummary } from '../../components/PipelineSummary'
 import { ProductionSummary } from '../../components/ProductionPlanning'
 import { useState } from 'react'
 import { findService } from '../../lib/catalog'
@@ -41,6 +42,7 @@ export default function AdminDashboard() {
       { label: 'Chờ duyệt', value: live.filter(o => o.job === 'pending_approval').length },
       { label: 'Biên lãi ước tính', value: sales ? `${Math.round((sales - cost) / sales * 100)}%` : '—', hint: 'Theo chi phí model ước tính' },
     ]} />
+    <PipelineSummary key={`pipeline-${revision}`} />
     <PendingWork key={revision} compact />
     <ProductionSummary key={`sla-${revision}`} />
     <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">

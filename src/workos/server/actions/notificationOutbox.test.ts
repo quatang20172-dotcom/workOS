@@ -1,12 +1,13 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { outboxSettingsSchema } from '@/workos/lib/notification-outbox'
-const m = vi.hoisted(() => ({ user: vi.fn(), findByID: vi.fn(), updateGlobal: vi.fn(), enqueue: vi.fn(), settings: vi.fn(), process: vi.fn(), replace: vi.fn(), tick: vi.fn() }))
+const m = vi.hoisted(() => ({ user: vi.fn(), find: vi.fn(), findByID: vi.fn(), updateGlobal: vi.fn(), enqueue: vi.fn(), settings: vi.fn(), process: vi.fn(), replace: vi.fn(), tick: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.user } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 vi.mock('../notification-outbox.server', () => ({ enqueueCandidate: m.enqueue, outboxSettings: m.settings, processOutbox: m.process, replaceOutbox: m.replace, tickOutbox: m.tick, serializeOutbox: (work: () => Promise<unknown>) => work() }))
-import { runNotificationOutbox, saveNotificationOutbox, retryNotificationOutbox, testNotificationOutbox } from './notificationOutbox'
+import { getNotificationOutbox, runNotificationOutbox, saveNotificationOutbox, retryNotificationOutbox, testNotificationOutbox } from './notificationOutbox'
 beforeEach(() => {
   vi.clearAllMocks(); m.user.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin', active: true })
+  m.find.mockResolvedValue({ docs: [] })
   m.settings.mockResolvedValue(outboxSettingsSchema.parse({})); m.replace.mockResolvedValue(true)
 })
 it('rejects guests, customers, staff and inactive admins before work', async () => {
@@ -34,8 +35,19 @@ it('preserves attempts and backoff on manual retry, rejects sent/uncertain/exhau
   m.findByID.mockResolvedValue(base)
   await retryNotificationOutbox({ id: base.id })
   expect(m.replace).toHaveBeenCalledWith(base, expect.objectContaining({ status: 'pending', attempts: 3, nextAttemptAt: base.nextAttemptAt }))
-  for (const change of [{ attempts: 5 }, { status: 'sent' }, { status: 'uncertain' }, { status: 'sending' }]) {
+  for (const change of [{ retryable: false }, { attempts: 5 }, { status: 'sent' }, { status: 'uncertain' }, { status: 'sending' }]) {
     m.findByID.mockResolvedValue({ ...base, ...change })
     await expect(retryNotificationOutbox({ id: base.id })).rejects.toThrow('Không thể gửi lại')
   }
+})
+
+afterEach(() => vi.unstubAllEnvs())
+it('returns configuration status only after authorizing an admin', async () => {
+  vi.stubEnv('NOTIFICATION_EMAIL_PROVIDER', 'resend'); vi.stubEnv('RESEND_API_KEY', 'test'); vi.stubEnv('NOTIFICATION_EMAIL_FROM', 'studio@example.com'); vi.stubEnv('APP_URL', 'https://studio.example')
+  expect((await getNotificationOutbox()).configured.email).toBe(true)
+  vi.stubEnv('RESEND_API_KEY', '')
+  expect((await getNotificationOutbox()).configured.email).toBe(false)
+  m.user.mockResolvedValue({ role: 'customer' }); m.find.mockClear()
+  await expect(getNotificationOutbox()).rejects.toThrow('Chỉ quản trị viên')
+  expect(m.find).not.toHaveBeenCalled()
 })

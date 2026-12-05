@@ -1,3 +1,4 @@
+import { autoStartNext } from '../collections/workflow-automation-policy'
 import { z } from 'zod'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -16,7 +17,7 @@ async function identity() {
 }
 const canManage = (user: Parameters<typeof hasStaffPermission>[0]) => hasStaffPermission(user, 'work.manage')
 const canApprove = (user: Parameters<typeof hasStaffPermission>[0]) => hasStaffPermission(user, 'approvals.manage')
-const canConfigure = (user: Parameters<typeof hasStaffPermission>[0]) => hasStaffPermission(user, 'settings.manage') && hasStaffPermission(user, 'services.manage')
+const canConfigure = (user: Parameters<typeof hasStaffPermission>[0]) => hasStaffPermission(user, 'settings.manage')
 const rows = async (collection: string, where?: Record<string, unknown>): Promise<Row[]> =>
   (await (await getPayloadClient()).find({ collection, where, depth: 0, limit: 0, overrideAccess: true })).docs
 async function templates() {
@@ -25,10 +26,10 @@ async function templates() {
 }
 export async function getWorkflowTemplates() {
   const user = await identity()
-  if (!canConfigure(user)) throw new APIError('Bạn không có quyền cấu hình quy trình.', 403)
+  if (!canConfigure(user) && !hasStaffPermission(user, 'work.read')) throw new APIError('Bạn không có quyền xem quy trình.', 403)
   const [stored, services, agents] = await Promise.all([templates(), rows('services'), rows('agent-configs')])
   return {
-    templates: latestTemplates(stored.versions), defaultTemplate: defaultWorkflow(),
+    canConfigure: canConfigure(user), templates: latestTemplates(stored.versions), defaultTemplate: defaultWorkflow(),
     services: services.map(row => ({ id: String(row.id), name: String(row.name ?? row.code) })),
     agents: agents.filter(row => row.enabled).map(row => ({ id: String(row.id), name: String(row.name) })),
   }
@@ -76,10 +77,10 @@ export async function getOrderWorkflow(code: string) {
   return {
     staff, canStart: actor.manage, canManage: actor.manage, canApprove: actor.approve,
     run: {
-      templateName: run.template.name, templateVersion: run.templateVersion, revision: run.revision, currentStep: run.currentStep,
+      templateName: staff ? run.template.name : 'Tiến độ của bạn', templateVersion: run.templateVersion, revision: run.revision, currentStep: run.currentStep,
       dueAt: workflowDue(run), overdue: workflowOverdue(run, Date.now()),
       steps: run.template.steps.map(step => ({
-        id: step.id, name: step.name, kind: step.kind, slaHours: step.slaHours, approvalRequired: step.approvalRequired,
+        id: step.id, name: staff ? step.name : ({ agent: 'Studio đang thực hiện', human_review: 'Studio kiểm tra', customer_review: 'Bạn duyệt kết quả', deliver: 'Bàn giao cho bạn' }[step.kind]), kind: step.kind, slaHours: step.slaHours, approvalRequired: step.approvalRequired,
         owner: step.kind === 'agent' ? String(agents.find(a => a.id === step.agentId)?.name ?? 'Trợ lý AI') : step.kind === 'customer_review' ? 'Khách hàng' : 'Studio',
       })),
       stepRuns: run.stepRuns.map(item => ({
@@ -131,15 +132,17 @@ async function syncAgent(orderId: string, actor: WorkflowActor) {
     await writeWorkflowDocument('order:' + orderId, doc, { order: orderId, run: next })
   })
 }
-export async function commandOrderWorkflow(input: unknown) {
+async function executeWorkflow(input: unknown, automationDepth = 0): Promise<OrderWorkflowView> {
   const data = commandInput.parse(input)
   const { actor, order, user } = await orderContext(data.code)
   if (['canceled', 'awaiting_deposit'].includes(String(order.status)) || order.jobState === 'on_hold')
     throw new APIError('Đơn chưa được phép chạy quy trình.', 409)
+  let before: WorkflowRun | null = null
   const execution = await serializeWorkflow(async () => {
     let execution: { run: WorkflowRun; agentId: string; prompt: string } | undefined
     const { doc, run } = await storedRun(String(order.id))
     if (!doc || !run || run.revision !== data.revision) throw new APIError('Quy trình đã thay đổi. Hãy tải lại.', 409)
+    before = structuredClone(run)
     const step = run.template.steps.find(step => step.id === run.currentStep)
     if (!step) throw new APIError('Quy trình đã kết thúc.', 409)
     if (data.command === 'sync' && step.kind === 'agent') {
@@ -206,5 +209,14 @@ export async function commandOrderWorkflow(input: unknown) {
     const { run } = await storedRun(String(order.id))
     if (run?.template.steps.find(s => s.id === run.currentStep)?.kind === 'agent' && actor.manage) await syncAgent(String(order.id), actor)
   }
+  const after = (await storedRun(String(order.id))).run
+  if (before && after && automationDepth < 49 && actor.manage && hasStaffPermission(user, 'agents.read') && autoStartNext(before, after)) {
+    // The next command rechecks order state, identity, inputs and revision before dispatch.
+    try { return await executeWorkflow({ code: data.code, revision: after.revision, command: 'start' }, automationDepth + 1) }
+    catch { console.error('[workos] Workflow auto-start stopped; inspect the current step before retrying.') }
+  }
   return getOrderWorkflow(data.code)
+}
+export async function commandOrderWorkflow(input: unknown): Promise<OrderWorkflowView> {
+  return executeWorkflow(input)
 }

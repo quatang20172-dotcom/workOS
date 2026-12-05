@@ -4,7 +4,7 @@ const actions: Record<string, Set<string>> = {
   workflow: new Set(['initializeOrderWorkflow', 'commandOrderWorkflow']),
   commerce: new Set(['persistQuote', 'persistStaffQuote', 'requoteManagedQuote', 'acceptManagedQuote']),
   reviewRounds: new Set(['openReviewRound', 'decideReviewRound']),
-  payment: new Set(['approveManagedDraft', 'payManagedFinalWithCredit', 'settleManagedPayment', 'confirmManualDeposit']),
+  payment: new Set(['payManagedDepositWithCredit', 'payManagedPartialDepositWithCredit', 'approveManagedDraft', 'payManagedFinalWithCredit', 'settleManagedPayment', 'confirmManualDeposit']),
 }
 // Reconcile after the authorized workflow commits; never send network messages in an RPC.
 export async function recordNotificationEvents() {

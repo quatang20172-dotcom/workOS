@@ -98,3 +98,22 @@ it('holds ambiguous delivery and interrupted sending for reconciliation', async 
   const row = [...rows.values()][0]; rows.set(row.id, { ...row, status: 'sending', updatedAt: new Date(now).toISOString() })
   await processOutbox(); expect(rows.get(row.id)?.status).toBe('uncertain')
 })
+
+it('does not retry permanent provider rejection on later worker ticks', async () => {
+  await enqueueCandidate(candidate, settings, false, 'email')
+  m.send.mockRejectedValue(new DeliveryFailure('Miền gửi chưa được xác minh.', false, false))
+  await processOutbox()
+  expect([...rows.values()][0]).toMatchObject({ status: 'failed', attempts: 1, retryable: false })
+  vi.mocked(Date.now).mockReturnValue(now + 3600000)
+  await processOutbox()
+  expect(m.send).toHaveBeenCalledOnce()
+})
+it('holds retries after the provider idempotency window rather than risking duplicate mail', async () => {
+  await enqueueCandidate(candidate, settings, false, 'email')
+  m.send.mockRejectedValue(new DeliveryFailure('Kết nối bị gián đoạn.'))
+  await processOutbox()
+  vi.mocked(Date.now).mockReturnValue(now + 23 * 3600000)
+  await processOutbox()
+  expect([...rows.values()][0]).toMatchObject({ status: 'uncertain', attempts: 1 })
+  expect(m.send).toHaveBeenCalledOnce()
+})

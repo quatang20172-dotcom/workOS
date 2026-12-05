@@ -1,3 +1,4 @@
+import Pipeline from './screens/admin/Pipeline'
 import { KnowledgeLibrary } from './components/KnowledgeLibrary'
 import Workflows from './screens/admin/Workflows'
 import Profile from './screens/Profile'
@@ -149,6 +150,8 @@ export function Router() {
     const content = key === 'PendingWork' ? <PendingWork />
       : key === 'Inbox' ? <Inbox selected={selected} selectedWork={explicit ? r[4] : r[3]} />
       : key === 'Approvals' ? <Approvals selected={selected} />
+      : key === 'SalesPipeline' ? <Pipeline key="sales" />
+      : key === 'ProductionPipeline' ? <Pipeline key="production" production />
       : key === 'Jobs' ? <Jobs mine={db.session.staff === 'specialist'} />
       : key === 'WorkRequests' ? <WorkRequests staff selectedId={selected} />
       : key === 'AdminOrders' ? <AdminOrders />

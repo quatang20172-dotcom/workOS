@@ -18,7 +18,7 @@ it('renders Vietnamese defaults and sends a test with no client-controlled recip
   expect(within(event).getByRole('checkbox', { name: 'Zalo ZNS' })).not.toBeChecked()
   expect(screen.getByText(/Email: Chưa cấu hình/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Gửi thử' }))
-  await waitFor(() => expect(m.test).toHaveBeenCalledWith({ event: 'quote_sent', channel: 'in_app' }))
+  await waitFor(() => expect(m.test).toHaveBeenCalledWith({ event: 'quote_sent', channel: 'email' }))
 })
 it('saves the event/channel matrix with expected baseline', async () => {
   render(<NotificationOutboxPanel />)
@@ -47,4 +47,12 @@ it('shows a retryable load error', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được thông báo.')
   fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
   await screen.findByText('Chưa có thông báo phù hợp.')
+})
+
+it('shows permanent email failure without offering retry', async () => {
+  rows = [{ id: 'a'.repeat(48), event: 'quote_sent', job: 'q', recipient: 'admin', channel: 'email', payload: notificationContent('quote_sent', 'BG-1'), status: 'failed', attempts: 1, retryable: false, lastError: 'Tên miền chưa được xác minh.', nextAttemptAt: '', createdAt: '', updatedAt: '' }]
+  render(<NotificationOutboxPanel />)
+  await screen.findByText('Tên miền chưa được xác minh.')
+  expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull()
+  expect(screen.getByText(/Sửa cấu hình rồi tạo yêu cầu thử mới/)).toBeVisible()
 })

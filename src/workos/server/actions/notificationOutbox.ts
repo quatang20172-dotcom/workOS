@@ -4,6 +4,7 @@ import { getPayloadClient } from '@/workos/lib/payload'
 import { notificationChannels, notificationEvents, outboxSettingsSchema, notificationContent, type OutboxEntry } from '@/workos/lib/notification-outbox'
 import { APIError } from '../payload-lite'
 import { enqueueCandidate, outboxSettings, processOutbox, replaceOutbox, serializeOutbox, tickOutbox } from '../notification-outbox.server'
+import { notificationAppUrl } from '../notification-email.server'
 import { MAX_ATTEMPTS } from '../collections/notification-outbox-policy'
 
 async function admin() {
@@ -14,7 +15,7 @@ async function admin() {
 export async function getNotificationOutbox() {
   await admin()
   const payload = await getPayloadClient()
-  return { settings: await outboxSettings(), rows: (await payload.find({ collection: 'notification-outbox', overrideAccess: true, depth: 0, limit: 0, sort: '-createdAt' })).docs as OutboxEntry[], configured: { email: process.env.NOTIFICATION_EMAIL_PROVIDER === 'resend' && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.NOTIFICATION_EMAIL_FROM?.trim()), zns: process.env.ZBS_OA_APPROVED === 'true' && Boolean(process.env.ZBS_ACCESS_TOKEN?.trim()) } }
+  return { settings: await outboxSettings(), rows: (await payload.find({ collection: 'notification-outbox', overrideAccess: true, depth: 0, limit: 0, sort: '-createdAt' })).docs as OutboxEntry[], configured: { email: process.env.NOTIFICATION_EMAIL_PROVIDER === 'resend' && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.NOTIFICATION_EMAIL_FROM?.trim() && notificationAppUrl()), zns: process.env.ZBS_OA_APPROVED === 'true' && Boolean(process.env.ZBS_ACCESS_TOKEN?.trim()) } }
 }
 export async function saveNotificationOutbox(input: unknown) {
   const user = await admin()
@@ -33,7 +34,7 @@ export async function retryNotificationOutbox(input: unknown) {
   return serializeOutbox(async () => {
     const payload = await getPayloadClient()
     const row = await payload.findByID({ collection: 'notification-outbox', id, overrideAccess: true, depth: 0 }) as OutboxEntry
-    if (!['failed', 'unconfigured', 'disabled'].includes(row.status) || row.attempts >= MAX_ATTEMPTS) throw new APIError('Không thể gửi lại: đã hết lượt hoặc cần đối soát.', 409)
+    if (row.retryable === false || !['failed', 'unconfigured', 'disabled'].includes(row.status) || row.attempts >= MAX_ATTEMPTS) throw new APIError('Không thể gửi lại: đã hết lượt hoặc cần đối soát.', 409)
     const now = new Date().toISOString()
     // Manual retries preserve the global cap and the scheduled backoff.
     if (!await replaceOutbox(row, { ...row, status: 'pending', lastError: '', updatedAt: now })) throw new APIError('Thông báo đã thay đổi. Hãy tải lại.', 409)

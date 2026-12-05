@@ -37,6 +37,22 @@ export function WorkflowTimeline({ code }: { code: string }) {
   const canStart = current?.kind === 'customer_review' ? customer : data?.canManage
   const canApprove = current?.kind === 'deliver' ? data?.canManage : data?.canApprove
   const due = run?.dueAt ? Date.parse(run.dueAt) : null
+  if (data && !data.staff) return <section aria-label="Tiến độ quy trình của bạn" className="border border-line rounded-r p-4 grid gap-3" aria-live="polite">
+    <div className="flex gap-2 items-center justify-between"><h2>Tiến độ của bạn</h2><Btn disabled={busy} onClick={() => setRefresh(n => n + 1)}>Làm mới</Btn></div>
+    {error && <p role="alert" className="text-sm text-warn">{error}</p>}
+    {!run ? <p className="text-sm">Studio đang chuẩn bị quy trình cho đơn của bạn.</p> : <>
+      <ol className="grid gap-3 border-l-2 border-line pl-3">{run.steps.map((step, index) => {
+        const latest = run.stepRuns.filter(item => item.stepId === step.id).at(-1)
+        const active = step.id === run.currentStep
+        return <li key={step.id} aria-current={active ? 'step' : undefined} className={`text-sm ${active ? 'text-accent font-medium' : ''}`}>
+          <span>{index + 1}. {step.name}</span><p className="text-xs text-ink-3">{latest?.status === 'done' ? 'Đã hoàn tất' : active ? step.kind === 'customer_review' ? 'Đang chờ bạn duyệt' : 'Studio đang xử lý' : 'Sắp tới'}</p>
+        </li>
+      })}</ol>
+      {!run.currentStep && <p className="text-sm text-ok">Quy trình của bạn đã hoàn tất.</p>}
+      {customer && <><a className="min-h-11 inline-flex items-center text-accent text-sm" href={`#/app/don-hang/${encodeURIComponent(code)}/duyet`}>Xem kết quả và gửi phản hồi</a>{attempt?.status === 'waiting_approval' && <Btn disabled={busy} onClick={() => void perform('sync')}>Cập nhật quyết định của bạn</Btn>}{attempt?.status === 'pending' && <Btn disabled={busy} onClick={() => void perform('start')}>Mở bước duyệt của bạn</Btn>}</>}
+    </>}
+    {busy && <p role="status" className="text-sm">Đang cập nhật…</p>}
+  </section>
   return <section aria-label="Quy trình đơn hàng" className="border border-line rounded-r p-4 grid gap-3">
     <div className="flex items-center justify-between gap-2"><h2>Quy trình {run ? `· ${run.templateName} v${run.templateVersion}` : ''}</h2><Btn disabled={busy} onClick={() => setRefresh(n => n + 1)}>Làm mới</Btn></div>
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}

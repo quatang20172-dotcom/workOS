@@ -66,10 +66,11 @@ export async function requestPasswordReset(email: string): Promise<{ ok: true } 
   const value = email.trim().toLowerCase()
   if (!emailPattern.test(value)) return { ok: false, error: 'Email chưa đúng định dạng.' }
   try { await rpc('appAuth', 'authRateGate', []) } catch { return { ok: false, error: 'Bạn vừa yêu cầu quá nhiều lần hoặc chưa kết nối được máy chủ. Vui lòng thử lại sau.' } }
-  const { error } = await supabase.auth.resetPasswordForEmail(value, { redirectTo: `${window.location.origin}/?reset=1` })
-  if (error) {
-    return { ok: false, error: resetRequestErrorMessage(error as { message?: string; code?: string; status?: number }) }
+  const { error } = await supabase.auth.resetPasswordForEmail(value, { redirectTo: `${window.location.origin}/?reset=1#/dat-lai-mat-khau` })
+  if (error && (error.status === 429 || /rate.?limit|too many|network|fetch|timeout|timed out/i.test(`${error.code ?? ''} ${error.message}`))) {
+    return { ok: false, error: resetRequestErrorMessage(error) }
   }
+  // Do not distinguish unknown accounts, provider restrictions or successful delivery here.
   return { ok: true }
 }
 

@@ -6,13 +6,22 @@ export const workflowStepSchema = z.object({
   agentId: id.optional(), instructions: z.string().max(10000), inputs: z.array(id).max(50),
   slaHours: z.number().finite().positive().max(8760), approvalRequired: z.boolean(), onReject: id,
 }).strict()
+export const workflowRuleSchema = z.object({
+  id, stepId: id, event: z.enum(['completed', 'overdue']),
+  action: z.enum(['notify_customer', 'notify_assignee', 'auto_start_next', 'escalate']),
+}).strict()
+export type WorkflowRule = z.infer<typeof workflowRuleSchema>
 export const workflowTemplateSchema = z.object({
   id, name: z.string().trim().min(1).max(200), serviceIds: z.array(id).max(500),
+  versionNote: z.string().trim().max(1000).optional(), rules: z.array(workflowRuleSchema).max(200).optional(),
   version: z.number().int().positive(), steps: z.array(workflowStepSchema).min(1).max(50),
 }).strict().superRefine((template, ctx) => {
   const ids = template.steps.map(step => step.id)
   if (new Set(ids).size !== ids.length || new Set(template.serviceIds).size !== template.serviceIds.length)
     ctx.addIssue({ code: 'custom', message: 'Mã bước hoặc dịch vụ bị trùng.' })
+  const rules = template.rules ?? []
+  if (new Set(rules.map(rule => rule.id)).size !== rules.length || rules.some(rule => !ids.includes(rule.stepId) || (rule.event === 'overdue' ? rule.action !== 'escalate' : rule.action === 'escalate')))
+    ctx.addIssue({ code: 'custom', message: 'Luật tự động không hợp lệ hoặc trùng mã.' })
   template.steps.forEach((step, index) => {
     if (!ids.slice(0, index).includes(step.onReject) && step.onReject !== step.id)
       ctx.addIssue({ code: 'custom', message: 'Bước quay lại phải là bước hiện tại hoặc trước đó.' })

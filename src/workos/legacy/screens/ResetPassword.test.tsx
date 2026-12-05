@@ -1,0 +1,52 @@
+import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+const auth = vi.hoisted(() => ({ updateUser: vi.fn(), getSession: vi.fn(), signOut: vi.fn(), onAuthStateChange: vi.fn() }))
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth } }))
+import ResetPassword, { isPasswordRecoveryUrl } from './ResetPassword'
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  history.replaceState(null, '', '/#/dat-lai-mat-khau')
+  auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user' } } } })
+  auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
+  auth.updateUser.mockResolvedValue({ error: null }); auth.signOut.mockResolvedValue({ error: null })
+})
+afterEach(cleanup)
+const fill = (password: string, confirm: string) => {
+  fireEvent.change(screen.getByLabelText('Mật khẩu mới'), { target: { value: password } })
+  fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), { target: { value: confirm } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Lưu mật khẩu mới' }).closest('form')!)
+}
+it('rejects short and mismatched passwords without contacting auth', async () => {
+  render(<ResetPassword />)
+  await screen.findByLabelText('Mật khẩu mới')
+  fill('short', 'short')
+  expect(screen.getByRole('alert').textContent).toContain('ít nhất 8')
+  fill('Password123', 'Different123')
+  expect(screen.getByRole('alert').textContent).toContain('chưa khớp')
+  expect(auth.updateUser).not.toHaveBeenCalled()
+})
+it('updates a valid password and signs out before a new login', async () => {
+  render(<ResetPassword />)
+  await screen.findByLabelText('Mật khẩu mới')
+  fill('Password123', 'Password123')
+  await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: 'Password123' }))
+  expect((await screen.findByRole('status')).textContent).toContain('Đã đặt lại mật khẩu')
+  await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce())
+})
+it('handles transport failure without losing the form', async () => {
+  auth.updateUser.mockRejectedValue(new Error('private transport detail'))
+  render(<ResetPassword />)
+  await screen.findByLabelText('Mật khẩu mới')
+  fill('Password123', 'Password123')
+  expect((await screen.findByRole('alert')).textContent).toContain('Không kết nối')
+  expect(auth.signOut).not.toHaveBeenCalled()
+})
+it('recognizes recovery token callbacks and reports expired links', () => {
+  expect(isPasswordRecoveryUrl({ search: '?reset=1', hash: '#access_token=secret' })).toBe(true)
+  expect(isPasswordRecoveryUrl({ search: '', hash: '#access_token=secret&type=recovery' })).toBe(true)
+  history.replaceState(null, '', '/?reset=1#error_code=otp_expired')
+  render(<ResetPassword />)
+  expect(screen.getByRole('alert').textContent).toContain('hết hạn')
+  expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
+})
