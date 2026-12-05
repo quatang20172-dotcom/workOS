@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({ login: vi.fn(), register: vi.fn(), support: vi.fn(
 vi.mock('@/workos/actions/appAuth', () => ({ loginAppUser: m.login, registerAppUser: m.register, getPasswordSupport: m.support }))
 vi.mock('../store', () => ({ useStore: () => ({ login: vi.fn(), adminLogin: vi.fn(), syncApp: m.sync }) }))
 vi.mock('../router', () => ({ navigate: m.navigate }))
+vi.mock('@/workos/actions/legal', () => ({ getPublicLegal: async () => ({ legalVersion: '2026-12-05' }) }))
 import Login from './Login'
 beforeEach(() => { vi.resetAllMocks(); m.sync.mockResolvedValue(undefined) })
 afterEach(cleanup)
@@ -43,9 +44,11 @@ describe('Portal sign-in', () => {
     fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    await waitFor(() => expect(screen.getByRole('checkbox')).toBeTruthy())
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     await waitFor(() => expect(m.navigate).toHaveBeenCalledWith('/app/bat-dau/dat-viec'))
-    expect(m.register).toHaveBeenCalledWith({ email: 'buyer@example.com', password: 'Password123', name: 'Buyer', businessName: '' })
+    expect(m.register).toHaveBeenCalledWith({ email: 'buyer@example.com', password: 'Password123', name: 'Buyer', businessName: '', consent: true, consentVersion: '2026-12-05' })
     expect(m.sync).toHaveBeenCalled()
   })
   it('uses the verified staff destination even when ordering from the customer portal', async () => {
@@ -80,7 +83,7 @@ describe('Customer sign-up form (B24)', () => {
     expect((screen.getByLabelText('Mật khẩu') as HTMLInputElement).autocomplete).toBe('new-password')
     expect(container.querySelector('.grid-cols-2 input')).toBeNull()
     expect(screen.getByRole('link', { name: 'điều khoản dịch vụ' }).getAttribute('href')).toBe('#/dieu-khoan')
-    expect(screen.getByRole('link', { name: 'chính sách quyền riêng tư' }).getAttribute('href')).toBe('#/quyen-rieng-tu')
+    expect(screen.getByRole('link', { name: 'chính sách quyền riêng tư' }).getAttribute('href')).toBe('#/bao-mat')
   })
   it('keeps submit enabled and shows inline, aria-linked errors instead of a silent disabled button', () => {
     render(<Login initialMode="register" />)
@@ -114,6 +117,8 @@ describe('Customer sign-up form (B24)', () => {
     fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    await waitFor(() => expect(screen.getByRole('checkbox')).toBeTruthy())
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     const busy = await screen.findByRole('button', { name: 'Đang tạo tài khoản…' }) as HTMLButtonElement
     expect(busy.disabled).toBe(true)
@@ -128,6 +133,8 @@ describe('Customer sign-up form (B24)', () => {
     fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    await waitFor(() => expect(screen.getByRole('checkbox')).toBeTruthy())
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Không kết nối được máy chủ')
   })
@@ -145,4 +152,14 @@ it('returns staff to a gated job tab after signing in and refreshing the session
     fireEvent.click(within(document.querySelector('form')!).getByRole('button', { name: 'Đăng nhập' }))
     await waitFor(() => expect(m.navigate).toHaveBeenCalledWith('/admin/viec/AIS-1/thanh-toan'))
   } finally { window.history.replaceState(null, '', '/' + original) }
+})
+
+it('blocks signup without explicit consent even with valid fields', async () => {
+  render(<Login initialMode="register" />)
+  fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
+  fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('đồng ý')
+  expect(m.register).not.toHaveBeenCalled()
 })

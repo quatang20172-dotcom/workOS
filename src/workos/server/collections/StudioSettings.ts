@@ -1,3 +1,4 @@
+import { legalDefaults } from '@/workos/lib/legal'
 import type { GlobalConfig } from '@/workos/server/payload-lite'
 import { authenticated, permitted } from '@/workos/server/appAccess'
 
@@ -11,6 +12,7 @@ export const StudioSettings: GlobalConfig = {
     update: permitted('settings.manage'),
   },
   fields: [
+    ...Object.entries(legalDefaults).map(([name, defaultValue]) => ({ name, type: 'textarea' as const, defaultValue })),
     { name: 'notificationOutbox', type: 'json' },
     { name: 'agentDefaults', type: 'json' },
     { name: 'settingsAudit', type: 'json' },

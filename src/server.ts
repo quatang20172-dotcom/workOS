@@ -1,4 +1,6 @@
 import "./lib/error-capture";
+import { requestContext, logRequestError } from "./lib/request-context.server";
+import { secureResponse, takeRequest, RATE_MESSAGE } from "./workos/server/request-security.server";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -28,7 +30,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  consumeLastCapturedError();
+  logRequestError("ssr_error");
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -47,24 +50,20 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
-export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+async function handleRequest(request: Request, env: unknown, ctx: unknown) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/api/health") {
-      return Response.json(
-        {
-          ok: true,
-          status: "healthy",
-          timestamp: new Date().toISOString(),
-        },
-        { status: 200 },
-      );
+      const { checkHealth } = await import("./workos/server/health.server");
+      const result = await checkHealth();
+      return Response.json(result, { status: result.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
     }
     if (request.method === "POST" && url.pathname === "/api/jobs/notification-outbox") {
       const { handleNotificationOutboxJob } = await import("./workos/server/notification-outbox-job.server");
       return await handleNotificationOutboxJob(request);
     }
     if (url.pathname === "/api/mcp") {
+      const limit = takeRequest(request, "api:mcp");
+      if (!limit.allowed) return Response.json({ error: RATE_MESSAGE }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
       const { handleMcpRequest } = await import("./workos/server/mcp.server");
       return await handleMcpRequest(request);
     }
@@ -82,11 +81,23 @@ export default {
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
-      console.error(error);
+      logRequestError();
       return new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
+}
+
+export default {
+  async fetch(request: Request, env: unknown, ctx: unknown) {
+    const requestId = crypto.randomUUID();
+    return requestContext.run({ requestId }, async () => {
+      try { return secureResponse(await handleRequest(request, env, ctx), requestId); }
+      catch {
+        logRequestError();
+        return secureResponse(new Response(renderErrorPage(), { status: 500, headers: { "content-type": "text/html; charset=utf-8" } }), requestId);
+      }
+    });
   },
 };

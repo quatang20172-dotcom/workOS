@@ -29,6 +29,7 @@ export const Users: CollectionConfig = {
     update: ownerOrAnyPermitted(['team.manage'], 'id'),
   },
   fields: [
+    { name: 'legalConsent', type: 'json', access: { create: () => false, update: () => false } },
     { name: 'mustChangePassword', type: 'checkbox', access: { create: () => false, update: () => false } },
     { name: 'name', type: 'text', required: true },
     { name: 'businessName', type: 'text' },
@@ -53,6 +54,7 @@ export const Users: CollectionConfig = {
       name: 'notificationPreferences',
       type: 'group',
       fields: [
+    { name: 'legalConsent', type: 'json', access: { create: () => false, update: () => false } },
         { name: 'draft', type: 'checkbox', defaultValue: true },
         { name: 'payment', type: 'checkbox', defaultValue: true },
         { name: 'marketing', type: 'checkbox', defaultValue: false },

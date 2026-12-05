@@ -28,7 +28,7 @@ export default function AccountData() {
         setTimeout(() => URL.revokeObjectURL(url), 1000)
         refresh()
       } catch (e) { setError(e instanceof Error ? e.message : 'Chưa thể xuất dữ liệu.') }
-    })}>Xuất dữ liệu</Btn><Btn disabled={pending || requests.some(row => row.kind === 'delete' && row.status === 'open')} onClick={() => { setStep(1); setConfirmation(''); setError('') }}>Yêu cầu xóa tài khoản</Btn><Btn disabled={pending} onClick={refresh}>Làm mới trạng thái</Btn></div>
+    })}>Tải dữ liệu của tôi</Btn><Btn disabled={pending || requests.some(row => row.kind === 'delete' && row.status === 'open')} onClick={() => { setStep(1); setConfirmation(''); setError('') }}>Yêu cầu xóa tài khoản</Btn><Btn disabled={pending} onClick={refresh}>Làm mới trạng thái</Btn></div>
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
     {!loaded ? <p role="status" className="text-xs">Đang tải trạng thái…</p> : !requests.length ? <p className="text-xs text-ink-3">Chưa có yêu cầu.</p> : <ul className="grid gap-2 text-xs">{requests.map(row => <li key={row.id}>{row.kind === 'export' ? 'Xuất dữ liệu' : 'Xóa tài khoản'} · {{ open: 'Đang chờ Studio', done: 'Đã xử lý', rejected: 'Đã từ chối' }[row.status]} · {new Date(row.createdAt).toLocaleString('vi-VN')}{row.note && <p>{row.note}</p>}</li>)}</ul>}
     {step > 0 && <Modal title="Yêu cầu xóa tài khoản" onClose={() => { if (!pending) setStep(0) }}>

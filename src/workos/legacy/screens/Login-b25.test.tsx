@@ -5,6 +5,7 @@ vi.mock('@/workos/actions/appAuth', () => ({ loginAppUser: m.login, registerAppU
 vi.mock('../store', () => ({ useStore: () => ({ login: vi.fn(), adminLogin: vi.fn(), syncApp: m.sync }) }))
 vi.mock('../router', () => ({ navigate: m.navigate }))
 import { SIGNUP_CONFIRM_NOTICE } from '@/workos/lib/auth-errors'
+vi.mock('@/workos/actions/legal', () => ({ getPublicLegal: async () => ({ legalVersion: '2026-12-05' }) }))
 import Login from './Login'
 beforeEach(() => { vi.resetAllMocks(); m.sync.mockResolvedValue(undefined) })
 afterEach(cleanup)
@@ -40,7 +41,9 @@ it('B25: a confirm-email sign-up shows a notice (not an error) and switches to s
   fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Buyer' } })
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } })
   fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+  await waitFor(() => expect(screen.getByRole('checkbox')).toBeTruthy())
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
   expect((await screen.findByRole('status')).textContent).toContain('Đã tạo tài khoản')
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Đăng nhập khách hàng')

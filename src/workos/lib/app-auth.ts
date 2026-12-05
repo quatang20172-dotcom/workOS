@@ -1,3 +1,4 @@
+import { consentRecord } from './legal'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { getBackendAdmin } from '@/workos/server/local-backend.server'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -21,7 +22,17 @@ async function loadOrCreateProfile(authUserId: string, email: string, metadata: 
   const now = new Date().toISOString()
   const name = String(metadata.name ?? email.split('@')[0]).slice(0, 160)
   const businessName = typeof metadata.businessName === 'string' ? metadata.businessName.slice(0, 160) : undefined
+  if (!metadata.legalConsent || typeof metadata.legalConsent !== 'object') throw new Error('Vui lòng đồng ý điều khoản và xử lý dữ liệu trước khi tạo hồ sơ.')
+  let legalConsent
+  if (metadata.legalConsent && typeof metadata.legalConsent === 'object') {
+    const claimed = metadata.legalConsent as Record<string, unknown>
+    const payload = await getPayloadClient()
+    const settings = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })
+    const { LEGAL_VERSION } = await import('./legal')
+    legalConsent = consentRecord(String(settings.legalVersion ?? LEGAL_VERSION), claimed.accepted, claimed.version)
+  }
   const doc = {
+    ...(legalConsent ? { legalConsent } : {}),
     email, name, ...(businessName ? { businessName } : {}),
     role: count ? 'customer' : 'admin',
     onboarded: false, preferredChannel: 'email',

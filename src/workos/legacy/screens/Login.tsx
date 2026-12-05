@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { getPasswordSupport, loginAppUser, registerAppUser, requestPasswordReset } from '@/workos/actions/appAuth'
+import { getPublicLegal } from '@/workos/actions/legal'
 import { SIGNUP_CONFIRM_NOTICE } from '@/workos/lib/auth-errors'
 import { navigate } from '../router'
 import { useStore } from '../store'
@@ -50,6 +51,9 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [name, setName] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [legalVersion, setLegalVersion] = useState('')
+  useEffect(() => { void getPublicLegal().then(v => setLegalVersion(v.legalVersion)).catch(() => setLegalVersion('')) }, [])
   const [businessName, setBusinessName] = useState('')
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
   const [attempted, setAttempted] = useState(false)
@@ -87,11 +91,12 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
     setAttempted(true)
     const firstInvalid = (['name', 'email', 'password'] as const).find(field => errors[field])
     if (firstInvalid) { refs[firstInvalid].current?.focus(); return }
+    if (register && (!consent || !legalVersion)) { setErr('Vui lòng đọc và đồng ý điều khoản cùng chính sách xử lý dữ liệu. Nếu chính sách chưa tải được, hãy tải lại trang.'); return }
     inFlight.current = true
     startTransition(async () => {
       try {
         const result = register
-          ? await registerAppUser({ email: email.trim(), password, name: name.trim(), businessName: businessName.trim() })
+          ? await registerAppUser({ email: email.trim(), password, name: name.trim(), businessName: businessName.trim(), consent, consentVersion: legalVersion })
           : await loginAppUser({ email: email.trim(), password, staff: admin, portal: portal === 'agent' || portal === 'shop' ? portal : undefined })
         if (!result.ok) {
           if (result.error === SIGNUP_CONFIRM_NOTICE) { setNotice(result.error); setMode('login'); setAttempted(false); setTouched({}); return }
@@ -190,6 +195,7 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
                 </p>
               </div>}
             </div>
+            {register && <label className="flex gap-3 text-sm items-start"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-5 flex-none" /><span>Tôi đồng ý <a href="#/dieu-khoan" target="_blank" rel="noopener" className="text-accent underline">Điều khoản dịch vụ</a> và xử lý dữ liệu theo <a href="#/bao-mat" target="_blank" rel="noopener" className="text-accent underline">Chính sách bảo mật</a>. Tôi đã đọc <a href="#/hoan-tien" target="_blank" rel="noopener" className="text-accent underline">Chính sách hoàn tiền / hủy</a>.</span></label>}
             {notice && <p role="status" className="flex items-start gap-2 rounded-r bg-soft px-3 py-2 text-[13px] text-ink-2"><Icon name="check" size={14} className="mt-0.5 flex-none text-ok" />{notice}</p>}
             {err && <p role="alert" className="flex items-start gap-2 rounded-r bg-red-50 px-3 py-2 text-[13px] text-red-700"><Icon name="x" size={14} className="mt-0.5 flex-none" />{err}</p>}
             {/* preventDefault on mousedown keeps focus in the field: otherwise its blur shows an error, shifts the button down and the click is lost. */}
@@ -229,7 +235,7 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
             </summary>
             <nav aria-label="Cổng đăng nhập khác" className="grid border-t border-line px-1 py-1">{portals.filter(item => item.id !== current.id).map(item => <a key={item.id} href={item.href} className="flex min-h-11 items-center justify-between rounded-r px-2 text-accent hover:bg-soft">{item.title}<Icon name="arrow" size={13} /></a>)}</nav>
           </details>
-          <p className="text-xs text-ink-3 text-center leading-relaxed">Bằng việc tiếp tục, bạn đồng ý với <a href="#/dieu-khoan" className="text-accent underline underline-offset-2">điều khoản dịch vụ</a> và <a href="#/quyen-rieng-tu" className="text-accent underline underline-offset-2">chính sách quyền riêng tư</a>.</p>
+          <p className="text-xs text-ink-3 text-center leading-relaxed">Tìm hiểu <a href="#/dieu-khoan" className="text-accent underline underline-offset-2">điều khoản dịch vụ</a> và <a href="#/bao-mat" className="text-accent underline underline-offset-2">chính sách quyền riêng tư</a>.</p>
         </div>
       </section>
     </main>

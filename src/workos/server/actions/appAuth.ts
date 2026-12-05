@@ -1,5 +1,7 @@
 
 
+import { consentRecord } from '@/workos/lib/legal'
+import { getPublicLegal } from './legal'
 import { appAuth, authStore } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import type { StaffRole } from '@/workos/lib/staffPermissions'
@@ -10,6 +12,8 @@ export type AppAuthResult =
   | { ok: false; error: string }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export async function authRateGate() { return { ok: true } }
 
 export async function isLocalAuthEnabled(): Promise<boolean> {
   return isLocalBackendMode()
@@ -40,14 +44,19 @@ export async function localSignUp(input: {
   password: string
   name: string
   businessName?: string
+  consent?: boolean
+  consentVersion?: string
 }): Promise<LocalAuthAttemptResult> {
+  const legal = await getPublicLegal()
+  try { consentRecord(legal.legalVersion, input.consent, input.consentVersion) }
+  catch { return { localMode: true, ok: false, error: 'Vui lòng tải lại chính sách và đồng ý điều khoản cùng xử lý dữ liệu.' } }
   if (!isLocalBackendMode()) return { localMode: false }
   const name = input.name.trim()
   const businessName = input.businessName?.trim().slice(0, 160) ?? ''
   const auth = localSignUpWithPassword({
     email: input.email,
     password: input.password,
-    metadata: { name, ...(businessName ? { businessName } : {}) },
+    metadata: { name, legalConsent: { accepted: true, version: input.consentVersion }, ...(businessName ? { businessName } : {}) },
   })
   if (!auth.ok) return { localMode: true, ...auth }
   const res = await authStore.run(

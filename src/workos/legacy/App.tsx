@@ -113,7 +113,8 @@ export function Router() {
   if (r[0] === 'dang-nhap') return <Login key={r[1] ?? 'login'} initialMode={r[1] === 'dat-viec' ? 'register' : 'login'} orderIntent={r[1] === 'dat-viec'} />
   if (r[0] === 'tai-nguyen') return <Resources selectedSlug={r[1]} />
   if (r[0] === 'dieu-khoan') return <Legal kind="terms" />
-  if (r[0] === 'quyen-rieng-tu') return <Legal kind="privacy" />
+  if (r[0] === 'hoan-tien') return <Legal kind="refund" />
+  if (r[0] === 'bao-mat' || r[0] === 'quyen-rieng-tu') return <Legal kind="privacy" />
   if (r[0] === 'nv') return db.session.client.loggedIn || db.session.admin || db.session.provider || db.session.agent ? <ModuleShopStaff /> : <Login portal="shop-staff" />
   if (r[0] === 'w' && r[1]) return <ModuleWidget customer={r[1]} />
   if (r[0] === 'doi-tac') return db.session.provider ? <ModulePartners partner section={r[1] ?? ''} selected={r[1] === 'viec' ? r[2] : undefined} /> : <Login portal="partner" />

@@ -32,7 +32,7 @@ export async function seedAcceptance() {
   }
   const ids = {} as Record<keyof typeof accounts, string>
   for (const key of Object.keys(accounts) as (keyof typeof accounts)[]) {
-    const result = await actions.appAuth.localSignUp(accounts[key])
+    const result = await actions.appAuth.localSignUp({ ...accounts[key], consent: true, consentVersion: '2026-12-05' })
     expect(result).toMatchObject({ localMode: true, ok: true })
     const auth = localSignInWithPassword(accounts[key])
     if (!auth.ok) throw new Error(auth.error)

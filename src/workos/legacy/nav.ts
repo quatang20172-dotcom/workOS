@@ -47,6 +47,7 @@ export const ADMIN_NAV: NavItem[] = [
     tab('bao-gia', 'Báo giá & cọc', 'Settings', 'settings.manage'),
     tab('hoa-don', 'Hóa đơn', 'Settings', 'settings.manage'),
     tab('bao-mat', 'Bảo mật', 'Settings', 'settings.manage'),
+    tab('phap-ly', 'Pháp lý', 'Settings', 'settings.manage'),
     tab('du-lieu', 'Dữ liệu', 'Settings', 'settings.manage'),
     tab('thanh-toan', 'Thanh toán', 'Settings', 'settings.manage'),
     tab('thong-bao', 'Thông báo', 'Settings', 'settings.manage'),

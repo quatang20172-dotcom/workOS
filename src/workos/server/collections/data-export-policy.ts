@@ -9,7 +9,7 @@ function list(value: unknown, fields: string[]) { return Array.isArray(value) ? 
 const common = ['id', 'createdAt', 'updatedAt']
 // Explicit projections: never serialize raw profile/order/brand documents or signed URLs.
 export function exportProfile(row: Row) {
-  return { ...pick(row, [...common, 'name', 'email', 'businessName', 'phone', 'industry', 'taxId', 'goal7Days', 'preferredChannel']), notificationPreferences: pick(row.notificationPreferences, ['draft', 'payment', 'marketing']) }
+  return { legalConsent: pick(row.legalConsent, ['version', 'acceptedAt', 'terms', 'dataProcessing']), ...pick(row, [...common, 'name', 'email', 'businessName', 'phone', 'industry', 'taxId', 'goal7Days', 'preferredChannel']), notificationPreferences: pick(row.notificationPreferences, ['draft', 'payment', 'marketing']) }
 }
 export function exportOrder(row: Row) {
   return pick(row, [...common, 'code', 'brand', 'brief', 'status', 'jobState', 'total', 'paid', 'version', 'includedRevisions', 'usedRevisions', 'extraRevisions', 'dueAt', 'completedAt'])

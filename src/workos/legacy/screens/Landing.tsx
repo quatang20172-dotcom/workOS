@@ -76,7 +76,7 @@ const COPY = {
     finalBody: 'Tạo tài khoản miễn phí, chọn dịch vụ và nhận báo giá ngay. Bạn chỉ thanh toán khi đồng ý.',
     stickyNote: 'Giá rõ · VietQR · Có người duyệt',
     footerLine: 'Studio sáng tạo AI cho doanh nghiệp nhỏ.',
-    legal: [['Quyền riêng tư', '#/quyen-rieng-tu'], ['Điều khoản', '#/dieu-khoan']],
+    legal: [['Quyền riêng tư', '#/bao-mat'], ['Điều khoản', '#/dieu-khoan']],
   },
   en: {
     nav: ['Samples', 'How it works', 'Pricing', 'FAQ'],
@@ -145,7 +145,7 @@ const COPY = {
     finalBody: 'Create a free account, pick a service and get a quote right away. You only pay once you agree.',
     stickyNote: 'Clear pricing · VietQR · Human review',
     footerLine: 'An AI creative studio for small businesses.',
-    legal: [['Privacy', '#/quyen-rieng-tu'], ['Terms', '#/dieu-khoan']],
+    legal: [['Privacy', '#/bao-mat'], ['Terms', '#/dieu-khoan']],
   },
 } as const
 
@@ -485,6 +485,7 @@ export default function Landing() {
           {(t.legal as ReadonlyArray<readonly [string, string]>).map(([label, href]) => <a key={href} href={href} className="hover:text-studio-paper">{label}</a>)}
           <a href="#/admin" className="hover:text-studio-paper">Cổng Studio</a>
         </div>
+        <a href="#/hoan-tien">Chính sách hoàn tiền / hủy</a>
       </footer>
 
       <div data-testid="landing-sticky-cta" aria-hidden={!showSticky} className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-studio-dark/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md transition-transform duration-300 md:hidden ${showSticky ? 'translate-y-0' : 'pointer-events-none translate-y-full'}`}>

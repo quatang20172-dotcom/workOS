@@ -29,7 +29,8 @@ export async function loginAppUser(input: { email: string; password: string; sta
   return result
 }
 
-export async function registerAppUser(input: { email: string; password: string; name: string; businessName?: string }): Promise<AppAuthResult> {
+export async function registerAppUser(input: { email: string; password: string; name: string; businessName?: string; consent?: boolean; consentVersion?: string }): Promise<AppAuthResult> {
+  if (input.consent !== true || !input.consentVersion) return { ok: false, error: 'Vui lòng đồng ý điều khoản và xử lý dữ liệu.' }
   const email = input.email.trim().toLowerCase()
   const name = input.name.trim()
   const businessName = input.businessName?.trim().slice(0, 160) ?? ''
@@ -38,7 +39,7 @@ export async function registerAppUser(input: { email: string; password: string; 
   if (name.length < 2) return { ok: false, error: 'Vui lòng nhập tên của bạn.' }
   if (businessName && businessName.length < 2) return { ok: false, error: 'Tên doanh nghiệp cần ít nhất 2 ký tự hoặc để trống.' }
   try {
-    const localRes = await rpc<LocalAuthAttemptResult>('appAuth', 'localSignUp', [{ email, password: input.password, name, businessName }])
+    const localRes = await rpc<LocalAuthAttemptResult>('appAuth', 'localSignUp', [{ email, password: input.password, name, businessName, consent: input.consent, consentVersion: input.consentVersion }])
     if (localRes.localMode) {
       if (localRes.ok && localRes.localToken) setClientLocalToken(localRes.localToken)
       return localRes
@@ -49,10 +50,9 @@ export async function registerAppUser(input: { email: string; password: string; 
   const { data, error } = await supabase.auth.signUp({
     email,
     password: input.password,
-    options: { emailRedirectTo: window.location.origin, data: { name, ...(businessName ? { businessName } : {}) } },
+    options: { emailRedirectTo: window.location.origin, data: { name, legalConsent: { accepted: true, version: input.consentVersion }, ...(businessName ? { businessName } : {}) } },
   })
   if (error) {
-    console.warn('[auth] sign-up failed:', error.status ?? '', (error as { code?: string }).code ?? '', error.message)
     return { ok: false, error: signUpErrorMessage(error as { message?: string; code?: string; status?: number }) }
   }
   // With email confirmation on, Supabase hides duplicates by returning a user without identities.
@@ -65,9 +65,9 @@ export async function registerAppUser(input: { email: string; password: string; 
 export async function requestPasswordReset(email: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const value = email.trim().toLowerCase()
   if (!emailPattern.test(value)) return { ok: false, error: 'Email chưa đúng định dạng.' }
+  try { await rpc('appAuth', 'authRateGate', []) } catch { return { ok: false, error: 'Bạn vừa yêu cầu quá nhiều lần hoặc chưa kết nối được máy chủ. Vui lòng thử lại sau.' } }
   const { error } = await supabase.auth.resetPasswordForEmail(value, { redirectTo: `${window.location.origin}/?reset=1` })
   if (error) {
-    console.warn('[auth] reset request failed:', error.status ?? '', (error as { code?: string }).code ?? '', error.message)
     return { ok: false, error: resetRequestErrorMessage(error as { message?: string; code?: string; status?: number }) }
   }
   return { ok: true }

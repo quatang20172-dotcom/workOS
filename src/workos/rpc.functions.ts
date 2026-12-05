@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
+import { getRequest, setResponseStatus, setResponseHeader } from '@tanstack/react-start/server'
 
 type RpcInput = { module: string; fn: string; args: unknown[]; localToken?: string }
 
@@ -35,6 +35,17 @@ export const workosRpc = createServerFn({ method: 'POST' })
     return input
   })
   .handler(async ({ data }) => {
+    const request = getRequest()
+    const { rpcRateRoute, takeRequest, RATE_MESSAGE } = await import('./server/request-security.server')
+    const route = rpcRateRoute(data.module, data.fn)
+    if (route) {
+      const limit = takeRequest(request, route)
+      if (!limit.allowed) {
+        setResponseStatus(429)
+        setResponseHeader('Retry-After', String(limit.retryAfter))
+        return { ok: false as const, error: RATE_MESSAGE }
+      }
+    }
     const [{ registry }, { authStore }, { getBackendAdmin }] = await Promise.all([
       import('./server/registry'),
       import('./lib/app-auth'),
@@ -58,8 +69,9 @@ export const workosRpc = createServerFn({ method: 'POST' })
       const result = await authStore.run(ctx, () => (fn as (...a: unknown[]) => Promise<unknown>)(...data.args))
       return { ok: true as const, json: JSON.stringify(result ?? null) }
     } catch (error) {
-      console.error(`[workos] ${data.module}.${data.fn}`, error)
-      return { ok: false as const, error: error instanceof Error ? error.message : 'Đã có lỗi xảy ra.' }
+      const { logRequestError } = await import('@/lib/request-context.server')
+      logRequestError('rpc_error')
+      return { ok: false as const, error: error instanceof Error && /[À-ỹ]/u.test(error.message) && !/https?:|token|api.?key|secret|password|authorization|bearer/i.test(error.message) ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại hoặc liên hệ Studio.' }
     }
   })
 
