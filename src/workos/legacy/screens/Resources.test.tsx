@@ -1,0 +1,30 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+const m = vi.hoisted(() => ({ storefront: vi.fn(), library: vi.fn() }))
+vi.mock('@/workos/actions/resources', () => ({ getResourceStorefront: m.storefront, getMyResourceLibrary: m.library, createResourcePurchase: vi.fn(), trackResourceDownload: vi.fn() }))
+vi.mock('../store', () => ({ useStore: () => ({ db: { me: '', ledger: [], session: { admin: true, client: { loggedIn: false } } }, syncApp: vi.fn() }) }))
+vi.mock('../router', () => ({ navigate: vi.fn() }))
+import Resources from './Resources'
+beforeEach(() => { vi.resetAllMocks(); m.storefront.mockResolvedValue([]) })
+afterEach(cleanup)
+it('hides empty storefront navigation and uses public copy even with a Studio session', async () => {
+  render(<Resources />)
+  await screen.findByText('Tài nguyên mới đang được chuẩn bị. Bạn hãy quay lại sau nhé.')
+  expect(screen.queryByText(/Thêm sản phẩm|Mở kho sản phẩm|Mở Trợ lý/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Kho của tôi' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Tất cả' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Đăng nhập' })).toBeNull()
+  expect(m.library).not.toHaveBeenCalled()
+  expect(screen.queryByText(/Mua một lần/)).toBeNull()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Kho tài nguyên')
+})
+it('distinguishes a failed storefront request from an empty catalog and retries', async () => {
+  m.storefront.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([])
+  render(<Resources />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được tài nguyên')
+  expect(screen.queryByText(/Tài nguyên mới đang được chuẩn bị/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await screen.findByText('Tài nguyên mới đang được chuẩn bị. Bạn hãy quay lại sau nhé.')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(m.storefront).toHaveBeenCalledTimes(2)
+})

@@ -24,7 +24,7 @@ export default function ModuleShopStaff() {
     <p className="text-[13px] text-ink-3">Nhận lead từ trợ lý bán hàng và gọi lại người mua. Đăng nhập bằng email chủ shop đã thêm cho bạn.</p>
     {error && <p role="alert" className="text-[13px] text-warn bg-warn/10 p-3 rounded-r">{error}</p>}
     {!error && <p role="status" className="text-xs text-ink-3">Đang tải…</p>}
-    <Btn kind="primary" onClick={() => navigate('/dang-nhap')}>Đăng nhập</Btn>
+    <Btn kind="primary" onClick={() => void load()}>Thử lại</Btn><Btn onClick={async () => { await logoutAppUser(); logout(); navigate('/nv') }}>Đổi tài khoản</Btn>
     <a href="#/" className="text-[13px] text-ink-3">Về trang chủ</a>
   </div></div>
   const l = data.leads.find(x => x.id === open)
@@ -34,7 +34,7 @@ export default function ModuleShopStaff() {
     <header className="h-14 px-4 border-b border-line flex items-center gap-2 sticky top-0 bg-background z-10">
       {l ? <button type="button" onClick={() => setOpen(null)} aria-label="Quay lại" className="size-10 -ml-2 grid place-items-center"><Icon name="arrow" className="rotate-180" /></button> : <span className="size-7 rounded-r bg-ink text-white grid place-items-center"><Icon name="user" size={14} /></span>}
       <div className="min-w-0"><p className="text-sm font-medium leading-tight truncate">{l ? l.name : data.me.name}</p><p className="text-xs text-ink-3">{data.shop}</p></div>
-      {!l && <button type="button" onClick={() => { void logoutAppUser().finally(() => { logout(); navigate('/dang-nhap') }) }} className="ml-auto text-[13px] text-ink-3 min-h-10">Đăng xuất</button>}
+      {!l && <button type="button" onClick={() => { void logoutAppUser().finally(() => { logout(); navigate('/nv') }) }} className="ml-auto text-[13px] text-ink-3 min-h-10">Đăng xuất</button>}
     </header>
     <main className="p-4 grid gap-3">
       <ModuleState error={error} busy={busy} loading={false} />

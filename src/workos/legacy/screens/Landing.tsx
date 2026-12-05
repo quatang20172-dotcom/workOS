@@ -1,8 +1,9 @@
-// @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
 import { useEffect, useState } from 'react'
 import { activeServices, useStore } from '../store'
 import { navigate } from '../router'
 import { Btn, Icon, vnd } from '../ui'
+import { smePackage } from '@/workos/lib/sme-packages'
+import { getResourceStorefront } from '@/workos/actions/resources'
 
 type Language = 'vi' | 'en'
 
@@ -228,11 +229,18 @@ function scrollTo(id: string) {
 
 export default function Landing() {
   const [language, setLanguage] = useState<Language>('vi')
-  const [faq, setFaq] = useState<number | null>(0)
   const { db } = useStore()
-  const services = activeServices(db)
+  const [hasResources, setHasResources] = useState(false)
+  useEffect(() => {
+    let active = true
+    void getResourceStorefront().then(items => { if (active) setHasResources(items.length > 0) }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+  const catalog = activeServices(db)
+  const services = catalog.filter(service => !smePackage(service.code))
+  const packages = catalog.filter(service => smePackage(service.code))
   const t = COPY[language]
-  const start = db.session.client.loggedIn ? '/app/chat' : '/dang-nhap'
+  const start = db.session.client.loggedIn ? '/app/dat-viec' : '/dang-nhap/dat-viec'
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -251,7 +259,7 @@ export default function Landing() {
           {[
             ['dich-vu', t.nav[0]],
             ['quy-trinh', t.nav[1]],
-            ['faq', t.nav[2]],
+            ['duyet-boi-nguoi', language === 'vi' ? 'Duyệt bởi người' : 'Human review'],
           ].map(([id, label]) => (
             <a
               key={id}
@@ -265,7 +273,7 @@ export default function Landing() {
               {label}
             </a>
           ))}
-          <a href="#/tai-nguyen" className="transition-colors hover:text-studio-paper">{t.resources}</a>
+          {hasResources && <a href="#/tai-nguyen" className="transition-colors hover:text-studio-paper">{t.resources}</a>}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <div
@@ -294,9 +302,10 @@ export default function Landing() {
           <Btn
             kind="plain"
             onClick={() => navigate(start)}
+            aria-label={language === 'vi' ? 'Đặt việc' : 'Start a project'}
             className="rounded-full border-studio-lime bg-studio-lime text-studio-dark hover:bg-white max-md:px-3"
           >
-            <span className="max-sm:hidden">{t.start}</span>
+            <span className="max-sm:hidden">{language === 'vi' ? 'Đặt việc' : 'Start a project'}</span>
             <Icon name="arrow" size={15} />
           </Btn>
         </div>
@@ -306,9 +315,6 @@ export default function Landing() {
         <section className="relative mx-auto grid min-h-[calc(100dvh-80px)] max-w-[1440px] grid-cols-[1.25fr_.75fr] items-end gap-8 px-8 pb-10 pt-14 max-lg:grid-cols-1 max-md:min-h-0 max-md:px-4 max-md:pb-6 max-md:pt-10">
           <div className="pointer-events-none absolute -left-36 top-8 size-[520px] rounded-full bg-studio-purple/20 blur-[140px]" />
           <div className="relative z-10 pb-10 max-lg:pb-0">
-            <p className="landing-reveal mb-7 font-mono text-[11px] tracking-[0.18em] text-studio-lime">
-              {t.eyebrow}
-            </p>
             <h1 className="max-w-[970px] text-[clamp(3.5rem,7.4vw,8.5rem)] font-medium leading-[.86] tracking-[-0.07em]">
               {t.hero.map((line, index) => (
                 <span
@@ -355,7 +361,7 @@ export default function Landing() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-studio-dark/80 via-transparent to-transparent" />
             <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full bg-studio-dark/80 px-3 py-2 font-mono text-[10px] tracking-[0.12em] backdrop-blur-md">
-              <i className="live size-1.5 rounded-full bg-studio-lime" /> {t.live}
+              <i className="live size-1.5 rounded-full bg-studio-lime" /> {language === 'vi' ? 'HÌNH MINH HỌA' : 'ILLUSTRATION'}
             </div>
             <figcaption className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/15 bg-studio-dark/85 p-5 backdrop-blur-xl">
               <div className="mb-4 flex items-start gap-3">
@@ -375,16 +381,98 @@ export default function Landing() {
           </figure>
         </section>
 
-        <div className="border-y border-white/10 py-4">
-          <div className="landing-marquee flex w-max items-center gap-8 font-mono text-[11px] tracking-[0.14em] text-studio-muted">
-            {[...t.strip, ...t.strip].map((item, index) => (
-              <span key={`${item}-${index}`} className="flex items-center gap-8 whitespace-nowrap">
-                <i className="size-1.5 rounded-full bg-studio-lime" />
-                {item.toUpperCase()}
-              </span>
+        <section
+          id="quy-trinh"
+          className="mx-auto max-w-[1440px] px-8 py-28 max-md:px-4 max-md:py-20"
+        >
+          <p className="mb-6 font-mono text-[11px] tracking-[0.16em] text-studio-lime">
+            {t.processKicker}
+          </p>
+          <h2 className="max-w-4xl text-[clamp(3rem,5.4vw,6rem)] leading-[.92] tracking-[-0.055em]">
+            {t.processTitle}
+          </h2>
+          <ol className="mt-20 grid grid-cols-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
+            {(t.steps as ReadonlyArray<readonly [string, string, string]>).map(([number, title, body]) => (
+              <li
+                key={number}
+                className="group min-h-72 border-l border-white/15 px-6 py-2 first:border-studio-lime max-sm:min-h-56"
+              >
+                <span className="font-mono text-xs text-studio-lime">{number}</span>
+                <h3 className="mt-16 text-xl tracking-[-0.03em] max-sm:mt-10">{title}</h3>
+                <p className="mt-4 text-sm leading-relaxed text-studio-muted">{body}</p>
+              </li>
             ))}
+          </ol>
+        </section>
+
+        {packages.length > 0 && <section aria-labelledby="landing-packages" className="mx-auto max-w-[1440px] px-8 py-20 max-md:px-4">
+          <h2 id="landing-packages" className="text-3xl">Gói trọn gói</h2>
+          <ul className="mt-8 grid gap-4 md:grid-cols-3">{packages.map(service => {
+            const pack = smePackage(service.code)!
+            return <li key={service.code} className="grid content-start gap-4 rounded-2xl border border-white/15 p-6">
+              <h3 className="text-xl">{service.name ?? pack.name}</h3>
+              <p className="text-sm text-studio-muted">{service.desc || pack.description}</p>
+              <p>{vnd(service.basePrice)} · {service.includedRevisions} vòng sửa</p>
+              <p className="text-sm text-studio-muted">Mục tiêu {service.slaDays ?? pack.slaDays} ngày từ khi đủ yêu cầu và cọc.</p>
+              <Btn kind="plain" className="text-studio-lime hover:bg-white/10" onClick={() => navigate(start)}>Đặt việc<Icon name="arrow" /></Btn>
+            </li>
+          })}</ul>
+        </section>}
+
+        <section id="duyet-boi-nguoi" className="bg-studio-lime text-studio-dark">
+          <div className="mx-auto grid max-w-[1440px] grid-cols-2 items-center gap-16 px-8 py-28 max-lg:grid-cols-1 max-md:px-4 max-md:py-20">
+            <div>
+              <p className="mb-6 font-mono text-[11px] tracking-[0.16em]">{t.reviewKicker}</p>
+              <h2 className="max-w-2xl text-[clamp(3rem,5.4vw,6rem)] leading-[.9] tracking-[-0.06em]">
+                {language === 'vi' ? 'Duyệt bởi người trước khi giao.' : 'Reviewed by people before delivery.'}
+              </h2>
+              <p className="mt-8 max-w-xl text-base leading-relaxed text-studio-dark/70">
+                {language === 'vi' ? 'Chuyên viên kiểm tra bản nháp trước khi gửi bạn. Bạn góp ý ngay trên phiên bản cần sửa và duyệt bản cuối trước khi nhận tệp gốc.' : 'A specialist checks the draft before sharing it. Leave feedback on the right version and approve the final work before receiving source files.'}
+              </p>
+              <ul className="mt-9 grid gap-3 text-sm">
+                {t.reviewPoints.map((point) => (
+                  <li
+                    key={point}
+                    className="flex items-center gap-3 border-t border-studio-dark/20 pt-3"
+                  >
+                    <Icon name="check" size={16} />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] bg-studio-dark shadow-[0_30px_80px_rgb(0_0_0/.22)]">
+              <img
+                src={REVIEW_IMAGE}
+                alt={
+                  language === 'vi' ? 'Bản thiết kế đang được góp ý' : 'Creative work under review'
+                }
+                className="size-full object-cover opacity-90"
+              />
+              <span className="absolute left-[42%] top-[34%] grid size-9 place-items-center rounded-full border-4 border-white bg-studio-purple text-xs font-semibold text-white shadow-xl">
+                1
+              </span>
+              <div className="absolute left-[30%] top-[46%] w-56 rounded-2xl bg-white p-4 text-studio-dark shadow-2xl max-sm:left-4">
+                <div className="flex items-center gap-2 text-xs font-medium">
+                  <span className="grid size-6 place-items-center rounded-full bg-studio-purple text-[9px] text-white">
+                    AN
+                  </span>
+                  Anh<span className="ml-auto text-[10px] text-studio-dark/45">10:42</span>
+                </div>
+                <p className="mt-3 text-sm">{t.pin}</p>
+                <span className="mt-3 inline-flex rounded-full bg-studio-lime px-2 py-1 font-mono text-[9px]">
+                  {t.resolved}
+                </span>
+              </div>
+              <div className="absolute inset-x-5 bottom-5 flex items-center gap-3 rounded-xl bg-studio-dark/90 px-4 py-3 text-white backdrop-blur">
+                <Icon name="eye" size={16} />
+                <span className="text-xs">v1</span>
+                <div className="h-px flex-1 bg-white/15" />
+                <b className="text-xs">v2 · 3/3</b>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
 
         <section
           id="dich-vu"
@@ -396,7 +484,7 @@ export default function Landing() {
             </p>
             <div>
               <h2 className="max-w-4xl text-[clamp(2.5rem,5vw,5rem)] leading-[.95] tracking-[-0.055em]">
-                {t.servicesTitle}
+                {language === 'vi' ? 'Bảng giá dịch vụ' : 'Service pricing'}
               </h2>
               <p className="mt-6 max-w-xl text-sm leading-relaxed text-studio-muted">
                 {t.servicesSub}
@@ -450,172 +538,6 @@ export default function Landing() {
           </ul>
         </section>
 
-        <section className="bg-studio-lime text-studio-dark">
-          <div className="mx-auto grid max-w-[1440px] grid-cols-2 items-center gap-16 px-8 py-28 max-lg:grid-cols-1 max-md:px-4 max-md:py-20">
-            <div>
-              <p className="mb-6 font-mono text-[11px] tracking-[0.16em]">{t.reviewKicker}</p>
-              <h2 className="max-w-2xl text-[clamp(3rem,5.4vw,6rem)] leading-[.9] tracking-[-0.06em]">
-                {t.reviewTitle}
-              </h2>
-              <p className="mt-8 max-w-xl text-base leading-relaxed text-studio-dark/70">
-                {t.reviewBody}
-              </p>
-              <ul className="mt-9 grid gap-3 text-sm">
-                {t.reviewPoints.map((point) => (
-                  <li
-                    key={point}
-                    className="flex items-center gap-3 border-t border-studio-dark/20 pt-3"
-                  >
-                    <Icon name="check" size={16} />
-                    {point}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] bg-studio-dark shadow-[0_30px_80px_rgb(0_0_0/.22)]">
-              <img
-                src={REVIEW_IMAGE}
-                alt={
-                  language === 'vi' ? 'Bản thiết kế đang được góp ý' : 'Creative work under review'
-                }
-                className="size-full object-cover opacity-90"
-              />
-              <span className="absolute left-[42%] top-[34%] grid size-9 place-items-center rounded-full border-4 border-white bg-studio-purple text-xs font-semibold text-white shadow-xl">
-                1
-              </span>
-              <div className="absolute left-[30%] top-[46%] w-56 rounded-2xl bg-white p-4 text-studio-dark shadow-2xl max-sm:left-4">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <span className="grid size-6 place-items-center rounded-full bg-studio-purple text-[9px] text-white">
-                    AN
-                  </span>
-                  Anh<span className="ml-auto text-[10px] text-studio-dark/45">10:42</span>
-                </div>
-                <p className="mt-3 text-sm">{t.pin}</p>
-                <span className="mt-3 inline-flex rounded-full bg-studio-lime px-2 py-1 font-mono text-[9px]">
-                  {t.resolved}
-                </span>
-              </div>
-              <div className="absolute inset-x-5 bottom-5 flex items-center gap-3 rounded-xl bg-studio-dark/90 px-4 py-3 text-white backdrop-blur">
-                <Icon name="eye" size={16} />
-                <span className="text-xs">v1</span>
-                <div className="h-px flex-1 bg-white/15" />
-                <b className="text-xs">v2 · 3/3</b>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
-          id="quy-trinh"
-          className="mx-auto max-w-[1440px] px-8 py-28 max-md:px-4 max-md:py-20"
-        >
-          <p className="mb-6 font-mono text-[11px] tracking-[0.16em] text-studio-lime">
-            {t.processKicker}
-          </p>
-          <h2 className="max-w-4xl text-[clamp(3rem,5.4vw,6rem)] leading-[.92] tracking-[-0.055em]">
-            {t.processTitle}
-          </h2>
-          <ol className="mt-20 grid grid-cols-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
-            {(t.steps as any[]).map(([number, title, body]) => (
-              <li
-                key={number}
-                className="group min-h-72 border-l border-white/15 px-6 py-2 first:border-studio-lime max-sm:min-h-56"
-              >
-                <span className="font-mono text-xs text-studio-lime">{number}</span>
-                <h3 className="mt-16 text-xl tracking-[-0.03em] max-sm:mt-10">{title}</h3>
-                <p className="mt-4 text-sm leading-relaxed text-studio-muted">{body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="border-y border-white/10 bg-studio-purple">
-          <div className="mx-auto grid max-w-[1440px] grid-cols-[1.15fr_.85fr] items-center gap-16 px-8 py-24 max-lg:grid-cols-1 max-md:px-4 max-md:py-20">
-            <div>
-              <p className="mb-6 font-mono text-[11px] tracking-[0.16em] text-studio-lime">
-                {t.agentKicker}
-              </p>
-              <h2 className="max-w-3xl text-[clamp(2.8rem,5vw,5.5rem)] leading-[.92] tracking-[-0.055em]">
-                {t.agentTitle}
-              </h2>
-              <p className="mt-7 max-w-2xl text-base leading-relaxed text-white/65">
-                {t.agentBody}
-              </p>
-              <Btn
-                onClick={() => navigate(db.session.client.loggedIn ? '/app/agent' : '/dang-nhap')}
-                className="mt-9 rounded-full border-white bg-white text-studio-dark hover:bg-studio-lime"
-              >
-                {t.agentCta}
-                <Icon name="arrow" size={15} />
-              </Btn>
-            </div>
-            <div className="rotate-2 rounded-[28px] bg-studio-paper p-5 text-studio-dark shadow-[0_30px_80px_rgb(0_0_0/.2)] transition-transform duration-500 hover:rotate-0">
-              <div className="mb-8 flex items-center gap-3 border-b border-studio-dark/10 pb-4">
-                <span className="grid size-10 place-items-center rounded-full bg-studio-dark text-white">
-                  <Icon name="spark" />
-                </span>
-                <div>
-                  <b className="block text-sm">Mộc An Agent</b>
-                  <span className="text-xs text-studio-dark/50">Zalo OA · Online</span>
-                </div>
-                <i className="ml-auto size-2 rounded-full bg-green-500" />
-              </div>
-              <div className="grid gap-3 text-sm">
-                <p className="justify-self-end rounded-2xl rounded-br-sm bg-studio-dark px-4 py-3 text-white">
-                  <span className="mb-1 block text-[10px] text-white/50">{t.customer}</span>
-                  {t.customerMessage}
-                </p>
-                <p className="max-w-[88%] rounded-2xl rounded-bl-sm bg-studio-lime px-4 py-3">
-                  {t.agentMessage}
-                </p>
-              </div>
-              <div className="mt-8 flex items-center gap-2 rounded-xl border border-studio-dark/10 p-3 font-mono text-[10px]">
-                <i className="size-2 rounded-full bg-red-500" />
-                {t.hotLead}
-                <Icon name="arrow" size={13} className="ml-auto" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
-          id="faq"
-          className="mx-auto grid max-w-[1440px] grid-cols-[.7fr_1.3fr] gap-16 px-8 py-28 max-lg:grid-cols-1 max-md:px-4 max-md:py-20"
-        >
-          <div>
-            <p className="mb-6 font-mono text-[11px] tracking-[0.16em] text-studio-lime">
-              {t.faqKicker}
-            </p>
-            <h2 className="text-[clamp(3rem,5vw,5.5rem)] leading-[.92] tracking-[-0.055em]">
-              {t.faqTitle}
-            </h2>
-          </div>
-          <ul className="border-t border-white/15">
-            {(t.faqs as any[]).map(([question, answer], index) => (
-              <li key={question} className="border-b border-white/15">
-                <button
-                  type="button"
-                  aria-expanded={faq === index}
-                  onClick={() => setFaq(faq === index ? null : index)}
-                  className="flex min-h-20 w-full items-center gap-4 py-5 text-left text-base font-medium"
-                >
-                  <span className="font-mono text-[10px] text-studio-muted">0{index + 1}</span>
-                  {question}
-                  <Icon
-                    name="plus"
-                    className={`ml-auto transition-transform ${faq === index ? 'rotate-45 text-studio-lime' : 'text-studio-muted'}`}
-                  />
-                </button>
-                {faq === index && (
-                  <p className="landing-faq-enter max-w-2xl pb-7 pl-10 text-sm leading-relaxed text-studio-muted">
-                    {answer}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-
         <section className="mx-4 mb-4 rounded-[32px] bg-studio-paper px-8 py-24 text-center text-studio-dark max-md:px-4 max-md:py-16">
           <p className="mb-6 font-mono text-[11px] tracking-[0.16em] text-studio-purple">
             {t.finalKicker}
@@ -630,7 +552,7 @@ export default function Landing() {
             onClick={() => navigate(start)}
             className="mt-9 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-studio-dark bg-studio-dark px-6 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-studio-purple"
           >
-            {t.finalCta}
+            {language === 'vi' ? 'Đặt việc' : 'Start a project'}
             <Icon name="arrow" size={15} />
           </button>
         </section>
@@ -651,7 +573,7 @@ export default function Landing() {
             </a>
           ))}
           <a href="#/admin" className="hover:text-studio-paper">
-            Studio portal
+            Cổng Studio
           </a>
         </div>
       </footer>

@@ -6,8 +6,8 @@ import { navigate } from '../../router'
 import { useMine, useStore, type Customer } from '../../store'
 import { Btn, Icon } from '../../ui'
 
-/** Two-step onboarding preserves profile input when saving fails. */
-export default function Onboarding() {
+/** Two-step onboarding preserves profile input when saving fails. orderIntent: came from a public 'Đặt việc' CTA. */
+export default function Onboarding({ orderIntent = false }: { orderIntent?: boolean }) {
   const me = useMine()
   const { db, saveProfile, syncApp } = useStore()
   const [step, setStep] = useState(0)
@@ -27,7 +27,7 @@ export default function Onboarding() {
       await syncApp()
       saveProfile(f)
       const suggested = recommendPackage(f.industry, f.goal7Days)
-      navigate(db.catalog.some(service => service.active && service.code === suggested) ? `/app/dat-viec/${suggested}` : '/app/dat-viec')
+      navigate((db.catalog ?? []).some(service => service.active && service.code === suggested) ? `/app/dat-viec/${suggested}` : '/app/dat-viec')
       } catch { setErr('Chưa thể lưu hồ sơ. Vui lòng thử lại.') }
     })
   }
@@ -50,7 +50,7 @@ export default function Onboarding() {
             try {
               const result = await completeAppOnboarding()
               if (!result.ok) { setErr(result.error); return }
-              await syncApp(); saveProfile({}); navigate('/app')
+              await syncApp(); saveProfile({}); navigate(orderIntent ? '/app/dat-viec' : '/app')
             } catch { setErr('Chưa thể lưu. Vui lòng thử lại.') }
           })} className="text-[13px] text-ink-3 hover:text-ink justify-self-center min-h-9">Bỏ qua, điền sau</button>
         </form>

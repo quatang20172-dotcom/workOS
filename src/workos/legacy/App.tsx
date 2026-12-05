@@ -82,11 +82,11 @@ function Router() {
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
   if (r[0] === 'doi-mat-khau') return <PasswordPage />
-  if (r[0] === 'dang-nhap') return <Login />
+  if (r[0] === 'dang-nhap') return <Login key={r[1] ?? 'login'} initialMode={r[1] === 'dat-viec' ? 'register' : 'login'} orderIntent={r[1] === 'dat-viec'} />
   if (r[0] === 'tai-nguyen') return <Resources selectedSlug={r[1]} />
-  if (r[0] === 'nv') return <ModuleShopStaff />
+  if (r[0] === 'nv') return db.session.client.loggedIn || db.session.admin || db.session.provider || db.session.agent ? <ModuleShopStaff /> : <Login portal="shop-staff" />
   if (r[0] === 'w' && r[1]) return <ModuleWidget customer={r[1]} />
-  if (r[0] === 'doi-tac') return db.session.provider ? <ModulePartners partner section={r[1] ?? ''} selected={r[1] === 'viec' ? r[2] : undefined} /> : <Login />
+  if (r[0] === 'doi-tac') return db.session.provider ? <ModulePartners partner section={r[1] ?? ''} selected={r[1] === 'viec' ? r[2] : undefined} /> : <Login portal="partner" />
   if (r[0] === 'agent') return r[1] !== 'dang-nhap' && (db.session.agent || db.session.admin && canStaff(db, 'agents.read')) ? <ModuleAgentConsole id={r[1]} /> : <Login portal="agent" />
   if (r[0] === 'cua-hang') return r[1] !== 'dang-nhap' && db.session.client.loggedIn && !db.session.agent ? <ShopInvoices /> : <Login portal="shop" />
   if (r[0] !== 'app' && r[0] !== 'admin') return <Landing />
@@ -139,7 +139,7 @@ function Router() {
   if (db.session.agent) return <ModuleAgentConsole />
   if (!db.session.client.loggedIn) return <Login />
   const [, a, id, tab] = r
-  if (!db.session.client.onboarded || a === 'bat-dau') return <Shell active="">{<Onboarding />}</Shell>
+  if (!db.session.client.onboarded || a === 'bat-dau') return <Shell active="">{<Onboarding orderIntent={a === 'dat-viec' || a === 'bat-dau' && id === 'dat-viec'} />}</Shell>
   const v = !a ? <Dashboard />
     : a === 'chat' ? <Chat request={id} />
     : a === 'bao-gia' ? (id ? <QuoteDetail code={id} /> : <Quotes />)

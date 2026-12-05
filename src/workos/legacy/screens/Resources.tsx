@@ -34,6 +34,7 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
   const [filter, setFilter] = useState<Filter>('all')
   const [view, setView] = useState<'store' | 'library'>(selectedSlug === 'cua-toi' ? 'library' : 'store')
   const [loading, setLoading] = useState(true)
+  const [retry, setRetry] = useState(0)
   const [pendingSlug, setPendingSlug] = useState('')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
@@ -47,9 +48,10 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
 
   useEffect(() => {
     let active = true
-    void getResourceStorefront().then((items) => { if (active) setProducts(items) }).finally(() => { if (active) setLoading(false) })
+    setLoading(true); setError('')
+    void getResourceStorefront().then((items) => { if (active) setProducts(items) }).catch(() => { if (active) setError('Không tải được tài nguyên. Vui lòng thử lại.') }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [retry])
   useEffect(() => { void loadLibrary() }, [signedIn])
 
   const visible = useMemo(() => products.filter((product) => filter === 'all' || product.type === filter), [filter, products])
@@ -73,25 +75,25 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
 
   const content = (
     <>
-      <div className="flex gap-5 border-b border-line">
+      {(products.length > 0 || library.length > 0 || embedded) && <div className="flex gap-5 border-b border-line">
         <button type="button" onClick={() => { setView('store'); if (embedded) navigate('/app/tai-nguyen') }} className={`pb-2.5 text-[13px] min-h-10 ${view === 'store' ? 'font-medium border-b-2 border-ink' : 'text-ink-3'}`}>Khám phá</button>
         <button type="button" onClick={() => signedIn ? (setView('library'), embedded && navigate('/app/tai-nguyen/cua-toi')) : navigate('/dang-nhap')} className={`pb-2.5 text-[13px] min-h-10 ${view === 'library' ? 'font-medium border-b-2 border-ink' : 'text-ink-3'}`}>Kho của tôi{signedIn && library.length ? ` · ${library.length}` : ''}</button>
-      </div>
+      </div>}
       {error && <p role="alert" className="text-[13px] text-warn bg-warn/10 rounded-r px-3 py-2">{error}</p>}
       {view === 'store' ? (
         <>
-          <div className="flex items-center gap-2 flex-wrap">
+          {products.length > 0 && <div className="flex items-center gap-2 flex-wrap">
             {([
               ['all', 'Tất cả'],
               ['file', 'Tệp số'],
               ['coupon', 'Coupon'],
               ['deal', 'Deal'],
-            ] as const).map(([id, label]) => (
+            ] as const).filter(([id]) => id === 'all' || products.some(product => product.type === id)).map(([id, label]) => (
               <button key={id} type="button" onClick={() => setFilter(id)} className={`min-h-8 px-3 rounded-full border text-[13px] ${filter === id ? 'bg-ink text-white border-ink' : 'border-line hover:bg-soft'}`}>{label}</button>
             ))}
-          </div>
+          </div>}
           {loading ? <p className="text-[13px] text-ink-3">Đang tải tài nguyên…</p> : visible.length === 0 ? (
-            <Empty text={db.session.admin ? "Chưa có tài nguyên trong nhóm này. Thêm sản phẩm trong Dịch vụ & gói › Kho." : "Chưa có tài nguyên trong nhóm này. Chọn nhóm khác để xem tài nguyên."} cta={<a className="inline-flex items-center min-h-11 text-accent" href={db.session.admin ? "#/admin/dich-vu/kho" : "#/app/chat"}>{db.session.admin ? "Mở kho sản phẩm" : "Mở Trợ lý"}</a>} />
+            error ? <Btn onClick={() => setRetry(value => value + 1)}>Thử tải lại</Btn> : <Empty text={products.length ? 'Chưa có tài nguyên trong nhóm này. Bạn có thể chọn nhóm khác.' : 'Tài nguyên mới đang được chuẩn bị. Bạn hãy quay lại sau nhé.'} hint="" />
           ) : (
             <ul className="grid grid-cols-3 max-lg:grid-cols-2 max-sm:grid-cols-1 gap-4">
               {visible.map((product) => (
@@ -119,7 +121,7 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
           )}
         </>
       ) : !signedIn ? <Empty text="Vui lòng đăng nhập để xem tài nguyên đã mua." cta={<Btn kind="primary" onClick={() => navigate('/dang-nhap')}>Đăng nhập</Btn>} /> : library.length === 0 ? (
-        <Empty text="Kho của bạn đang trống. Tài nguyên sẽ xuất hiện ở đây ngay sau khi thanh toán." cta={<Btn onClick={() => setView('store')}>Khám phá tài nguyên</Btn>} />
+        <Empty text="Kho của bạn đang trống. Tài nguyên sẽ xuất hiện ở đây ngay sau khi thanh toán." hint="Bạn có thể quay lại sau để xem tài nguyên mới." cta={products.length > 0 ? <Btn onClick={() => setView('store')}>Khám phá tài nguyên</Btn> : undefined} />
       ) : (
         <ul className="grid gap-3">
           {library.map((item) => (
@@ -148,10 +150,10 @@ export default function Resources({ embedded = false, selectedSlug }: { embedded
       <header className="h-14 px-6 max-sm:px-4 border-b border-line flex items-center gap-3 sticky top-0 bg-white/95 z-30">
         <a href="#/" className="inline-flex items-center gap-2 text-sm font-medium"><span className="size-7 rounded-r bg-ink text-white grid place-items-center"><Icon name="spark" size={15} /></span>AI Studio</a>
         <a href="#/" className="ml-auto text-[13px] text-ink-3 hover:text-ink">Trang chủ</a>
-        <Btn kind="primary" onClick={() => navigate(signedIn ? '/app/tai-nguyen' : '/dang-nhap')}>{signedIn ? 'Vào kho của tôi' : 'Đăng nhập'}</Btn>
+        {(products.length > 0 || library.length > 0) && <Btn kind="primary" onClick={() => navigate(signedIn ? '/app/tai-nguyen/cua-toi' : '/dang-nhap')}>{signedIn ? 'Vào kho của tôi' : 'Đăng nhập'}</Btn>}
       </header>
       <main className="max-w-[1180px] mx-auto px-6 max-sm:px-4 py-10 grid gap-7">
-        <div className="max-w-2xl grid gap-2"><p className="text-xs font-mono text-accent">KHO TÀI NGUYÊN</p><h1 className="text-3xl max-sm:text-2xl">Tài nguyên sẵn dùng để làm nhanh hơn và bán tốt hơn.</h1><p className="text-sm text-ink-3">Mua một lần, nhận ngay trong tài khoản. Thanh toán bằng VietQR hoặc credit AI Studio.</p></div>
+        <div className="max-w-2xl grid gap-2"><p className="text-xs font-mono text-accent">KHO TÀI NGUYÊN</p><h1 className="text-3xl max-sm:text-2xl">{products.length ? 'Tài nguyên sẵn dùng để làm nhanh hơn và bán tốt hơn.' : 'Kho tài nguyên'}</h1>{products.length > 0 && <p className="text-sm text-ink-3">Mua một lần, nhận ngay trong tài khoản. Thanh toán bằng VietQR hoặc credit AI Studio.</p>}</div>
         {content}
       </main>
     </div>

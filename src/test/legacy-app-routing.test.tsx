@@ -68,6 +68,9 @@ import App from '@/workos/legacy/App'
 
 beforeEach(() => {
   state.db.session.admin = true
+  state.db.session.client.loggedIn = true
+  state.db.session.client.onboarded = true
+  state.db.session.provider = ''
   state.db.session.staff = 'admin'
   state.db.staff = []
   window.history.replaceState(null, '', '/#/admin')
@@ -140,5 +143,44 @@ describe('Legacy hub routing', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
     await waitFor(() => expect(screen.getByTestId('Plans')).toBeTruthy())
     expect(screen.queryByTestId('PendingWork')).toBeNull()
+  })
+})
+
+describe('B22 portal entry points', () => {
+  it.each([
+    ['/nv', 'shop-staff'],
+    ['/doi-tac', 'partner'],
+    ['/agent', 'agent'],
+    ['/cua-hang', 'shop'],
+  ])('requires sign-in at %s before mounting the portal', (path, portal) => {
+    state.db.session.admin = false
+    state.db.session.client.loggedIn = false
+    window.history.replaceState(null, '', '/#' + path)
+    render(<App />)
+    expect(screen.getByTestId('Login').textContent).toContain('"portal":"' + portal + '"')
+    expect(screen.queryByTestId('ModuleShopStaff')).toBeNull()
+    expect(screen.queryByTestId('ModulePartners')).toBeNull()
+  })
+  it('mounts the staff portal for a signed-in customer so the server can check membership', () => {
+    state.db.session.admin = false
+    window.history.replaceState(null, '', '/#/nv')
+    render(<App />)
+    expect(screen.getByTestId('ModuleShopStaff')).toBeTruthy()
+    expect(screen.queryByTestId('Login')).toBeNull()
+  })
+  it('opens registration with order intent from the landing CTA', () => {
+    state.db.session.admin = false
+    state.db.session.client.loggedIn = false
+    window.history.replaceState(null, '', '/#/dang-nhap/dat-viec')
+    render(<App />)
+    expect(screen.getByTestId('Login').textContent).toContain('"initialMode":"register"')
+    expect(screen.getByTestId('Login').textContent).toContain('"orderIntent":true')
+  })
+  it('keeps explicit onboarding even when the new account already has a name', () => {
+    state.db.session.admin = false
+    window.history.replaceState(null, '', '/#/app/bat-dau/dat-viec')
+    render(<App />)
+    expect(screen.getByTestId('Onboarding').textContent).toContain('"orderIntent":true')
+    expect(screen.queryByTestId('Packages')).toBeNull()
   })
 })
