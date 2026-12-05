@@ -32,6 +32,8 @@ export const ADMIN_NAV: NavItem[] = [
   ]),
   item('tai-chinh', 'Tài chính', 'Kinh doanh', 'card', [
     tab('tong-quan', 'Tổng quan', 'Finance', 'finance.read'),
+    tab('giao-dich', 'Giao dịch & đối soát', 'FinanceTransactions', 'finance.read'),
+    tab('chi-phi-ai', 'Chi phí AI', 'FinanceCosts', 'finance.read'),
     tab('bao-cao', 'Báo cáo', 'Reports', 'reports.read'),
   ]),
   item('agent', 'Studio AI', 'Hệ thống', 'spark', [

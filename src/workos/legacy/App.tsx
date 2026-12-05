@@ -124,7 +124,9 @@ function Router() {
       : key === 'ModuleSales' ? <ModuleSales staff customer={selected} />
       : key === 'Services' ? <Services packages={selectedTab.slug === 'goi-sme'} selected={selected} tab={r[4]} />
       : key === 'ResourceProducts' ? <ResourceProducts />
-      : key === 'Finance' ? <Finance />
+      : key === 'Finance' ? <Finance key="overview" />
+      : key === 'FinanceTransactions' ? <Finance key="transactions" view="transactions" />
+      : key === 'FinanceCosts' ? <Finance key="costs" view="costs" />
       : key === 'Reports' ? <Reports />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />

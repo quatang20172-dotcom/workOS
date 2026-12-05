@@ -26,13 +26,14 @@ vi.mock('@/workos/legacy/store', () => {
 })
 vi.mock('@/workos/legacy/ui', () => ({
   Btn: ({ children, onClick, disabled }: { children: ReactNode; onClick?: () => void; disabled?: boolean }) => <button onClick={onClick} disabled={disabled}>{children}</button>,
-  Page: ({ children }: { children: ReactNode }) => <div>{children}</div>, PageHead: () => null, Empty: () => null, Icon: () => null,
+  Page: ({ children }: { children: ReactNode }) => <div>{children}</div>, PageHead: () => null, Empty: () => null, Icon: () => null, StatRow: () => null,
   vnd: (n: number) => String(n), day: () => '', when: () => '',
 }))
 
 beforeEach(() => {
   vi.clearAllMocks()
   window.__lovableEvents = { track: mocks.track }
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
   mocks.sync.mockResolvedValue(undefined)
   mocks.deposit.mockResolvedValue({ ok: true })
   mocks.settle.mockResolvedValue({ ok: true })
@@ -56,7 +57,7 @@ describe('workflow success analytics', () => {
     expect(mocks.track).not.toHaveBeenCalled()
   })
   it('records a bank-transfer deposit only after finance confirms it', async () => {
-    render(<Finance />)
+    render(<Finance view="transactions" />)
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận' }))
     await waitFor(() => expect(mocks.track).toHaveBeenCalledExactlyOnceWith('project.quote_deposit_paid', { payment_method: 'bank_transfer', amount_vnd: 500000 }))
   })

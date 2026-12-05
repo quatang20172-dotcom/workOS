@@ -48,6 +48,7 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
       if (result.ok) window.__lovableEvents?.track?.('project.monthly_invoice_paid', { period: invoice.period, amount_vnd: invoice.total, payment_method: 'bank_transfer' })
     }) : undefined} /></div>
     <div className="grid gap-2"><div className="flex items-center gap-2"><h3 className="text-[13px] font-medium">Chốt credit agent</h3>{canManage && !closings.some(c => c.period === period) && <Btn size="s" className="ml-auto" disabled={busy} onClick={() => void perform(async () => {
+      if (!window.confirm(`Chốt tháng ${period}? Số liệu credit đã chốt sẽ không đổi khi có lượt chạy mới.`)) return
       const closing = await closeAgentCreditPeriod(period)
       window.__lovableEvents?.track?.('project.agent_credit_closed', { period: closing.period, runs: closing.runs, estimated_credits: closing.estimatedCredits, confirmed_credits: closing.confirmedCredits, unknown_runs: closing.unknownRuns })
     })}>Chốt tháng {period}</Btn>}</div>

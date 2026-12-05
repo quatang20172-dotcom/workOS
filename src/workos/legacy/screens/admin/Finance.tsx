@@ -1,126 +1,97 @@
 import { useState, useTransition } from 'react'
+import type { StaffPermission } from '@/workos/lib/staffPermissions'
 import { settleManagedPayment } from '@/workos/actions/payment'
 import { AgentCostReport } from '../../components/AgentCostReport'
 import { BillingPanel } from '../../components/BillingPanel'
-import { CATALOG, findService, type ServiceCode } from '../../lib/catalog'
-import { canStaff, customerName, useStore } from '../../store'
-import { Btn, Empty, Page, PageHead, day, vnd, when } from '../../ui'
+import { financeTicks, financeWindowStart, type FinanceRange } from '../../lib/finance-report'
+import { printOrderReceipt } from '../../lib/receipt'
+import { canStaff, customerName, useStore, type Payment } from '../../store'
+import { Btn, Empty, Page, PageHead, StatRow, vnd, when } from '../../ui'
 
-// Ước tính chi phí theo dịch vụ: model (LLM) + tool (Seedance, hosting) + phí cổng (payOS miễn phí; SePay ~300đ/gd).
-const MODEL: Record<ServiceCode, number> = { logo: 0.05, post: 0.05, video: 0.04, landing: 0.07 }
-const TOOL: Record<ServiceCode, number> = { logo: 0.03, post: 0.02, video: 0.12, landing: 0.03 }
-const RANGES = [{ d: 7, l: '7 ngày' }, { d: 30, l: '30 ngày' }, { d: 90, l: '90 ngày' }]
-type Group = 'service' | 'customer'
+const RANGES: FinanceRange[] = [7, 30, 90]
+// These inherited service ratios are planning estimates, not provider charges.
+const COST_PCT: Record<string, number> = { logo: 0.08, post: 0.07, video: 0.16, landing: 0.1 }
+const statusLabels = { pending: 'Chờ thanh toán', paid: 'Đã thanh toán', expired: 'Hết hạn' }
+type FinanceView = 'overview' | 'transactions' | 'costs'
 
-/** A-09: doanh thu, chi phí model/tool, phí cổng, biên lãi; nhóm theo dịch vụ hoặc khách. */
-export default function Finance() {
+export default function Finance({ view = 'overview' }: { view?: FinanceView }) {
   const { db, markPaid } = useStore()
-  const [range, setRange] = useState(30)
-  const [group, setGroup] = useState<Group>('service')
+  const [range, setRange] = useState<FinanceRange>(30)
+  const [status, setStatus] = useState<Payment['status'] | ''>('')
+  const [query, setQuery] = useState('')
   const [settling, startSettling] = useTransition()
-  const [settleError, setSettleError] = useState('')
-  const since = Date.now() - range * 864e5
-  const canManageBilling = canStaff(db, 'finance.manage')
+  const [error, setError] = useState('')
+  const now = Date.now()
+  const since = financeWindowStart(range, now)
+  const canManage = canStaff(db, 'finance.manage')
+  const canReceipt = (['work.read', 'work.manage', 'approvals.manage', 'orders.read', 'finance.manage'] satisfies StaffPermission[]).some(p => canStaff(db, p))
+  const canReadOrderSnapshot = canStaff(db, 'work.read') || canStaff(db, 'orders.read') || canStaff(db, 'approvals.manage')
   const fee = db.settings.gateway === 'SePay' ? 300 : 0
-  const pays = db.payments.filter((p) => p.status === 'paid' && p.method === 'qr' && (p.paidAt ?? 0) >= since)
-  const orderOf = (code?: string) => db.orders.find((o) => o.code === code)
-  const lines = pays.map((p) => {
-    const o = orderOf(p.orderCode), s = o?.service
-    const model = s ? p.amount * (MODEL[s] ?? 0) : 0, tool = s ? p.amount * (TOOL[s] ?? 0) : 0
-    return { p, o, s, model, tool, fee, net: p.amount - model - tool - fee }
+  const pays = db.payments.filter(p => p.status === 'paid' && p.method === 'qr' && (p.paidAt ?? 0) >= since && (p.paidAt ?? 0) <= now)
+  const costOf = (p: Payment) => {
+    const service = db.orders.find(o => o.code === p.orderCode)?.service
+    return (service ? p.amount * (COST_PCT[service] ?? 0.1) : 0) + fee
+  }
+  const revenue = pays.reduce((sum, p) => sum + p.amount, 0)
+  const booked = db.orders.filter(o => o.createdAt >= since && o.createdAt <= now && o.status !== 'canceled' && o.status !== 'awaiting_deposit').reduce((sum, o) => sum + o.price.total, 0)
+  const completeEstimate = pays.length > 0 && pays.every(p => db.orders.some(o => o.code === p.orderCode))
+  const estimatedCost = pays.reduce((sum, p) => sum + costOf(p), 0)
+  const ticks = financeTicks(range)
+  const buckets = Array.from({ length: range }, (_, index) => {
+    const start = since + index * 86_400_000
+    const daily = pays.filter(p => p.paidAt! >= start && p.paidAt! < start + 86_400_000)
+    return { start, revenue: daily.reduce((sum, p) => sum + p.amount, 0), cost: daily.reduce((sum, p) => sum + costOf(p), 0) }
   })
-  const rev = lines.reduce((a, l) => a + l.p.amount, 0), model = lines.reduce((a, l) => a + l.model, 0), tool = lines.reduce((a, l) => a + l.tool, 0), fees = lines.length * fee
-  const net = rev - model - tool - fees
-  const budgetPct = rev ? ((model + tool) / rev) * 100 : 0
-  const pendingPayments = db.payments.filter((payment) => payment.status === 'pending' && payment.method === 'qr').sort((a, b) => a.expiresAt - b.expiresAt)
+  const max = Math.max(1, ...buckets.flatMap(b => [b.revenue, b.cost]))
+  const filtered = db.payments.filter(p => (!status || p.status === status) && [p.ref, p.id, p.orderCode ?? ''].some(value => value.toLocaleLowerCase('vi-VN').includes(query.trim().toLocaleLowerCase('vi-VN')))).slice().sort((a, b) => b.createdAt - a.createdAt)
+  const date = (time: number) => new Date(time).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })
 
-  const bucketDays = range <= 7 ? 1 : range <= 30 ? 3 : 10
-  const buckets = Array.from({ length: Math.ceil(range / bucketDays) }, (_, i) => {
-    const start = since + i * bucketDays * 864e5, end = start + bucketDays * 864e5
-    const ls = lines.filter((l) => l.p.paidAt! >= start && l.p.paidAt! < end)
-    return { label: day(start), rev: ls.reduce((a, l) => a + l.p.amount, 0), cost: ls.reduce((a, l) => a + l.model + l.tool + l.fee, 0) }
-  })
-  const max = Math.max(1, ...buckets.map((b) => b.rev))
-
-  const groups = group === 'service'
-    ? [...CATALOG.map((s) => ({ k: s.code, label: s.name, ls: lines.filter((l) => l.s === s.code) })), ...(['plan', 'resource'] as const).map(k => ({ k, label: k === 'plan' ? 'Gói tháng' : 'Tài nguyên số', ls: lines.filter(l => !l.s && l.p.kind === k) })), { k: 'other', label: 'Khác / chưa phân loại', ls: lines.filter(l => !l.s && !['plan', 'resource'].includes(l.p.kind)) }]
-    : db.customers.map((c) => ({ k: c.id, label: c.name || 'Khách mới', ls: lines.filter((l) => l.p.customer === c.id) }))
-  const rowsG = groups.map((g) => {
-    const r = g.ls.reduce((a, l) => a + l.p.amount, 0), c = g.ls.reduce((a, l) => a + l.model + l.tool + l.fee, 0)
-    return { ...g, r, c, m: r ? Math.round(((r - c) / r) * 100) : 0 }
-  }).filter((g) => g.r > 0).sort((a, b) => b.r - a.r)
-
-  return (
-    <Page max={1280}>
-      <PageHead title="Tài chính" sub="Doanh thu VietQR ghi nhận qua webhook tự động và đối soát kế toán; không tính trùng phần thanh toán bằng credit."
-        end={<div role="group" className="flex p-0.5 gap-0.5 border border-line rounded-r">{RANGES.map((r) => <button key={r.d} type="button" aria-pressed={range === r.d} onClick={() => setRange(r.d)} className={`h-7 max-md:h-10 px-3 rounded text-xs ${range === r.d ? 'bg-hover font-medium' : 'text-ink-2'}`}>{r.l}</button>)}</div>} />
-
+  return <Page max={1280}>
+    <PageHead title={view === 'overview' ? 'Tổng quan tài chính' : view === 'transactions' ? 'Giao dịch & đối soát' : 'Chi phí AI'} sub={view === 'overview' ? 'Giá trị đơn theo ngày tạo và tiền VietQR theo ngày nhận trong kỳ; không cộng lại thanh toán credit.' : undefined} />
+    {view === 'costs' ? <>
       <AgentCostReport />
-      <BillingPanel canManage={canManageBilling} />
-      <dl className="grid grid-cols-5 max-lg:grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden">
-        {[['Doanh thu', vnd(rev), `${pays.length} giao dịch`], ['Model ước tính', vnd(Math.round(model)), 'Chi phí AI theo dịch vụ'], ['Tool ước tính', vnd(Math.round(tool)), 'Công cụ và hạ tầng'], ['Phí cổng ước tính', vnd(fees), db.settings.gateway], ['Chênh lệch dự kiến', vnd(Math.round(net)), rev ? `${Math.round((net / rev) * 100)}% doanh thu` : '—']].map(([k, v, s]) => (
-          <div key={k} className="bg-white p-4 grid gap-1"><dt className="text-xs text-ink-3">{k}</dt><dd className="text-xl font-medium tabular-nums">{v}</dd><dd className="text-xs text-ink-3">{s}</dd></div>
-        ))}
-      </dl>
-
-      <section className={`flex items-center gap-3 px-4 py-3 rounded-r2 text-[13px] ${budgetPct > db.settings.modelBudgetPct ? 'bg-warn/10' : 'bg-soft'}`}>
-        <span className="flex-1">Chi phí model + tool chiếm <b>{budgetPct.toFixed(1)}%</b> doanh thu · trần cài đặt {db.settings.modelBudgetPct}%</span>
-        <div className="w-48 h-1.5 bg-white rounded-sm overflow-hidden"><i className={`block h-full ${budgetPct > db.settings.modelBudgetPct ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${Math.min(100, (budgetPct / Math.max(1, db.settings.modelBudgetPct * 1.5)) * 100)}%` }} /></div>
-      </section>
-
-      {pendingPayments.length > 0 && <section className="grid gap-2">
-        <div className="flex items-baseline gap-2"><h2 className="text-sm">Chờ đối soát</h2><span className="text-xs text-ink-3">{pendingPayments.length} giao dịch</span></div>
-        {settleError && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{settleError}</p>}
-        <ul className="border border-line rounded-r2 divide-y divide-line">{pendingPayments.map((payment) => (
-          <li key={payment.id} className="flex items-center gap-3 px-4 py-3 max-sm:flex-wrap">
-            <div className="flex-1 min-w-0"><p className="text-[13px] font-medium">{customerName(db, payment.customer)} · {payment.orderCode ?? (payment.kind === 'resource' ? 'Tài nguyên số' : 'Gói tháng')}</p><p className="text-xs text-ink-3"><span className="font-mono">{payment.ref}</span> · hết hạn {when(payment.expiresAt)}</p></div>
-            <span className="font-mono text-[13px] tabular-nums">{vnd(payment.amount)}</span>
-            {canStaff(db, 'finance.manage') && <Btn size="s" kind="primary" disabled={settling} onClick={() => startSettling(async () => {
-              setSettleError('')
-              const result = await settleManagedPayment(payment.id)
-              if (!result.ok) { setSettleError(result.error); return }
-              if (payment.kind === 'deposit') window.__lovableEvents?.track?.('project.quote_deposit_paid', { payment_method: 'bank_transfer', amount_vnd: payment.amount })
-              markPaid(payment.id)
-            })}>Xác nhận đã nhận</Btn>}
-          </li>
-        ))}</ul>
-      </section>}
-
-      <section className="grid gap-3">
-        <div className="flex items-center gap-4 text-xs text-ink-3"><h2 className="text-sm text-ink mr-auto">Doanh thu & chi phí</h2><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-sm bg-accent" />Doanh thu</span><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-sm bg-ink-3" />Chi phí</span></div>
-        {rev === 0 ? <Empty text="Không có doanh thu trong kỳ này." hint="Chọn kỳ khác để xem doanh thu đã ghi nhận." /> : (
-          <div className="flex items-end gap-1.5 h-48 border-b border-line" role="img" aria-label="Biểu đồ doanh thu và chi phí">
-            {buckets.map((b, i) => (
-              <div key={i} className="flex-1 h-full grid content-end gap-1 group relative">
-                <div className="flex items-end gap-0.5 h-full">
-                  <span className="flex-1 bg-accent rounded-t-sm transition-[height]" style={{ height: `${(b.rev / max) * 100}%` }} />
-                  <span className="flex-1 bg-ink-3/60 rounded-t-sm" style={{ height: `${(b.cost / max) * 100}%` }} />
-                </div>
-                {b.rev > 0 && <span className="absolute -top-7 left-1/2 -translate-x-1/2 text-[11px] font-mono bg-ink text-white rounded px-1.5 py-0.5 whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none">{vnd(b.rev)}</span>}
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex gap-1.5 text-[11px] font-mono text-ink-3">{buckets.map((b, i) => <span key={i} className="flex-1 text-center truncate">{i % Math.ceil(buckets.length / 8) === 0 ? b.label : ''}</span>)}</div>
-      </section>
-
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 max-lg:grid-cols-1">
-        <section>
-          <div className="flex items-baseline gap-2 mb-2"><h2 className="text-sm">Theo {group === 'service' ? 'dịch vụ' : 'khách hàng'}</h2>
-            <div className="ml-auto flex gap-1">{(['service', 'customer'] as Group[]).map((g) => <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)} className={`h-7 px-2.5 rounded-r text-xs ${group === g ? 'bg-hover font-medium' : 'text-ink-2'}`}>{g === 'service' ? 'Dịch vụ' : 'Khách'}</button>)}</div>
-          </div>
-          <table className="w-full text-[13px] border-collapse">
-            <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2"><th></th><th className="text-right">Doanh thu</th><th className="text-right">Chi phí</th><th className="text-right">Biên</th></tr></thead>
-            <tbody>{rowsG.map((g) => <tr key={g.k} className="border-b border-line [&>td]:py-2.5"><td>{g.label}</td><td className="text-right tabular-nums">{vnd(g.r)}</td><td className="text-right tabular-nums text-ink-3">{vnd(Math.round(g.c))}</td><td className={`text-right tabular-nums ${g.m < 80 ? 'text-warn' : ''}`}>{g.m}%</td></tr>)}</tbody>
-          </table>
-        </section>
-        <section>
-          <h2 className="text-sm mb-2">Giao dịch gần đây</h2>
-          <ul>{lines.slice().sort((a, b) => b.p.paidAt! - a.p.paidAt!).slice(0, 8).map((l) => (
-            <li key={l.p.id} className="flex gap-3 py-2 border-b border-line text-[13px]"><span className="font-mono text-xs text-ink-3 w-28">{when(l.p.paidAt!)}</span><span className="flex-1 truncate">{customerName(db, l.p.customer)} · {l.s ? findService(l.s)!.short : 'Gói tháng'}</span><span className="font-mono text-xs text-ink-3">{l.p.ref}</span><span className="tabular-nums w-24 text-right">{vnd(l.p.amount)}</span></li>
-          ))}</ul>
-        </section>
+      <BillingPanel canManage={canManage} />
+    </> : view === 'transactions' ? <>
+      <div className="flex flex-wrap gap-3">
+        <label className="grid gap-1 text-xs flex-1 min-w-0">Tìm mã giao dịch hoặc đơn hàng<input className="min-h-11 border border-line rounded-r px-3 text-sm" value={query} onChange={e => setQuery(e.target.value)} placeholder="Mã tham chiếu, mã đơn…" /></label>
+        <label className="grid gap-1 text-xs">Trạng thái<select className="min-h-11 border border-line rounded-r px-3 text-sm" value={status} onChange={e => setStatus(e.target.value as Payment['status'] | '')}><option value="">Tất cả</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
-    </Page>
-  )
+      {error && <p role="alert" className="text-sm text-warn">{error}</p>}
+      <section className="grid gap-3 min-w-0"><h2 className="text-sm">Bảng thanh toán</h2>
+        {!filtered.length ? <Empty text="Không có giao dịch phù hợp." hint="Thử đổi bộ lọc hoặc từ khóa." /> : <div className="overflow-x-auto border border-line rounded-r2"><table className="w-full min-w-[760px] text-[13px]">
+          <thead><tr className="border-b border-line text-left [&>th]:p-3"><th>Mã giao dịch</th><th>Khách hàng / đơn</th><th>Thời điểm</th><th>Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody>{filtered.map(p => <tr key={p.id} className="border-b border-line last:border-0 [&>td]:p-3"><td className="font-mono">{p.ref}<span className="block text-xs text-ink-3">{p.method === 'qr' ? 'VietQR' : 'Credit'}</span></td><td>{customerName(db, p.customer)}<span className="block text-xs text-ink-3">{p.orderCode ?? p.resourceName ?? p.planCode ?? '—'}</span></td><td>{when(p.paidAt ?? p.createdAt)}</td><td className="tabular-nums whitespace-nowrap">{vnd(p.amount)}</td><td>{statusLabels[p.status]}</td><td><div className="flex flex-wrap gap-2">
+            {canManage && p.status === 'pending' && p.method === 'qr' && <Btn size="s" disabled={settling} onClick={() => startSettling(async () => {
+              setError('')
+              try {
+                const result = await settleManagedPayment(p.id)
+                if (!result.ok) { setError(result.error); return }
+                if (p.kind === 'deposit') window.__lovableEvents?.track?.('project.quote_deposit_paid', { payment_method: 'bank_transfer', amount_vnd: p.amount })
+                markPaid(p.id)
+              } catch (e) { setError(e instanceof Error ? e.message : 'Không đối soát được giao dịch.') }
+            })}>Xác nhận đã nhận</Btn>}
+            {canReceipt && p.status === 'paid' && p.orderCode && <Btn size="s" onClick={() => { setError(''); void printOrderReceipt(p.orderCode!).catch(e => setError(e instanceof Error ? e.message : 'Không mở được biên nhận.')) }}>Biên nhận</Btn>}
+          </div></td></tr>)}</tbody>
+        </table></div>}
+        <p className="text-xs text-ink-3">Biên nhận đơn hàng dùng chứng từ hiện có; cần quyền đọc đơn. Gói tháng và tài nguyên số chưa có biên nhận riêng.</p>
+      </section>
+    </> : <>
+      <div role="group" aria-label="Khoảng thời gian tài chính" className="flex gap-2">{RANGES.map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} className={`min-h-11 px-3 rounded-r text-sm ${range === days ? 'bg-hover font-medium' : 'text-ink-2'}`}>{days} ngày</button>)}</div>
+      <StatRow items={[
+        { label: 'Doanh thu', value: canReadOrderSnapshot ? vnd(booked) : '—', hint: canReadOrderSnapshot ? 'Giá trị đơn đủ cọc trong kỳ; chưa phải doanh thu kế toán' : 'Cần quyền đọc đơn để xem giá trị đơn' },
+        { label: 'Đã thu', value: vnd(revenue), hint: `${pays.length} giao dịch VietQR đã xác nhận` },
+        { label: 'Chi phí AI', value: 'Chưa xác nhận', hint: 'Xem credit thực tế tại tab Chi phí AI; chưa có giá vốn VNĐ' },
+        { label: 'Biên lãi ước tính', value: revenue && completeEstimate ? `${Math.round((revenue - estimatedCost) / revenue * 100)}%` : '—', hint: 'Trên tiền VietQR đã thu, theo tỷ lệ dịch vụ và phí cổng; chưa phải lãi thực' },
+      ]} />
+      <section className="grid gap-4 min-w-0"><h2 className="text-sm">Doanh thu & chi phí ước tính</h2>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-3" aria-label="Chú giải biểu đồ"><span className="inline-flex items-center gap-2"><i className="size-2 bg-accent" />Doanh thu đã thu (VietQR)</span><span className="inline-flex items-center gap-2"><i className="size-2 bg-ink-3" />Chi phí ước tính</span></div>
+        <p className="text-xs text-ink-3">Chi phí theo tỷ lệ model + tool kế thừa và phí cổng; chưa phải chi phí nhà cung cấp xác nhận. Gói tháng, tài nguyên chưa có ước tính model/tool.</p>
+        {!pays.length ? <Empty text="Không có doanh thu trong kỳ này." hint="Chọn kỳ khác để xem doanh thu đã ghi nhận." /> : <div role="img" aria-label={`Biểu đồ tiền đã thu VietQR và chi phí ước tính ${range} ngày, đơn vị VNĐ`}>
+          <div className="grid h-48 gap-px items-end border-b border-line" style={{ gridTemplateColumns: `repeat(${range}, minmax(0, 1fr))` }}>{buckets.map(b => <div key={b.start} className="h-full flex items-end gap-px" title={`${date(b.start)} · Đã thu ${vnd(b.revenue)} · Chi phí ước tính ${vnd(Math.round(b.cost))}`}><span className="flex-1 bg-accent rounded-t-sm" style={{ height: `${b.revenue / max * 100}%` }} /><span className="flex-1 bg-ink-3/60 rounded-t-sm" style={{ height: `${b.cost / max * 100}%` }} /></div>)}</div>
+          <div className="relative h-7 mt-2 text-[10px] sm:text-xs tabular-nums text-ink-3">{ticks.map(index => <span key={index} className="absolute whitespace-nowrap" style={{ left: `${index / (range - 1) * 100}%`, transform: index === 0 ? undefined : index === range - 1 ? 'translateX(-100%)' : 'translateX(-50%)' }}>{date(buckets[index].start)}</span>)}</div>
+        </div>}
+      </section>
+      <section className="grid gap-3"><h2 className="text-sm">Giao dịch gần đây</h2>{!pays.length ? <p className="text-sm text-ink-3">Chưa có giao dịch trong kỳ.</p> : <ul>{pays.slice().sort((a, b) => b.paidAt! - a.paidAt!).slice(0, 8).map(p => <li key={p.id} className="flex flex-wrap gap-x-3 gap-y-1 py-3 border-b border-line text-sm"><span className="flex-1 min-w-0 break-words">{customerName(db, p.customer)} · {p.orderCode ?? p.resourceName ?? 'Gói tháng'}</span><span className="tabular-nums">{vnd(p.amount)}</span><span className="w-full text-xs text-ink-3 break-all">{p.ref} · {when(p.paidAt!)}</span></li>)}</ul>}</section>
+    </>}
+  </Page>
 }
