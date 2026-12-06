@@ -5,10 +5,10 @@ export type WorkflowCommand = 'start' | 'advance' | 'reject' | 'retry' | 'succee
 export function latestStep(run: WorkflowRun, stepId = run.currentStep) {
   return run.stepRuns.filter(item => item.stepId === stepId).at(-1)
 }
-export function createWorkflowRun(template: WorkflowTemplate): WorkflowRun {
+export function createWorkflowRun(template: WorkflowTemplate, now = new Date().toISOString()): WorkflowRun {
   const snapshot = workflowTemplateSchema.parse(structuredClone(template))
   return { template: snapshot, templateVersion: snapshot.version, currentStep: snapshot.steps[0].id, revision: 0,
-    stepRuns: snapshot.steps.map(step => ({ stepId: step.id, attempt: 1, status: 'pending' })) }
+    stepRuns: snapshot.steps.map(step => ({ stepId: step.id, attempt: 1, status: 'pending', ...(step.id === snapshot.steps[0].id ? { enteredAt: now } : {}) })) }
 }
 export function workflowDue(run: WorkflowRun): string | null {
   const step = run.template.steps.find(step => step.id === run.currentStep)
@@ -56,11 +56,14 @@ export function transitionWorkflow(source: WorkflowRun, command: WorkflowCommand
   const finish = () => {
     current.status = 'done'; current.finishedAt = now
     run.currentStep = run.template.steps[index + 1]?.id ?? null
+    const next = latestStep(run)
+    if (next) next.enteredAt = now
   }
   switch (command) {
     case 'start':
       if (current.status !== 'pending') throw new Error('Bước không còn chờ thực hiện.')
       if (step.kind === 'agent' && !step.agentId) throw new Error('Bước chưa được chọn agent.')
+      current.enteredAt = current.enteredAt && current.enteredAt <= now ? current.enteredAt : now
       current.startedAt = now; current.actor = actor.id
       if (evidence.executionKey) current.executionKey = evidence.executionKey
       current.status = step.kind === 'human_review' || step.kind === 'customer_review' ? 'waiting_approval' : 'running'
@@ -92,11 +95,12 @@ export function transitionWorkflow(source: WorkflowRun, command: WorkflowCommand
         run.stepRuns.push({ stepId: item.id, attempt: (latestStep(run, item.id)?.attempt ?? 0) + 1, status: 'pending' })
       }
       run.currentStep = step.onReject
+      latestStep(run)!.enteredAt = now
       break
     }
     case 'retry':
       if (current.status !== 'failed') throw new Error('Chỉ thử lại bước thất bại đã xác nhận.')
-      run.stepRuns.push({ stepId: step.id, attempt: current.attempt + 1, status: 'pending' })
+      run.stepRuns.push({ stepId: step.id, attempt: current.attempt + 1, status: 'pending', enteredAt: now })
       break
     default: {
       const exhaustive: never = command

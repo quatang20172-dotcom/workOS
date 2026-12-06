@@ -1,3 +1,4 @@
+import { shareBriefDraft } from '@/workos/actions/brief'
 import { useEffect, useId, useRef, useState } from 'react'
 import { listBrandKits } from '@/workos/actions/brand'
 import { persistQuote } from '@/workos/actions/commerce'
@@ -24,6 +25,7 @@ export default function CreateBriefQuote({ onClose, serviceCode, onCreated, init
   const [draft, setDraft] = useState(false)
   const [ready, setReady] = useState('')
   const [kits, setKits] = useState<{ id: string; name: string }[]>([])
+  const [shareNotice, setShareNotice] = useState('')
   const [error, setError] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -76,6 +78,15 @@ export default function CreateBriefQuote({ onClose, serviceCode, onCreated, init
       {form ? <BriefFields form={form} answers={answers} onChange={values => { setAnswers(values); if (initialDraft) { const field = form.fields.find(f => f.type === 'brand_kit'); if (field) setBrandKit(String(values[field.key] ?? '')) } }} errors={errors} customer={customer.id} kits={kits} onBusy={setUploading} /> : <div className="grid gap-1"><label className="grid gap-1">Mô tả yêu cầu<textarea aria-invalid={Boolean(errors._legacy)} aria-describedby={errors._legacy ? `${prefix}-legacy-error` : undefined} className="border border-line rounded-r p-2" value={legacy} maxLength={4000} onChange={e => setLegacy(e.target.value)} /></label>{errors._legacy && <span id={`${prefix}-legacy-error`} className="text-red-600">{errors._legacy}</span>}</div>}
       <label className="text-sm flex gap-2"><input type="checkbox" checked={draft} onChange={e => { setDraft(e.target.checked); if (!e.target.checked) { try { localStorage.removeItem(storageKey) } catch { setError('Không thể xóa nháp.') } } }} />Lưu nháp trên thiết bị này (có thể chứa thông tin riêng tư)</label>
     </> : <><p className="text-sm">{service?.name} · {brand}</p><BriefSummary form={form} answers={answers} fallback={legacy} /></>}
+    <div className="grid gap-2 border-t border-line pt-3"><p className="text-xs text-ink-3">Bạn có thể chia sẻ brief chưa hoàn tất để Studio xem ở Yêu cầu mới. Thao tác này chưa tạo báo giá hay bắt đầu sản xuất.</p><div className="flex flex-wrap gap-2">{[true, false].map(active => <Btn key={String(active)} disabled={busy || uploading || ready !== readyKey} onClick={async () => {
+      setBusy(true); setError(''); setShareNotice('')
+      try {
+        const text = [legacy, ...(form?.fields ?? []).flatMap(field => { const value = answers[field.key]; return value === undefined || value === '' ? [] : [`${field.label}: ${Array.isArray(value) ? value.join(', ') : String(value)}`] })].filter(Boolean).join('\n')
+        await shareBriefDraft({ serviceCode: code, code: requestCode, brand, brief: text, active })
+        setShareNotice(active ? 'Đã chia sẻ brief nháp với Studio. Bạn có thể tiếp tục sửa và gửi lại bản cập nhật.' : 'Đã thu hồi brief nháp đã chia sẻ cho dịch vụ này.')
+      } catch (e) { setError(e instanceof Error ? e.message : 'Không chia sẻ được brief. Bạn hãy thử lại.') }
+      finally { setBusy(false) }
+    }}>{active ? 'Chia sẻ brief nháp với Studio' : 'Thu hồi brief đã chia sẻ'}</Btn>)}</div><p role="status" className="text-sm">{shareNotice}</p></div>
     {error && <p role="alert" tabIndex={-1} className="text-sm text-red-600">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <Btn disabled={busy || uploading} onClick={review ? () => setReview(false) : onClose}>{review ? 'Quay lại' : closeLabel}</Btn>

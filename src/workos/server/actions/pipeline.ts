@@ -12,7 +12,8 @@ export async function getPipeline(): Promise<PipelineView> {
   const payload = await getPayloadClient()
   const rows = async (collection: string) => (await payload.find({ collection, overrideAccess: true, depth: 0, limit: 0 })).docs
   const [orders, quotes, workflows, services, users, agents, agentRuns] = await Promise.all(['orders', 'quotes', 'workflows', 'services', 'users', 'agent-configs', 'agent-runs'].map(rows))
+  const requests = hasStaffPermission(user, 'conversations.manage') && hasStaffPermission(user, 'agents.read') ? await rows('work-requests') : []
   const now = Date.now()
-  return { cards: buildPipeline(orders, quotes, workflows, services, [...users, ...agents], now, agentRuns), generatedAt: now,
+  return { cards: buildPipeline(orders, quotes, workflows, services, [...users, ...agents], now, agentRuns, requests), generatedAt: now,
     canManage: hasStaffPermission(user, 'work.manage'), canApprove: hasStaffPermission(user, 'approvals.manage'), canRun: hasStaffPermission(user, 'agents.read') }
 }

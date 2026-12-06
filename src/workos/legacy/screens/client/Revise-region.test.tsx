@@ -15,7 +15,7 @@ vi.mock('../../components/AiFeedbackPanel', () => ({ AiFeedbackPanel: () => null
 vi.mock('../../components/Artwork', () => ({ Artwork: () => null }))
 import Revise from './Revise'
 beforeEach(() => {
-  vi.clearAllMocks(); localStorage.clear()
+  vi.clearAllMocks(); sessionStorage.clear()
   m.assets.mockResolvedValue([])
   m.order = { code: 'DH-REGION', service: 'logo', job: 'client_review', brand: 'Bạn', version: 1, includedRevisions: 2, extraRevisions: 0, price: { total: 100 }, dueAt: Date.now() + 86400000 } as unknown as Order
 })
@@ -32,8 +32,10 @@ it('adds and adjusts a region with standard keyboard-operable number inputs, pre
   fireEvent.change(within(region).getByLabelText('Y'), { target: { value: '-10' } })
   expect(within(region).getByLabelText('Y')).toHaveValue(0)
   fireEvent.change(screen.getByLabelText('Nội dung góp ý 1'), { target: { value: 'Bạn đổi màu vùng này' } })
-  const draft = JSON.parse(localStorage.getItem('ais-review-draft:DH-REGION:v1')!)
-  expect(draft.annots[0]).toMatchObject({ kind: 'region', x: 40, y: 0, region: { x: 40, y: 0, width: 60, height: 50 }, text: 'Bạn đổi màu vùng này' })
+  await waitFor(() => {
+    const draft = JSON.parse(sessionStorage.getItem('ais-review-draft:DH-REGION:v1')!)
+    expect(draft?.annots[0]).toMatchObject({ kind: 'region', x: 40, y: 0, region: { x: 40, y: 0, width: 60, height: 50 }, text: 'Bạn đổi màu vùng này' })
+  })
   const box = screen.getByRole('button', { name: 'Vùng góp ý 1' })
   expect(box.style.left).toBe('40%')
   expect(box.style.width).toBe('60%')

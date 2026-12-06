@@ -4,7 +4,7 @@ import { getPayloadClient } from '@/workos/lib/payload'
 import { notificationChannels, notificationEvents, outboxSettingsSchema, notificationContent, type OutboxEntry } from '@/workos/lib/notification-outbox'
 import { APIError } from '../payload-lite'
 import { enqueueCandidate, outboxSettings, processOutbox, replaceOutbox, serializeOutbox, tickOutbox } from '../notification-outbox.server'
-import { notificationAppUrl } from '../notification-email.server'
+import { notificationAppUrl, notificationEmail } from '../notification-email.server'
 import { MAX_ATTEMPTS } from '../collections/notification-outbox-policy'
 
 async function admin() {
@@ -15,7 +15,8 @@ async function admin() {
 export async function getNotificationOutbox() {
   await admin()
   const payload = await getPayloadClient()
-  return { settings: await outboxSettings(), rows: (await payload.find({ collection: 'notification-outbox', overrideAccess: true, depth: 0, limit: 0, sort: '-createdAt' })).docs as OutboxEntry[], configured: { email: process.env.NOTIFICATION_EMAIL_PROVIDER === 'resend' && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.NOTIFICATION_EMAIL_FROM?.trim() && notificationAppUrl()), zns: process.env.ZBS_OA_APPROVED === 'true' && Boolean(process.env.ZBS_ACCESS_TOKEN?.trim()) } }
+  const emailPreviews = notificationEvents.map(event => ({ event, ...notificationEmail({ event, payload: notificationContent(event, 'AIS-XEM-TRƯỚC', event === 'quote_sent') } as unknown as OutboxEntry) }))
+  return { emailPreviews, settings: await outboxSettings(), rows: (await payload.find({ collection: 'notification-outbox', overrideAccess: true, depth: 0, limit: 0, sort: '-createdAt' })).docs as OutboxEntry[], configured: { email: process.env.NOTIFICATION_EMAIL_PROVIDER === 'resend' && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.NOTIFICATION_EMAIL_FROM?.trim() && notificationAppUrl()), zns: process.env.ZBS_OA_APPROVED === 'true' && Boolean(process.env.ZBS_ACCESS_TOKEN?.trim()) } }
 }
 export async function saveNotificationOutbox(input: unknown) {
   const user = await admin()

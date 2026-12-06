@@ -20,3 +20,19 @@ export function workflowFromPreset(key: string, id: string): WorkflowTemplate {
     slaHours: node.kind === 'agent' ? 24 : 48, approvalRequired: node.kind !== 'deliver', onReject: index > 1 ? 'step-2' : `step-${index + 1}`,
   })) }
 }
+
+export const workflowStepTemplates: { name: string; kind: WorkflowStep['kind']; instructions: string; slaHours: number }[] = [
+  { name: 'Soạn nội dung', kind: 'agent', instructions: 'Dựa trên brief và đầu vào đã duyệt, tạo bản nháp đáp ứng đầu ra của dịch vụ.', slaHours: 24 },
+  { name: 'Kiểm tra chất lượng', kind: 'human_review', instructions: 'Kiểm tra brief, thương hiệu và đầu ra trước khi duyệt.', slaHours: 8 },
+  { name: 'Khách duyệt', kind: 'customer_review', instructions: '', slaHours: 48 },
+  { name: 'Bàn giao', kind: 'deliver', instructions: 'Kiểm tra đủ thanh toán và tệp gốc trước khi bàn giao.', slaHours: 8 },
+]
+export function reorderWorkflowSteps(source: WorkflowStep[], from: number, to: number): WorkflowStep[] {
+  if (from < 0 || to < 0 || from >= source.length || to >= source.length) return source
+  const steps = [...source]
+  steps.splice(to, 0, steps.splice(from, 1)[0])
+  return steps.map((step, index) => {
+    const previous = steps.slice(0, index).map(s => s.id)
+    return { ...step, inputs: step.inputs.filter(id => previous.includes(id)), onReject: previous.includes(step.onReject) ? step.onReject : step.id }
+  })
+}

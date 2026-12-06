@@ -8,7 +8,8 @@ export const workflowStepSchema = z.object({
 }).strict()
 export const workflowRuleSchema = z.object({
   id, stepId: id, event: z.enum(['completed', 'overdue']),
-  action: z.enum(['notify_customer', 'notify_assignee', 'auto_start_next', 'escalate']),
+  action: z.enum(['notify_customer', 'notify_assignee', 'auto_start_next', 'escalate', 'assign_reviewer', 'notify_customer_template']),
+  reviewerId: id.optional(), templateEvent: z.enum(['draft_pending', 'order_completed', 'deposit_confirmed', 'revision_requested', 'workflow_waiting']).optional(),
 }).strict()
 export type WorkflowRule = z.infer<typeof workflowRuleSchema>
 export const workflowTemplateSchema = z.object({
@@ -22,6 +23,8 @@ export const workflowTemplateSchema = z.object({
   const rules = template.rules ?? []
   if (new Set(rules.map(rule => rule.id)).size !== rules.length || rules.some(rule => !ids.includes(rule.stepId) || (rule.event === 'overdue' ? rule.action !== 'escalate' : rule.action === 'escalate')))
     ctx.addIssue({ code: 'custom', message: 'Luật tự động không hợp lệ hoặc trùng mã.' })
+  if (rules.some(rule => rule.action === 'assign_reviewer' && !rule.reviewerId || rule.action === 'notify_customer_template' && !rule.templateEvent))
+    ctx.addIssue({ code: 'custom', message: 'Bạn hãy chọn người duyệt hoặc mẫu thông báo cho luật.' })
   template.steps.forEach((step, index) => {
     if (!ids.slice(0, index).includes(step.onReject) && step.onReject !== step.id)
       ctx.addIssue({ code: 'custom', message: 'Bước quay lại phải là bước hiện tại hoặc trước đó.' })
@@ -34,6 +37,7 @@ export type WorkflowTemplate = z.infer<typeof workflowTemplateSchema>
 export const stepRunSchema = z.object({
   stepId: id, attempt: z.number().int().positive(),
   status: z.enum(['pending', 'running', 'waiting_approval', 'done', 'rejected', 'failed']),
+  enteredAt: z.string().datetime().optional(),
   startedAt: z.string().datetime().optional(), finishedAt: z.string().datetime().optional(),
   rejectionReason: z.string().max(2000).optional(),
   agentVersion: z.string().max(100).optional(),
@@ -42,6 +46,8 @@ export const stepRunSchema = z.object({
   actor: z.string().max(100).optional(), error: z.string().max(1000).optional(),
 })
 export const workflowRunSchema = z.object({
+  reviewer: id.optional(),
+  activity: z.array(z.object({ id: z.string(), at: z.string().datetime(), text: z.string().max(1000), stepId: id, attempt: z.number().int().positive() })).optional(),
   template: workflowTemplateSchema, templateVersion: z.number().int().positive(),
   currentStep: z.string().nullable(), revision: z.number().int().nonnegative(), stepRuns: z.array(stepRunSchema),
 })

@@ -68,7 +68,7 @@ export function WorkflowTimeline({ code }: { code: string }) {
           <h3 className="text-sm">{index + 1}. {step.name} · {latest ? workflowStatusLabels[latest.status] : 'Chưa thực hiện'}</h3>
           <p className="text-xs text-ink-3">{step.owner} · SLA {step.slaHours} giờ</p>
           {attempts.map(item => <div key={item.attempt} className="text-xs mt-1">
-            <p>Lần {item.attempt} · {workflowStatusLabels[item.status]}{item.startedAt && ` · Bắt đầu ${new Date(item.startedAt).toLocaleString('vi-VN')}`}{item.finishedAt && ` · Kết thúc ${new Date(item.finishedAt).toLocaleString('vi-VN')}`}{item.actor && ` · Người xử lý: ${item.actor}`}</p>
+            <p>Lần {item.attempt} · {workflowStatusLabels[item.status]}{item.enteredAt && ` · Vào bước ${new Date(item.enteredAt).toLocaleString('vi-VN')}`}{item.startedAt && ` · Bắt đầu ${new Date(item.startedAt).toLocaleString('vi-VN')}`}{item.finishedAt && ` · Kết thúc ${new Date(item.finishedAt).toLocaleString('vi-VN')}`}{item.actor && ` · Người xử lý: ${item.actor}`}</p>
             {data.staff && <p>Chi phí: {item.cost === undefined ? 'Chưa có số liệu' : `${item.cost} ${item.costUnit === 'usd' ? 'USD' : 'credit AI'} · ${item.costSource === 'estimated' ? 'ước tính' : 'theo nhà cung cấp'}`}</p>}
             {item.agentVersion && <p>Phiên bản agent: {item.agentVersion}</p>}{item.rejectionReason && <p>Lý do sửa: {item.rejectionReason}</p>}
             {item.error && <p className="text-warn">{item.error}</p>}
@@ -76,6 +76,7 @@ export function WorkflowTimeline({ code }: { code: string }) {
           </div>)}
         </li>
       })}</ol>
+      {!!run.activity?.length && <section aria-label="Nhật ký tự động hóa"><h3 className="text-sm">Nhật ký tự động hóa</h3><ol className="grid gap-2">{run.activity.map(item => <li key={item.id} className="text-xs break-words">{new Date(item.at).toLocaleString('vi-VN')} · {item.text}</li>)}</ol></section>}
       {current && attempt && <div className="flex flex-wrap gap-2">
         {attempt.status === 'pending' && canStart && <Btn disabled={busy} onClick={() => void perform('start')}>Bắt đầu bước</Btn>}
         {attempt.status === 'failed' && data.canManage && <Btn disabled={busy} onClick={() => void perform('retry')}>Chuẩn bị thử lại</Btn>}

@@ -1,3 +1,5 @@
+import { MessageDay } from '../../components/MessageDay'
+import { Fragment } from 'react'
 import { secondaryName } from '../../lib/admin-presentation'
 import { BriefFields } from '../../components/BriefFields'
 import { validateBrief, cleanBriefAnswers, type BriefAnswers } from '@/workos/lib/brief-form'
@@ -101,24 +103,24 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
           {th.takeover && <p className="px-5 py-2 text-xs bg-accent/5 text-accent border-b border-line">AI đã tạm dừng trong cuộc trò chuyện này.</p>}
           <WorkRequests key={th.customer} customer={th.customer} staff selectedId={selectedWork} />
           <div className="flex-1 min-h-0 overscroll-contain overflow-auto px-5 py-5 flex flex-col gap-4">
-            {th.messages.map((m) => (
-              <div key={m.id} className={`flex gap-2.5 items-start max-w-[80%] max-md:max-w-[95%] min-w-0 ${m.from === 'me' ? '' : 'self-end flex-row-reverse'}`}>
+            {th.messages.map((m, index) => (
+              <Fragment key={m.id}><MessageDay timestamp={m.t} previous={th.messages[index - 1]?.t} /><div className={`flex gap-2.5 items-start max-w-[80%] max-md:max-w-[95%] min-w-0 ${m.from === 'me' ? '' : 'self-end flex-row-reverse'}`}>
                 {m.from === 'me' ? <span className="size-7 rounded-full bg-soft grid place-items-center text-[11px] font-medium text-ink-2 flex-none">KH</span> : m.from === 'ai' ? <Avatar size={28} /> : <span className="size-7 rounded-full bg-ink text-white grid place-items-center text-[11px] font-medium flex-none">LC</span>}
                 <div className={`grid gap-1 min-w-0 ${m.from === 'me' ? '' : 'justify-items-end'}`}>
                   <p className={`px-3 py-2 rounded-r2 text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere] ${m.from === 'me' ? 'bg-soft' : m.from === 'owner' ? 'bg-accent text-white' : 'border border-line'}`}>{m.text}</p>
                   {m.quoteCode && <a href={`#/admin/bao-gia/${encodeURIComponent(m.quoteCode)}`} className="text-xs text-accent font-mono min-h-8 inline-flex items-center">Báo giá {m.quoteCode}{(() => { const q = db.quotes.find(x => x.code === m.quoteCode); return q ? ` · ${quoteStatusLabel(q)} · cọc ${vnd(q.price.depositAmount)}` : '' })()}</a>}
                   <span className="text-[11px] text-ink-3">{m.from === 'ai' ? 'Trợ lý AI · ' : m.from === 'owner' ? 'Bạn · ' : ''}{when(m.t)}</span>
                 </div>
-              </div>
+              </div></Fragment>
             ))}
             <div ref={end} />
           </div>
-          <div className="shrink-0 border-t border-line p-4 grid gap-2">
+          <div className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-white p-4 pb-[max(16px,env(safe-area-inset-bottom))] grid gap-2">
             {suggestion && lastClient && last(th).from === 'me' && (
               <button type="button" onClick={() => setDraft(suggestion)} className="text-left text-[13px] border border-dashed border-line rounded-r2 px-3 py-2 hover:bg-side flex gap-2"><Icon name="spark" size={14} className="text-accent mt-0.5" /><span><span className="text-xs text-ink-3 block">Gợi ý trả lời (AI soạn, bạn sửa trước khi gửi)</span>{suggestion}</span></button>
             )}
             <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
-              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
+              <textarea aria-label="Tin nhắn trả lời khách" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
               <Btn kind="primary" type="submit" disabled={!draft.trim()}><Icon name="send" size={14} /> Gửi</Btn>
             </form>
           </div>

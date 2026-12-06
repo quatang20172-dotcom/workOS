@@ -14,3 +14,8 @@ it('rejects a foreign order, old version, originals and invalid geometry', () =>
 it('rejects forged presets, unsafe website URLs and nonimage attachments', () => {
   for (const patch of [{ viewportWidth: 500 }, { pageUrl: 'javascript:alert(1)' }, { scrollY: -1 }, { attachment: 'data:text/html;base64,AAAA' }]) expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, ...patch } } }, asset, 'order', 1)).toThrow()
 })
+it('rejects invalid nested vector geometry before a comment is persisted', () => {
+  const shape = { tool: 'arrow' as const, color: '#2563eb', stroke: 2, points: [{ x: 0, y: 100 }, { x: 99, y: 1 }] }
+  expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, shape } } }, asset, 'order', 1)).not.toThrow()
+  expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, shape: { ...shape, points: [{ x: 101, y: 0 }] } } } }, asset, 'order', 1)).toThrow()
+})

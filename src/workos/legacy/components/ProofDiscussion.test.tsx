@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ProofDiscussion } from './ProofDiscussion'
 afterEach(cleanup)
 it('filters closed threads, jumps to a pin and reopens through the supplied action', async () => {
   const select = vi.fn(), status = vi.fn().mockResolvedValue(undefined)
   render(<ProofDiscussion threads={[{ id: 1, text: 'Open note', status: 'open' }, { id: 2, text: 'Closed note', status: 'resolved' }]} onSelect={select} onStatus={status} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Đã đóng' }))
+  fireEvent.click(within(screen.getByRole('group', { name: 'Lọc trao đổi' })).getByRole('button', { name: 'Đã xử lý' }))
   expect(screen.queryByText('Open note')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /#1|#2/ }))
   expect(select).toHaveBeenCalledWith(2)

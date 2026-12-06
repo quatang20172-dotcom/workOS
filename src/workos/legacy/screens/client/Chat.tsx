@@ -1,3 +1,5 @@
+import { MessageDay } from '../../components/MessageDay'
+import { Fragment } from 'react'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { createResourcePurchase, type ResourceRecommendation } from '@/workos/actions/resources'
 import { findService } from '../../lib/catalog'
@@ -89,8 +91,8 @@ export default function Chat({ request }: { request?: string }) {
             <p className="text-sm text-ink-3">Chọn một gợi ý để soạn tin nhắn, rồi bấm Gửi khi bạn sẵn sàng.</p>
             {['Tôi cần lịch đăng bài tuần này', 'Báo giá landing page', 'Đơn của tôi đến đâu rồi?'].map(text => <button key={text} type="button" className="border border-line rounded-r2 p-3 text-left text-sm hover:bg-soft" onClick={() => { setDraft(text); ta.current?.focus() }}>{text}</button>)}
           </section>}
-          {db.thread.messages.map((m) => (
-            <div key={m.id} className={`enter flex gap-2.5 items-start ${m.from === 'me' ? 'self-end max-w-[min(520px,85%)]' : ''}`}>
+          {db.thread.messages.map((m, index) => (
+            <Fragment key={m.id}><MessageDay timestamp={m.t} previous={db.thread.messages[index - 1]?.t} /><div className={`enter flex gap-2.5 items-start ${m.from === 'me' ? 'self-end max-w-[min(520px,85%)]' : ''}`}>
               {m.from === 'ai' && <Avatar size={28} />}
               {m.from === 'owner' && <span className="size-7 rounded-full bg-hover grid place-items-center text-xs font-medium text-ink-2 flex-none" title="Chuyên viên studio">ST</span>}
               <div className={`grid gap-2.5 min-w-0 flex-1 ${m.from === 'me' ? 'justify-items-end' : 'justify-items-start'}`}>
@@ -101,7 +103,7 @@ export default function Chat({ request }: { request?: string }) {
                 {m.resources?.map((resource) => <InlineResource key={resource.slug} resource={resource} />)}
                 <span className="text-xs text-ink-3">{when(m.t)}</span>
               </div>
-            </div>
+            </div></Fragment>
           ))}
           {typing && <div className="flex gap-2.5 items-center"><Avatar size={28} /><span className="typing inline-flex gap-1 py-2" aria-label="Trợ lý đang trả lời"><i /><i /><i /></span></div>}
           {!typing && !paused && lastChips && (
@@ -114,7 +116,7 @@ export default function Chat({ request }: { request?: string }) {
           <div ref={end} />
         </div>
 
-        <form className="px-6 pt-3 pb-4 max-md:px-4 w-full max-w-[760px] mx-auto shrink-0 bg-background border-t border-line" onSubmit={(e) => { e.preventDefault(); submit(draft) }}>
+        <form className="sticky bottom-0 z-10 px-6 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] max-md:px-4 w-full max-w-[760px] mx-auto shrink-0 bg-background border-t border-line" onSubmit={(e) => { e.preventDefault(); submit(draft) }}>
           {attachment && (
             <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-r border border-line bg-soft px-2.5 py-1.5 text-[13px]">
               <Icon name="file" size={14} />

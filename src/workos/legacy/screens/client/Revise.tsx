@@ -1,3 +1,4 @@
+import { readReviewDraft, useReviewDraft } from '../../lib/useReviewDraft'
 import { ProofCanvas, OrderProofCanvas } from '../../components/ProofCanvas'
 import { revisionAnnotations, type ProofContext } from '@/workos/lib/proof-annotation'
 import { ReviewThreads } from '../../components/ReviewThreads'
@@ -7,7 +8,7 @@ import { formatTimecode, sortReviewTimecodes } from '@/workos/lib/review-timecod
 import { SavedVideoProof, VideoProof } from '../../components/VideoProof'
 import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
 import { VersionComparison } from '../../components/VersionComparison'
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { findService } from '../../lib/catalog'
 import { useVoiceInput } from '../../lib/useVoiceInput'
 import { navigate } from '../../router'
@@ -47,14 +48,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
   const key = `ais-review-draft:${o.code}:v${o.version}`
   const [buying, startBuying] = useTransition()
   const [paymentError, setPaymentError] = useState('')
-  const initial = (): Draft => {
-    try {
-      const saved = localStorage.getItem(key)
-      if (saved) return JSON.parse(saved) as Draft
-    } catch { /* use an empty draft */ }
-    return { annots: [], note: '', asset: 0, viewport: 'desktop' }
-  }
-  const draft = initial()
+  const [draft] = useState<Draft>(() => readReviewDraft<Draft>(key) ?? { annots: [], note: '', asset: 0, viewport: 'desktop' })
   const [videos, setVideos] = useState<OrderAsset[]>([])
   const [images, setImages] = useState<OrderAsset[]>([])
   const [imageId, setImageId] = useState('')
@@ -88,9 +82,8 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     if (active) update(active, { text: [activeAnnot?.text.trim(), text].filter(Boolean).join(' ') })
   })
 
-  useEffect(() => {
-    localStorage.setItem(key, JSON.stringify({ annots, note, asset, viewport, capture, captureAsset, captureViewport } satisfies Draft))
-  }, [key, annots, note, asset, viewport, capture, captureAsset, captureViewport])
+  const draftValue = useMemo(() => ({ annots, note, asset, viewport, capture, captureAsset, captureViewport } satisfies Draft), [annots, note, asset, viewport, capture, captureAsset, captureViewport])
+  const autosave = useReviewDraft(key, draftValue)
 
   useEffect(() => {
     let alive = true
@@ -190,7 +183,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     setSaving(false)
     if (!persisted.ok) { setConfirm(false); setErr(persisted.error); return }
     await syncApp()
-    localStorage.removeItem(key)
+    autosave.clear()
     navigate(`/app/don-hang/${o.code}/duyet`)
     } catch { setConfirm(false); setErr('Không gửi được yêu cầu. Bạn thử lại; bản nháp vẫn được giữ.') } finally { setSaving(false) }
   }
@@ -200,6 +193,7 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
     <div className="grid gap-4">
       <h2 className="text-sm">Duyệt bản v{o.version} · Ghim góp ý hoặc chấp nhận bản nháp</h2>
 
+      <p role="status" className="text-xs text-ink-3">{autosave.status === 'saved' ? 'Đã lưu nháp · trong tab này' : autosave.status === 'error' ? 'Không lưu được nháp. Bạn giữ tab mở và gửi góp ý trước khi rời trang.' : 'Đang lưu nháp…'}</p>
       <ReviewRoundPanel o={o} />
       <ReviewThreads o={o} role="client" />
       <VersionComparison code={o.code} version={o.version} />

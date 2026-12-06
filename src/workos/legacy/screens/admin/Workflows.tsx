@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { WorkflowDiagram } from '../../components/WorkflowDiagram'
+import { useEffect, useRef, useState } from 'react'
 import { getWorkflowTemplates, saveWorkflowTemplate } from '@/workos/actions/workflow'
 import { defaultWorkflow, type WorkflowStep, type WorkflowTemplate, type WorkflowRule } from '@/workos/lib/workflow'
-import { workflowPresets, workflowFromPreset } from '@/workos/lib/workflow-presets'
+import { workflowPresets, workflowFromPreset, workflowStepTemplates, reorderWorkflowSteps } from '@/workos/lib/workflow-presets'
 import { Btn, Page, PageHead } from '../../ui'
 
 type Catalog = Awaited<ReturnType<typeof getWorkflowTemplates>>
 const inputClass = 'w-full min-h-11 border border-line rounded-r p-2 bg-white focus-visible:ring-2 focus-visible:ring-accent'
 const kinds: Record<WorkflowStep['kind'], string> = { agent: 'AgentRun', human_review: 'Studio duyệt', customer_review: 'Khách duyệt', deliver: 'Giao' }
 const symbols: Record<WorkflowStep['kind'], string> = { agent: '⚙', human_review: '✓', customer_review: '◎', deliver: '↗' }
-const ruleLabels: Record<WorkflowRule['action'], string> = { notify_customer: 'Báo cho khách khi hoàn tất', notify_assignee: 'Báo người phụ trách khi hoàn tất', auto_start_next: 'Tự bắt đầu AgentRun kế tiếp khi hoàn tất', escalate: 'Báo quản trị viên và người phụ trách khi quá SLA' }
+const ruleLabels: Record<WorkflowRule['action'], string> = { assign_reviewer: 'Giao người duyệt quy trình sau khi hoàn tất', notify_customer_template: 'Báo khách theo mẫu sau khi hoàn tất', notify_customer: 'Báo cho khách khi hoàn tất', notify_assignee: 'Báo người phụ trách khi hoàn tất', auto_start_next: 'Tự bắt đầu AgentRun kế tiếp khi hoàn tất', escalate: 'Báo quản trị viên và người phụ trách khi quá SLA' }
 function normalize(steps: WorkflowStep[]) {
   return steps.map((step, index) => {
     const previous = steps.slice(0, index).map(s => s.id)
@@ -25,6 +26,8 @@ export default function Workflows() {
   const [refresh, setRefresh] = useState(0)
   const [openStep, setOpenStep] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
+  const drag = useRef<number | null>(null)
+  const [dragging, setDragging] = useState(false)
   const [seedAgent, setSeedAgent] = useState('')
   useEffect(() => {
     let alive = true
@@ -46,9 +49,8 @@ export default function Workflows() {
   }
   function reorder(index: number, offset: number) {
     if (!draft) return
-    const steps = [...draft.steps]
-    ;[steps[index], steps[index + offset]] = [steps[index + offset], steps[index]]
-    setDraft({ ...draft, steps: normalize(steps) })
+    setDraft({ ...draft, steps: reorderWorkflowSteps(draft.steps, index, index + offset) })
+    setNotice('Đã đổi thứ tự bước. Bạn hãy kiểm tra đầu vào trước khi lưu.')
   }
   async function seed(key: string) {
     if (!data?.canConfigure || !seedAgent || busy) return
@@ -99,11 +101,18 @@ export default function Workflows() {
           <fieldset className="grid gap-2"><legend>Áp dụng cho dịch vụ</legend>{data.services.map(service => <label key={service.id} className="flex items-center gap-2 min-h-11">
             <input type="checkbox" checked={draft.serviceIds.includes(service.id)} onChange={e => setDraft({ ...draft, serviceIds: e.target.checked ? [...draft.serviceIds, service.id] : draft.serviceIds.filter(id => id !== service.id) })} />{service.name}
           </label>)}</fieldset>
-          <Btn aria-pressed={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Tiếp tục chỉnh sửa' : 'Xem trước luồng'}</Btn>
+          <Btn aria-pressed={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Tiếp tục chỉnh sửa' : 'Xem dạng sơ đồ'}</Btn>
           <p className="text-xs text-ink-3">Đổi thứ tự/xóa bước sẽ bỏ đầu vào và đích quay lại không còn hợp lệ. Bạn hãy kiểm tra trước khi lưu.</p>
-          <ol className="grid gap-4 border-l-2 border-accent ml-3 pl-4 min-w-0">{draft.steps.map((step, index) => <li key={step.id} className="border border-line rounded-r bg-white p-3 grid gap-3 min-w-0">
+          {preview && <WorkflowDiagram steps={draft.steps} />}
+          {!preview && <div className="grid gap-2"><h2>Thư viện bước</h2><div className="flex flex-wrap gap-2">{workflowStepTemplates.map(template => <Btn key={template.name} disabled={draft.steps.length >= 50} onClick={() => { const id = crypto.randomUUID(); setDraft({ ...draft, steps: [...draft.steps, { ...template, id, inputs: [], approvalRequired: true, onReject: id }] }); setOpenStep(id) }}>Thêm {template.name.toLocaleLowerCase('vi')}</Btn>)}</div></div>}
+          <ol className="grid gap-4 border-l-2 border-accent ml-3 pl-4 min-w-0">{draft.steps.map((step, index) => <li key={step.id} data-step-index={index} className={`border border-line rounded-r bg-white p-3 grid gap-3 min-w-0 ${dragging ? 'select-none' : ''}`}>
             <div className="flex gap-3 items-start"><span aria-hidden="true" className="text-accent">{symbols[step.kind]}</span><div className="min-w-0"><h2 className="text-sm break-words">{index + 1}. {step.name}</h2><p className="text-xs text-ink-3">{kinds[step.kind]} · {step.slaHours} giờ · {step.approvalRequired ? 'Có cổng duyệt' : 'Không cần duyệt kết quả AI'}</p></div></div>
-            {!preview && <div className="flex gap-2 flex-wrap"><Btn aria-expanded={openStep === step.id} aria-controls={`edit-${step.id}`} onClick={() => setOpenStep(openStep === step.id ? null : step.id)}>Chỉnh bước</Btn><Btn aria-label={`Đưa ${step.name} lên`} disabled={!index} onClick={() => reorder(index, -1)}>Lên</Btn><Btn aria-label={`Đưa ${step.name} xuống`} disabled={index === draft.steps.length - 1} onClick={() => reorder(index, 1)}>Xuống</Btn>
+            {!preview && <div className="flex gap-2 flex-wrap"><button type="button" className="min-h-11 px-3 border border-line rounded-r touch-none focus-visible:ring-2 focus-visible:ring-accent" aria-label={`Kéo đổi thứ tự ${step.name}; dùng phím mũi tên lên xuống`} onPointerDown={e => { if (e.button !== 0) return; drag.current = index; setDragging(true); e.currentTarget.setPointerCapture?.(e.pointerId) }} onPointerCancel={() => { drag.current = null; setDragging(false) }} onPointerUp={e => {
+              const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-step-index]')
+              const to = target ? Number(target.dataset.stepIndex) : NaN
+              if (drag.current !== null && Number.isInteger(to)) reorder(drag.current, to - drag.current)
+              drag.current = null; setDragging(false)
+            }} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); reorder(index, e.key === 'ArrowUp' ? -1 : 1) } }}>Kéo bước</button><Btn aria-expanded={openStep === step.id} aria-controls={`edit-${step.id}`} onClick={() => setOpenStep(openStep === step.id ? null : step.id)}>Chỉnh bước</Btn><Btn aria-label={`Đưa ${step.name} lên`} disabled={!index} onClick={() => reorder(index, -1)}>Lên</Btn><Btn aria-label={`Đưa ${step.name} xuống`} disabled={index === draft.steps.length - 1} onClick={() => reorder(index, 1)}>Xuống</Btn>
               <Btn disabled={draft.steps.length >= 50} onClick={() => { const copy = { ...structuredClone(step), id: crypto.randomUUID(), name: `${step.name} (bản sao)` }; const steps = [...draft.steps]; steps.splice(index + 1, 0, copy); setDraft({ ...draft, steps: normalize(steps) }); setOpenStep(copy.id) }}>Nhân bản</Btn>
               <Btn disabled={draft.steps.length === 1} onClick={() => { if (window.confirm(`Xóa bước ${step.name}?`)) setDraft({ ...draft, steps: normalize(draft.steps.filter(s => s.id !== step.id)), rules: draft.rules?.filter(rule => rule.stepId !== step.id) }) }}>Xóa bước</Btn></div>}
             {!preview && openStep === step.id && <section id={`edit-${step.id}`} aria-label={`Chỉnh ${step.name}`} className="grid gap-3 border-t border-line pt-3 min-w-0">
@@ -120,8 +129,11 @@ export default function Workflows() {
               <fieldset><legend className="text-sm">Tự động hóa</legend>{(Object.keys(ruleLabels) as WorkflowRule['action'][]).map(action => {
                 const checked = draft.rules?.some(rule => rule.stepId === step.id && rule.action === action) ?? false
                 const next = draft.steps[index + 1]
-                return <label key={action} className="min-h-11 flex gap-2 items-center text-sm"><input type="checkbox" disabled={action === 'auto_start_next' && next?.kind !== 'agent'} checked={checked} onChange={e => setDraft({ ...draft, rules: e.target.checked ? [...draft.rules ?? [], { id: crypto.randomUUID(), stepId: step.id, action, event: action === 'escalate' ? 'overdue' : 'completed' }] : draft.rules?.filter(rule => rule.stepId !== step.id || rule.action !== action) })} />{ruleLabels[action]}</label>
-              })}<p className="text-xs text-ink-3">Thông báo đi qua outbox và tùy chọn nhận tin hiện có. Tự chạy chỉ khi người xử lý có quyền chạy agent; không vượt cổng duyệt.</p></fieldset>
+                return <label key={action} className="min-h-11 flex gap-2 items-center text-sm"><input type="checkbox" disabled={action === 'auto_start_next' && next?.kind !== 'agent'} checked={checked} onChange={e => setDraft({ ...draft, rules: e.target.checked ? [...draft.rules ?? [], { id: crypto.randomUUID(), stepId: step.id, action, ...(action === 'assign_reviewer' ? { reviewerId: data.reviewers?.[0]?.id } : {}), ...(action === 'notify_customer_template' ? { templateEvent: 'workflow_waiting' as const } : {}), event: action === 'escalate' ? 'overdue' : 'completed' }] : draft.rules?.filter(rule => rule.stepId !== step.id || rule.action !== action) })} />{ruleLabels[action]}</label>
+              })}
+              {(draft.rules ?? []).filter(r => r.stepId === step.id && r.action === 'assign_reviewer').map(rule => <label key={rule.id} className="grid gap-1">Người duyệt quy trình<select required className={inputClass} value={rule.reviewerId ?? ''} onChange={e => setDraft({ ...draft, rules: draft.rules?.map(r => r.id === rule.id ? { ...r, reviewerId: e.target.value } : r) })}><option value="">Chọn người duyệt</option>{data.reviewers?.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>)}
+              {(draft.rules ?? []).filter(r => r.stepId === step.id && r.action === 'notify_customer_template').map(rule => <label key={rule.id} className="grid gap-1">Mẫu gửi khách<select required className={inputClass} value={rule.templateEvent ?? 'workflow_waiting'} onChange={e => setDraft({ ...draft, rules: draft.rules?.map(r => r.id === rule.id ? { ...r, templateEvent: e.target.value as WorkflowRule['templateEvent'] } : r) })}><option value="workflow_waiting">Cập nhật tiến độ</option><option value="draft_pending">Bản nháp chờ duyệt</option><option value="revision_requested">Đã ghi nhận yêu cầu sửa</option><option value="deposit_confirmed">Đã xác nhận cọc</option><option value="order_completed">Hoàn tất đơn</option></select></label>)}
+              <p className="text-xs text-ink-3">Thông báo đi qua outbox và tùy chọn nhận tin hiện có. Tự chạy chỉ khi người xử lý có quyền chạy agent; không vượt cổng duyệt.</p></fieldset>
               <Btn onClick={() => setOpenStep(null)}>Đóng chỉnh bước</Btn>
             </section>}
           </li>)}</ol>

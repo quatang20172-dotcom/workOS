@@ -1,3 +1,4 @@
+import { pipelineCalendar, pipelineCsv, type PipelineMode } from '../../lib/pipeline-view'
 import { useEffect, useState } from 'react'
 import { getPipeline } from '@/workos/actions/pipeline'
 import { commandOrderWorkflow, initializeOrderWorkflow } from '@/workos/actions/workflow'
@@ -30,14 +31,20 @@ export default function Pipeline({ production = false }: { production?: boolean 
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(Date.now())
+  const storageKey = `workos:pipeline:v2:${production ? 'production' : 'sales'}`
+  const [mode, setMode] = useState<PipelineMode>('board')
   const [filters, setFilters] = useState(() => {
     const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
-    return { search: params.get('q') ?? '', service: params.get('service') ?? '', assignee: params.get('assignee') ?? '', date: params.get('date') ?? '', stage: params.get('stage') ?? '' }
+    let saved: Record<string, string> = {}
+    try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {} } catch { /* Storage is optional. */ }
+    return { search: params.get('q') ?? '', service: params.get('service') ?? (typeof saved.service === 'string' ? saved.service : ''), assignee: params.get('assignee') ?? (typeof saved.assignee === 'string' ? saved.assignee : ''), date: params.get('date') ?? (typeof saved.date === 'string' ? saved.date : ''), stage: params.get('stage') ?? (typeof saved.stage === 'string' ? saved.stage : '') }
   })
+  const [draftCard, setDraftCard] = useState<PipelineCard | null>(null)
   const [selection, setSelection] = useState<{ card: PipelineCard; command: Command } | null>(null)
   const [reason, setReason] = useState('')
   function filter(change: Partial<typeof filters>) {
     const next = { ...filters, ...change }; setFilters(next)
+    try { const { search: _search, ...saved } = next; localStorage.setItem(storageKey, JSON.stringify(saved)) } catch { /* Storage is optional. */ }
     const params = new URLSearchParams()
     Object.entries(next).forEach(([key, value]) => { if (value) params.set(key === 'search' ? 'q' : key, value) })
     window.history.replaceState(null, '', window.location.hash.split('?')[0] + (params.size ? '?' + params.toString() : ''))
@@ -71,13 +78,21 @@ export default function Pipeline({ production = false }: { production?: boolean 
   const groupOf = (card: PipelineCard) => production ? card.group : card.stage
   const services = [...new Map(source.map(card => [card.service, card.serviceName])).entries()]
   const assignees = [...new Map(source.filter(card => card.assignee).map(card => [card.assignee, card.assigneeName])).entries()]
+  const visible = cards.filter(card => !filters.stage || groupOf(card) === filters.stage)
+  function exportCsv() {
+    const ordered = mode === 'calendar' ? pipelineCalendar(visible).flatMap(([, list]) => list) : visible
+    const url = URL.createObjectURL(new Blob(['\ufeff' + pipelineCsv(ordered)], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a'); link.href = url; link.download = 'pipeline.csv'; link.click(); URL.revokeObjectURL(url)
+  }
   function renderCard(card: PipelineCard) {
+    const age = production ? card.ageDays : card.commercialAgeDays ?? card.ageDays
+    const estimated = production ? card.ageEstimated : card.commercialAgeEstimated ?? card.ageEstimated
     const commands = data ? actions(card, data) : []
     const due = card.dueAt ? Date.parse(card.dueAt) : null
     return <article key={card.id} className="bg-white border border-line rounded-r p-3 grid gap-2 min-w-0 break-words" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 210px' }}>
-      <a href={card.href} className="grid gap-1 min-h-11 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"><span className="text-xs text-ink-3">{card.code}</span><h3 className="text-sm font-medium">{card.brand || card.serviceName}</h3><span className="text-xs">{card.serviceName}</span></a>
+      {card.draftBrief !== undefined ? <button type="button" onClick={() => setDraftCard(card)} className="grid gap-1 text-left min-h-11 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"><span className="text-xs">{card.code}</span><h3 className="text-sm font-medium">{card.brand}</h3><span className="text-xs">{card.serviceName} · Xem brief</span></button> : <a href={card.href} className="grid gap-1 min-h-11 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"><span className="text-xs text-ink-3">{card.code}</span><h3 className="text-sm font-medium">{card.brand || card.serviceName}</h3><span className="text-xs">{card.serviceName}</span></a>}
       <p className="tabular-nums text-sm">{vnd(card.value)}</p>
-      <p className="text-xs text-ink-3">{card.ageDays === null ? 'Chưa có mốc bắt đầu bước' : `${card.ageEstimated ? '≈ ' : ''}${card.ageDays} ngày${card.ageEstimated ? ' từ cập nhật gần nhất' : ' ở bước này'}`}</p>
+      <p className="text-xs text-ink-3">{age === null ? 'Chưa có mốc bắt đầu bước' : `${estimated ? '≈ ' : ''}${age} ngày${estimated ? ' từ cập nhật gần nhất' : ' ở bước này'}`}</p>
       {production && <>
         <p className="text-xs">Phụ trách: {card.workflow?.owner ?? card.assigneeName}</p>
         {card.workflow && <p className="text-xs">{card.workflow.kind === 'agent' ? 'AgentRun · ' : ''}{workflowStatusLabels[card.workflow.status]}{card.workflow.approval ? ' · Cần duyệt' : ''}</p>}
@@ -99,19 +114,29 @@ export default function Pipeline({ production = false }: { production?: boolean 
       <label className="grid gap-1 text-sm">Người phụ trách<select className={control} value={filters.assignee} onChange={e => filter({ assignee: e.target.value })}><option value="">Mọi người</option><option value="_none">Chưa phân công</option>{assignees.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="grid gap-1 text-sm">Tạo từ ngày (giờ Việt Nam)<input name="pipeline-date" type="date" className={control} value={filters.date} onChange={e => filter({ date: e.target.value })} /></label>
     </div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Dạng xem pipeline">
+      {(['board', 'list', 'calendar'] as const).map(value => <Btn key={value} aria-pressed={mode === value} onClick={() => setMode(value)}>{{ board: 'Board', list: 'Danh sách', calendar: 'Lịch' }[value]}</Btn>)}
+      <Btn disabled={!visible.length} onClick={exportCsv}>Xuất CSV dạng xem hiện tại</Btn>
+    </div>
+    <label className="grid gap-1 text-sm">Giai đoạn<select className={control} value={filters.stage} onChange={e => filter({ stage: e.target.value })}><option value="">Tất cả</option>{groups.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}</select></label>
+    {mode === 'list' && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visible.map(renderCard)}</div>}
+    {mode === 'calendar' && <section aria-label="Lịch theo hạn, giờ Việt Nam" className="grid gap-4">{pipelineCalendar(visible).map(([day, list]) => <section key={day} className="grid gap-2"><h2 className="text-sm">{day}</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.map(renderCard)}</div></section>)}</section>}
+    {mode === 'board' && <>
     <div aria-label="Chọn giai đoạn" className="flex gap-2 overflow-x-auto pb-2 md:hidden">
       <Btn aria-pressed={!filters.stage} onClick={() => filter({ stage: '' })}>Tất cả</Btn>
       {groups.map(group => <Btn key={group.id} className="shrink-0" aria-pressed={filters.stage === group.id} onClick={() => filter({ stage: group.id })}>{group.label} ({cards.filter(card => groupOf(card) === group.id).length}) · {vnd(cards.filter(card => groupOf(card) === group.id).reduce((sum, card) => sum + card.value, 0))}</Btn>)}
     </div>
     <div className="grid gap-3 md:hidden">{cards.filter(card => !filters.stage || groupOf(card) === filters.stage).map(renderCard)}</div>
     <div className="hidden md:grid md:grid-flow-col md:auto-cols-[minmax(250px,1fr)] gap-3 overflow-x-auto pb-3 items-start">
-      {groups.map(group => {
+      {groups.filter(g => !filters.stage || g.id === filters.stage).map(group => {
         const list = cards.filter(card => groupOf(card) === group.id)
         return <section key={group.id} className="grid gap-2 p-2 border border-line bg-side rounded-r min-w-0"><h2 className="text-sm px-1 break-words">{group.label} · {list.length}</h2><p className="text-xs px-1 tabular-nums">{vnd(list.reduce((sum, card) => sum + card.value, 0))}</p>{list.map(renderCard)}{!list.length && <p className="text-xs text-ink-3 p-3">Chưa có mục ở giai đoạn này.</p>}</section>
       })}
     </div>
-    {!loading && !cards.length && <p className="text-sm">Chưa có mục phù hợp. Bạn hãy bỏ bộ lọc hoặc mở báo giá để bắt đầu.</p>}
-    {!production && <p className="text-xs text-ink-3">Yêu cầu mới sẽ hiện khi có báo giá nháp; dữ liệu hiện chỉ lưu báo giá đã gửi. Tuổi có dấu ≈ dùng lần cập nhật gần nhất, chưa phải lịch sử chuyển stage.</p>}
+    </>}
+    {!loading && !visible.length && <p className="text-sm">Chưa có mục phù hợp. Bạn hãy bỏ bộ lọc hoặc mở báo giá để bắt đầu.</p>}
+    {!production && <p className="text-xs text-ink-3">Yêu cầu mới gồm công việc qua chat đang chờ tiếp nhận (cần quyền hội thoại và agent). Brief nháp chỉ hiện khi bạn khách chủ động chia sẻ với Studio; nháp riêng trên thiết bị không được gửi. Dấu ≈ là tuổi ước tính khi thiếu lịch sử chuyển giai đoạn.</p>}
+    {draftCard && <Modal title="Brief nháp đã chia sẻ" onClose={() => setDraftCard(null)}><h2>{draftCard.brand} · {draftCard.serviceName}</h2><p className="text-sm text-ink-3">Brief chưa hoàn tất; chưa có báo giá hay cam kết sản xuất.</p><p className="text-sm whitespace-pre-wrap break-words">{draftCard.draftBrief}</p><Btn onClick={() => setDraftCard(null)}>Đóng brief</Btn></Modal>}
     {selection && data && <Modal title={`Chuyển bước · ${selection.card.code}`} onClose={() => { if (!busy) setSelection(null) }}>
       <label className="grid gap-1 text-sm">Thao tác<select disabled={busy} className={control} value={selection.command} onChange={e => setSelection({ ...selection, command: e.target.value as Command })}>{actions(selection.card, data).map(command => <option key={command} value={command}>{commandLabels[command]}</option>)}</select></label>
       <p className="text-sm mt-3">Bạn xác nhận {commandLabels[selection.command].toLocaleLowerCase('vi')}? Server sẽ kiểm tra lại quyền và phiên bản trước khi xử lý.</p>

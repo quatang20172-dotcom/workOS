@@ -1,3 +1,4 @@
+import { readWorkflowDocument, serializeWorkflow, writeWorkflowDocument } from '../collections/workflow-storage.server'
 import { z } from 'zod'
 import { briefFormSchema } from '@/workos/lib/brief-form'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -41,4 +42,25 @@ export async function getBriefMediaUrl(orderCode: string, mediaId: string) {
   const asset = await payload.findByID({ collection: 'brief-media', id: mediaId, overrideAccess: true, depth: 0 }) as { customer: string; storagePath: string }
   if (asset.customer !== String(order.customer)) throw new APIError('Không tìm thấy tệp.', 404)
   return { url: await payload.signedUrl(asset.storagePath, 300) }
+}
+
+/** Explicit sharing only; local autosave never calls this action. No quote or execution is created. */
+export async function shareBriefDraft(input: unknown) {
+  const user = await appAuth.currentUser()
+  if (!user || user.active === false || user.collection !== 'users' || user.role !== 'customer') throw new APIError('Bạn cần đăng nhập bằng tài khoản khách hàng.', 403)
+  await brandActor(user.id, true)
+  const value = z.object({ serviceCode: z.string().trim().min(1).max(100), code: z.string().max(100), brand: z.string().trim().max(160), brief: z.string().max(16000), active: z.boolean() }).strict().parse(input)
+  const payload = await getPayloadClient()
+  const services = await payload.find({ collection: 'services', where: { code: { equals: value.serviceCode } }, overrideAccess: true, depth: 0, limit: 1 })
+  const service = services.docs.find(s => s.code === value.serviceCode)
+  if (!service || value.active && !service.active) throw new APIError('Dịch vụ không còn khả dụng.', 400)
+  if (value.active && (!value.brand || !value.brief.trim())) throw new APIError('Bạn hãy nhập thương hiệu và ít nhất một nội dung brief trước khi chia sẻ.', 400)
+  await serializeWorkflow(async () => {
+    const id = `brief:${user.id}:${service.id}`
+    const previous = await readWorkflowDocument(id)
+    await writeWorkflowDocument(id, previous, { kind: 'shared_brief', customer: user.id, service: service.id, code: value.code,
+      brand: value.active ? value.brand : '', brief: value.active ? value.brief : '', active: value.active,
+      createdAt: previous?.active ? previous.createdAt : new Date().toISOString(), updatedAt: new Date().toISOString() })
+  })
+  return { ok: true }
 }

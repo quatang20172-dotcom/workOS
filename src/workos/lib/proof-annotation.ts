@@ -1,6 +1,7 @@
 export type ProofPreset = 'desktop' | 'tablet' | 'mobile'
 export const proofWidths: Record<ProofPreset, number> = { desktop: 1280, tablet: 768, mobile: 360 }
 export type ProofContext = {
+  shape?: ProofShape
   pageUrl?: string
   preset: ProofPreset
   viewportWidth: number
@@ -24,4 +25,34 @@ export const matchesThreadFilter = (status: string | undefined, filter: 'all' | 
 export const canChangeClientThread = (before: string, after: string) => (after === 'resolved' && before !== 'resolved') || (before === 'resolved' && after === 'open') || (before === 'confirming' && after === 'open')
 export function revisionAnnotations<T extends { text: string; region?: { x: number; y: number; width: number; height: number } }>(items: T[]) {
   return items.filter(a => a.text.trim()).map(a => ({ ...a, text: a.text.trim(), region: a.region ? { width: a.region.width, height: a.region.height } : undefined }))
+}
+
+export const proofColors = ['#2563eb', '#dc2626', '#15803d', '#9333ea', '#b45309'] as const
+export type ProofShape = {
+  tool: 'arrow' | 'pen' | 'text' | 'highlight'
+  color: string
+  stroke: number
+  points: { x: number; y: number }[]
+  label?: string
+}
+export function validProofShape(value: unknown): value is ProofShape {
+  if (!value || typeof value !== 'object') return false
+  const s = value as ProofShape
+  return ['arrow', 'pen', 'text', 'highlight'].includes(s.tool)
+    && proofColors.some(c => c === s.color) && [1, 2, 4, 8].includes(s.stroke)
+    && Array.isArray(s.points) && s.points.length >= 1 && s.points.length <= 500
+    && s.points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100)
+    && (s.tool !== 'text' || (typeof s.label === 'string' && s.label.trim().length > 0 && s.label.length <= 200))
+}
+// Quadratic midpoints smooth sampled pointer input; no raw SVG is persisted.
+export function proofPath(points: ProofShape['points']) {
+  if (!points.length) return ''
+  const n = (v: number) => Number(percent(v).toFixed(3))
+  let d = `M ${n(points[0].x)} ${n(points[0].y)}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i], b = points[i + 1]
+    d += ` Q ${n(a.x)} ${n(a.y)} ${n((a.x + b.x) / 2)} ${n((a.y + b.y) / 2)}`
+  }
+  const last = points[points.length - 1]
+  return `${d} L ${n(last.x)} ${n(last.y)}`
 }

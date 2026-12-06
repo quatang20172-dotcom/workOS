@@ -1,3 +1,4 @@
+import { PipelineFunnel } from '../../components/PipelineFunnel'
 import FeedbackReport from '../../components/FeedbackReport'
 import { OperationsReport } from '../../components/OperationsReport'
 import { useState } from 'react'
@@ -44,6 +45,7 @@ export default function Reports() {
       <div className="flex items-center gap-1 border border-line rounded-r p-1 self-start" role="group" aria-label="Khoảng thời gian báo cáo">
         {([7, 30, 90, 0] as const).map((d) => <button key={d} type="button" aria-pressed={period === d} onClick={() => setPeriod(d)} className={`min-h-8 px-3 rounded-r text-[13px] ${period === d ? 'bg-ink text-white font-medium' : 'text-ink-2 hover:bg-soft'}`}>{d ? `${d} ngày` : 'Toàn bộ'}</button>)}
       </div>
+      <PipelineFunnel since={since} />
       <OperationsReport />
       <FeedbackReport since={since} />
       <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Ngưỡng 1 tỷ/năm (HKD)</h2><p className="text-sm">{vnd(db.payments.filter(p => p.status === 'paid' && p.paidAt && new Date(p.paidAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4)).reduce((n, p) => n + p.amount, 0))} / {vnd(1_000_000_000)}</p><p className="text-xs text-ink-3">Tiền đã thu trong năm theo giờ Việt Nam; số tham khảo để theo dõi mô hình thuế.</p></section>

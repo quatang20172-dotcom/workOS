@@ -1,3 +1,4 @@
+import { reconcileWorkflowAutomations } from './collections/workflow-automation.server'
 import { workflowNotificationCandidates } from './collections/workflow-notification-policy'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { getBackendAdmin, isLocalBackendMode } from './local-backend.server'
@@ -19,7 +20,7 @@ async function readSources() {
   const [quotes, orders, rounds] = await Promise.all([rows('quotes'), rows('orders'), rows('review-rounds')])
   const [workflows, users] = await Promise.all([rows('workflows'), rows('users')])
   const now = Date.now()
-  return [...notificationCandidates(quotes, orders, rounds, now), ...workflowNotificationCandidates(workflows, orders, users, now)]
+  return [...notificationCandidates(quotes, orders, rounds, now), ...workflowNotificationCandidates(await reconcileWorkflowAutomations(workflows, orders, users, now), orders, users, now)]
 }
 export async function outboxSettings(): Promise<OutboxSettings> {
   const global = await (await getPayloadClient()).findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })

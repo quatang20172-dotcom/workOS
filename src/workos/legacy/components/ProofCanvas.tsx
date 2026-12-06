@@ -1,6 +1,7 @@
+import { ProofShape } from './ProofShape'
 import { getOrderAssetUrl } from '@/workos/actions/delivery'
 import { useEffect, useRef, useState } from 'react'
-import { percent, proofBox, proofFallback, proofPoint, proofUrl, proofWidths, type ProofContext, type ProofPreset } from '@/workos/lib/proof-annotation'
+import { validProofShape, proofColors, type ProofShape as Shape, percent, proofBox, proofFallback, proofPoint, proofUrl, proofWidths, type ProofContext, type ProofPreset } from '@/workos/lib/proof-annotation'
 
 type Point = { x: number; y: number }
 type Pin = Point & { id: number; text: string; region?: Point & { width: number; height: number }; proof?: ProofContext }
@@ -18,7 +19,21 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
   const [frameState, setFrameState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [screenshot, setScreenshot] = useState('')
   const [error, setError] = useState('')
-  const [mode, setMode] = useState<'browse' | 'pin' | 'region'>('pin')
+  const [mode, setMode] = useState<'browse' | 'pin' | 'region' | Shape['tool']>('pin')
+  const [color, setColor] = useState<string>(proofColors[0])
+  const [stroke, setStroke] = useState(2)
+  const [labelText, setLabelText] = useState('')
+  const [samples, setSamples] = useState<Point[]>([])
+  const [draft, setDraft] = useState<Shape | null>(null)
+  const [undo, setUndo] = useState<(Shape | null)[]>([])
+  const [redo, setRedo] = useState<(Shape | null)[]>([])
+  const drawing = ['arrow', 'pen', 'text', 'highlight'].includes(mode)
+  const remember = (shape: Shape | null) => { setUndo(v => [...v.slice(-49), draft]); setRedo([]); setDraft(shape) }
+  const makeShape = (points: Point[]): Shape => ({ tool: mode as Shape['tool'], color, stroke, points, ...(mode === 'text' ? { label: labelText.trim() } : {}) })
+  const commitShape = () => {
+    if (!draft || !canAdd || (draft.tool === 'text' && !draft.label)) return
+    onAdd?.(draft.points[0], undefined, { ...context, shape: draft }); setDraft(null); setUndo([]); setRedo([])
+  }
   const [zoom, setZoom] = useState(1)
   const [point, setPoint] = useState<Point>({ x: 50, y: 50 })
   const [start, setStart] = useState<Point | null>(null)
@@ -51,24 +66,39 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
       }} /></label>}
     </>}
     <div className="flex flex-wrap gap-2" role="group" aria-label="Công cụ annotation">
-      {(website ? ['browse', 'pin', 'region'] as const : ['pin', 'region'] as const).map(m => <button type="button" key={m} className={button} aria-pressed={mode === m} onClick={() => setMode(m)}>{{ browse: 'Tương tác trang', pin: 'Ghim', region: 'Khoanh vùng' }[m]}</button>)}
+      {(website ? ['browse', 'pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const : ['pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const).map(m => <button type="button" key={m} className={button} aria-pressed={mode === m} disabled={readOnly && m !== 'browse'} onClick={() => { setMode(m); setDraft(null); setSamples([]); setUndo([]); setRedo([]) }}>{{ browse: 'Tương tác trang', pin: 'Ghim', region: 'Khung chữ nhật', arrow: 'Mũi tên', pen: 'Vẽ tay', text: 'Chữ', highlight: 'Tô sáng' }[m]}</button>)}
       {website && <label className="grid text-xs">Thiết bị<select className={button} value={preset} onChange={e => setPreset(e.target.value as ProofPreset)}>{Object.keys(proofWidths).map(p => <option key={p} value={p}>{p} · {proofWidths[p as ProofPreset]}px</option>)}</select></label>}
       {!website && <label className="grid text-xs">Thu phóng<select className={button} value={zoom} onChange={e => setZoom(Number(e.target.value))}>{[1, 1.5, 2, 3].map(z => <option key={z} value={z}>{z * 100}%</option>)}</select></label>}
     </div>
+    {!readOnly && drawing && <div className="flex flex-wrap gap-2 items-end" role="group" aria-label="Kiểu nét vẽ">
+      <label className="grid text-xs">Màu<select className={button} value={color} onChange={e => setColor(e.target.value)}>{proofColors.map((c, i) => <option key={c} value={c}>{['Xanh dương', 'Đỏ', 'Xanh lá', 'Tím', 'Nâu vàng'][i]}</option>)}</select></label>
+      <label className="grid text-xs">Độ dày<select className={button} value={stroke} onChange={e => setStroke(Number(e.target.value))}>{[1, 2, 4, 8].map(w => <option key={w}>{w}</option>)}</select></label>
+      {mode === 'text' && <label className="grid text-xs">Nhãn chữ<input className={button} maxLength={200} value={labelText} onChange={e => setLabelText(e.target.value)} /></label>}
+      <button type="button" className={button} disabled={!undo.length} onClick={() => { setRedo(v => [...v, draft]); setDraft(undo[undo.length - 1]); setUndo(v => v.slice(0, -1)) }}>Hoàn tác</button>
+      <button type="button" className={button} disabled={!redo.length} onClick={() => { setUndo(v => [...v, draft]); setDraft(redo[redo.length - 1]); setRedo(v => v.slice(0, -1)) }}>Làm lại</button>
+      <button type="button" className={button} disabled={!draft} onClick={() => remember(null)}>Xóa nét</button>
+      <button type="button" className={button} disabled={!draft || (draft.tool === 'text' && !draft.label)} onClick={commitShape}>Gắn nét vào trao đổi</button>
+      <p className="text-xs w-full" role="status">Hoàn tác áp dụng cho nét nháp trước khi gắn vào trao đổi. Bạn có thể dùng X/Y và Thêm ghi chú để tạo nét bằng bàn phím.</p>
+    </div>}
     <div className="overflow-auto max-w-full border border-line rounded-r2">
       <div style={{ width: website ? proofWidths[preset] : `${zoom * 100}%`, minWidth: website ? proofWidths[preset] : undefined }}>
-        <div ref={surface} className={`relative ${website && !src ? 'h-[600px]' : ''}`} style={{ touchAction: mode === 'region' ? 'none' : 'pan-x pan-y pinch-zoom' }}
-          onPointerDown={e => { if ((e.target as HTMLElement).closest('button') || mode === 'browse' || !canAdd) return; pointers.current.add(e.pointerId); if (pointers.current.size > 1) { cancelled.current = true; setStart(null); return }; cancelled.current = false; setStart(locate(e)); setEnd(locate(e)); e.currentTarget.setPointerCapture(e.pointerId) }}
-          onPointerMove={e => { if (start && mode === 'region') setEnd(locate(e)) }}
+        <div ref={surface} className={`relative ${website && !src ? 'h-[600px]' : ''}`} style={{ touchAction: (mode === 'region' || drawing) ? 'none' : 'pan-x pan-y pinch-zoom' }}
+          onPointerDown={e => { if ((e.target as HTMLElement).closest('button') || mode === 'browse' || !canAdd) return; pointers.current.add(e.pointerId); if (pointers.current.size > 1) { cancelled.current = true; setStart(null); return }; cancelled.current = false; setStart(locate(e)); setEnd(locate(e)); setSamples([locate(e)]); e.currentTarget.setPointerCapture(e.pointerId) }}
+          onPointerMove={e => { if (start) { setEnd(locate(e)); if (drawing) setSamples(v => v.length < 499 ? [...v, locate(e)] : v) } }}
           onPointerCancel={() => { pointers.current.clear(); cancelled.current = true; setStart(null); setEnd(null) }}
-          onPointerUp={e => { pointers.current.delete(e.pointerId); if (cancelled.current || !start || !canAdd) { setStart(null); return }; const p = locate(e); if (mode === 'region') { const box = proofBox(start, p); if (box.width > 1 && box.height > 1) onAdd?.(box, box, context) } else if (Math.abs(p.x - start.x) < 2 && Math.abs(p.y - start.y) < 2) onAdd?.(p, undefined, context); setStart(null); setEnd(null) }}>
+          onPointerUp={e => { pointers.current.delete(e.pointerId); if (cancelled.current || !start || !canAdd) { setStart(null); return }; const p = locate(e); if (drawing) { remember(makeShape(mode === 'text' ? [start] : mode === 'arrow' ? [start, p] : [...samples, p])); setSamples([]) } else if (mode === 'region') { const box = proofBox(start, p); if (box.width > 1 && box.height > 1) onAdd?.(box, box, context) } else if (Math.abs(p.x - start.x) < 2 && Math.abs(p.y - start.y) < 2) onAdd?.(p, undefined, context); setStart(null); setEnd(null) }}>
           {src ? <img src={src} alt={label} draggable={false} className="w-full h-auto block" onError={() => setError('Không tải được ảnh. Bạn tải lại tệp xem trước.')} /> : website && pageUrl && !useScreenshot ? <iframe key={`${pageUrl}:${preset}`} title={label} src={pageUrl} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className={`w-full h-[600px] ${mode === 'browse' ? '' : 'pointer-events-none'}`} onLoad={() => setFrameState('loaded')} onError={() => setFrameState('error')} /> : <p className="p-4 text-sm">{website ? 'Bạn mở URL hoặc chọn ảnh chụp để thêm ghi chú.' : 'Chưa có ảnh xem trước.'}</p>}
+          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none">
+            {visible.map(p => validProofShape(p.proof?.shape) ? <ProofShape key={p.id} shape={p.proof!.shape!} /> : null)}
+            {draft && <ProofShape shape={draft} />}
+            {drawing && start && end && <ProofShape shape={makeShape(mode === 'text' ? [start] : mode === 'arrow' ? [start, end] : samples)} />}
+          </svg>
           {visible.map((p, i) => <button type="button" key={p.id} aria-label={`Ghim ${i + 1}: ${p.text || 'Chưa có nội dung'}`} aria-pressed={active === p.id} onClick={e => { e.stopPropagation(); onSelect(p.id) }} className={`absolute min-h-11 min-w-11 border-2 rounded-r text-white focus-visible:ring-2 focus-visible:ring-ink ${active === p.id ? 'bg-ink/80 border-ink' : 'bg-accent/80 border-white'}`} style={p.region ? { left: `${p.x}%`, top: `${p.y}%`, width: `${p.region.width}%`, height: `${p.region.height}%` } : { left: `${p.x}%`, top: `${p.y}%`, transform: 'translate(-50%, -50%)' }}>{i + 1}</button>)}
           {start && end && mode === 'region' && <span className="absolute border-2 border-accent pointer-events-none" style={{ left: `${proofBox(start, end).x}%`, top: `${proofBox(start, end).y}%`, width: `${proofBox(start, end).width}%`, height: `${proofBox(start, end).height}%` }} />}
         </div>
       </div>
     </div>
-    {!readOnly && <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); if (canAdd) onAdd?.(point, mode === 'region' ? { ...point, width: Math.min(20, 100 - point.x), height: Math.min(20, 100 - point.y) } : undefined, context) }}>
+    {!readOnly && <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); if (drawing && canAdd) { const shape = makeShape(mode === 'text' ? [point] : [point, { x: percent(point.x + 10), y: percent(point.y + 10) }]); if (shape.tool !== 'text' || shape.label) onAdd?.(point, undefined, { ...context, shape }); return }; if (canAdd) onAdd?.(point, mode === 'region' ? { ...point, width: Math.min(20, 100 - point.x), height: Math.min(20, 100 - point.y) } : undefined, context) }}>
       {(['x', 'y'] as const).map(axis => <label key={axis} className="grid gap-1 text-xs">{axis.toUpperCase()} (%)<input type="number" name={`proof-${axis}`} min={0} max={100} value={point[axis]} onChange={e => setPoint(p => ({ ...p, [axis]: percent(Number(e.target.value)) }))} className={`${button} w-24`} /></label>)}
       <button type="submit" className={button} disabled={!canAdd}>Thêm ghi chú</button>
     </form>}

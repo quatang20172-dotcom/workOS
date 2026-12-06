@@ -23,27 +23,46 @@ export function commercialStage(row: Row, quote = false): CommercialStage | null
   if (['accepted', 'completed'].includes(String(row.jobState)) && Number(row.paid) < Number(row.total)) return 'final'
   return row.status === 'active' ? 'production' : null
 }
+/** Stage entries are append-only server evidence inside the existing order events JSON. */
+export function commercialHistory(row: Row): { stage: CommercialStage; enteredAt: string }[] {
+  return (Array.isArray(row.events) ? row.events : []).filter((event): event is { stage: CommercialStage; enteredAt: string } =>
+    event?.kind === 'commercial_stage' && event.stage in commercialLabels && pipelineTime(event.enteredAt) !== null)
+    .map(event => ({ stage: event.stage, enteredAt: event.enteredAt }))
+}
+export function recordCommercialStage(original: Row | undefined, data: Row, now: string): unknown[] {
+  const previous = Array.isArray(original?.events) ? original.events : []
+  // Preserve server-owned stage evidence even when another action supplies its event snapshot.
+  const incoming = Array.isArray(data.events) ? data.events.filter(e => e?.kind !== 'commercial_stage') : previous.filter(e => e?.kind !== 'commercial_stage')
+  const history = previous.filter(e => e?.kind === 'commercial_stage')
+  const stage = commercialStage({ ...original, ...data })
+  if (stage && (!original || commercialStage(original) !== stage))
+    history.push({ kind: 'commercial_stage', stage, enteredAt: now, id: `stage:${stage}:${now}`, t: Date.parse(now), actor: 'system', internal: true, text: `Chuyển giai đoạn: ${commercialLabels[stage]}` })
+  return [...incoming, ...history]
+}
 export function pipelineTotals(cards: Pick<PipelineCard, 'stage' | 'value'>[]) {
   return Object.fromEntries(Object.keys(commercialLabels).map(stage => {
     const list = cards.filter(card => card.stage === stage)
     return [stage, { count: list.length, value: list.reduce((sum, card) => sum + card.value, 0) }]
   })) as Record<CommercialStage, { count: number; value: number }>
 }
-export function buildPipeline(orders: Row[], quotes: Row[], documents: Row[], services: Row[], staff: Row[], now: number, agentRuns: Row[] = []): PipelineCard[] {
+export function buildPipeline(orders: Row[], quotes: Row[], documents: Row[], services: Row[], staff: Row[], now: number, agentRuns: Row[] = [], requests: Row[] = []): PipelineCard[] {
   const result: PipelineCard[] = []
   const orderedQuotes = new Set(orders.map(o => ref(o.quote)).filter(Boolean))
   const orderIds = new Set(orders.map(o => String(o.id)))
   const base = (row: Row, stage: CommercialStage, quote: boolean): PipelineCard => {
     const service = services.find(s => s.id === ref(row.service))
     const assignee = ref(row.reviewer)
-    return { id: `${quote ? 'quote' : 'order'}:${row.id}`, code: String(row.code), brand: String(row.brand ?? ''),
+    const history = commercialHistory(row)
+    if (quote && pipelineTime(row.createdAt) !== null && !history.length) history.push({ stage: 'quoted', enteredAt: new Date(pipelineTime(row.createdAt)!).toISOString() })
+    const enteredAt = history.filter(e => e.stage === stage).at(-1)?.enteredAt
+    return { history, commercialAgeDays: agingDays(enteredAt ?? row.deliveredAt ?? row.updatedAt ?? row.createdAt, now), commercialAgeEstimated: !enteredAt, id: `${quote ? 'quote' : 'order'}:${row.id}`, code: String(row.code), brand: String(row.brand ?? ''),
       service: ref(row.service), serviceName: String(service?.name ?? service?.code ?? 'Dịch vụ'), assignee,
       assigneeName: String(staff.find(s => s.id === assignee)?.name ?? 'Chưa phân công'),
-      createdAt: pipelineTime(row.createdAt), ageDays: agingDays(quote ? row.createdAt : row.deliveredAt ?? row.updatedAt ?? row.createdAt, now),
-      ageEstimated: !quote && !row.deliveredAt, value: Math.max(0, Number.isFinite(Number(row.total)) ? Number(row.total) : 0), stage,
+      createdAt: pipelineTime(row.createdAt), ageDays: agingDays(enteredAt ?? (quote ? row.createdAt : row.deliveredAt ?? row.updatedAt ?? row.createdAt), now),
+      ageEstimated: !enteredAt, value: Math.max(0, Number.isFinite(Number(row.total)) ? Number(row.total) : 0), stage,
       href: `#/admin/${quote ? 'bao-gia' : 'viec'}/${encodeURIComponent(String(row.code))}`,
       production: !quote && !['awaiting_deposit', 'canceled', 'completed'].includes(String(row.status)) && !row.deliveredAt,
-      group: `status:${row.jobState}`, groupLabel: String(row.jobState ?? 'Chưa khởi tạo'), dueAt: null,
+      group: `status:${row.jobState}`, groupLabel: String(row.jobState ?? 'Chưa khởi tạo'), dueAt: typeof row.dueAt === 'string' ? row.dueAt : null,
       workflow: null, blocked: row.jobState === 'on_hold' || row.status !== 'active' && row.status !== 'awaiting_final' }
   }
   for (const quote of quotes) {
@@ -56,16 +75,23 @@ export function buildPipeline(orders: Row[], quotes: Row[], documents: Row[], se
     const stage = commercialStage(order)
     if (!stage) continue
     const card = base(order, stage, false)
+    const quote = quotes.find(q => String(q.id) === ref(order.quote))
+    const quotedAt = pipelineTime(quote?.createdAt)
+    if (quotedAt !== null && !card.history?.some(h => h.stage === 'quoted')) {
+      card.history = [{ stage: 'quoted', enteredAt: new Date(quotedAt).toISOString() }, ...card.history ?? []]
+      card.createdAt = quotedAt
+    }
     const document = documents.find(doc => ref(doc.order) === String(order.id))
     const parsed = workflowRunSchema.safeParse(document?.run)
     if (parsed.success) {
       const run = parsed.data
+      if (run.reviewer) { card.assignee = run.reviewer; card.assigneeName = String(staff.find(s => s.id === run.reviewer)?.name ?? 'Người duyệt quy trình') }
       const step = run.template.steps.find(s => s.id === run.currentStep)
       const attempt = latestStep(run)
       if (step && attempt) {
         card.group = `step:${run.template.id}:v${run.templateVersion}:${step.id}`; card.groupLabel = step.name
         card.dueAt = workflowDue(run)
-        card.ageDays = agingDays(attempt.startedAt, now); card.ageEstimated = false
+        card.ageDays = agingDays(attempt.enteredAt ?? attempt.startedAt ?? order.updatedAt, now); card.ageEstimated = !attempt.enteredAt && !attempt.startedAt
         const marker = attempt.executionKey ? `[workflow:${order.id}:${step.id}:${attempt.attempt}:${attempt.executionKey}]\n` : null
         const evidence = marker ? agentRuns.filter(item => ref(item.order) === String(order.id) && ref(item.agent) === step.agentId && String(item.input).includes(marker)) : []
         const agentStatus = evidence.length === 1 ? evidence[0].status : null
@@ -78,6 +104,27 @@ export function buildPipeline(orders: Row[], quotes: Row[], documents: Row[], se
       }
     }
     result.push(card)
+  }
+  for (const draft of documents) {
+    if (draft.kind !== 'shared_brief' || draft.active !== true || quotes.some(q => q.code === draft.code && ref(q.customer) === ref(draft.customer))) continue
+    const card = base(draft, 'new', true)
+    const customer = staff.find(u => u.id === ref(draft.customer))
+    result.push({ ...card, id: `brief:${draft.customer}:${draft.service}`, code: 'Brief nháp đã chia sẻ',
+      brand: String(draft.brand ?? customer?.name ?? ''), draftBrief: String(draft.brief ?? ''), href: '',
+      value: 0, blocked: true, production: false, ageDays: agingDays(draft.createdAt, now), ageEstimated: false,
+      commercialAgeDays: agingDays(draft.createdAt, now), commercialAgeEstimated: false,
+      history: typeof draft.createdAt === 'string' && pipelineTime(draft.createdAt) !== null ? [{ stage: 'new', enteredAt: draft.createdAt }] : [] })
+  }
+  for (const request of requests) {
+    if (request.status !== 'requested') continue
+    const customer = staff.find(user => user.id === ref(request.customer))
+    result.push({ ...base(request, 'new', true), id: `request:${request.id}`, code: String(request.title ?? 'Yêu cầu qua chat'),
+      brand: String(customer?.businessName ?? customer?.name ?? ''), value: 0, blocked: true,
+      serviceName: String(services.find(s => s.id === ref(request.service))?.name ?? request.serviceName ?? 'Công việc qua chat'),
+      href: `#/admin/hop-thu/${encodeURIComponent(ref(request.conversation))}/${encodeURIComponent(String(request.id))}`,
+      ageDays: agingDays(request.createdAt, now), ageEstimated: false,
+      commercialAgeDays: agingDays(request.createdAt, now), commercialAgeEstimated: false,
+      history: typeof request.createdAt === 'string' && pipelineTime(request.createdAt) !== null ? [{ stage: 'new', enteredAt: request.createdAt }] : [] })
   }
   return result
 }

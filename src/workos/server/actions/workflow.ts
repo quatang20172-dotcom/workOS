@@ -27,8 +27,9 @@ async function templates() {
 export async function getWorkflowTemplates() {
   const user = await identity()
   if (!canConfigure(user) && !hasStaffPermission(user, 'work.read')) throw new APIError('Bạn không có quyền xem quy trình.', 403)
-  const [stored, services, agents] = await Promise.all([templates(), rows('services'), rows('agent-configs')])
+  const [stored, services, agents, users] = await Promise.all([templates(), rows('services'), rows('agent-configs'), rows('users')])
   return {
+    reviewers: users.filter(u => u.active !== false && hasStaffPermission({ ...u, collection: 'users' }, 'approvals.manage')).map(u => ({ id: String(u.id), name: String(u.name ?? u.id) })),
     canConfigure: canConfigure(user), templates: latestTemplates(stored.versions), defaultTemplate: defaultWorkflow(),
     services: services.map(row => ({ id: String(row.id), name: String(row.name ?? row.code) })),
     agents: agents.filter(row => row.enabled).map(row => ({ id: String(row.id), name: String(row.name) })),
@@ -44,6 +45,9 @@ export async function saveWorkflowTemplate(input: unknown) {
     if (data.template.serviceIds.some(id => !services.some(row => row.id === id)) ||
       data.template.steps.some(step => step.agentId && !agents.some(row => row.id === step.agentId && row.enabled)))
       throw new APIError('Dịch vụ hoặc agent không hoạt động.', 400)
+    const users = await rows('users')
+    if (data.template.rules?.some(rule => rule.action === 'assign_reviewer' && !users.some(u => u.id === rule.reviewerId && u.active !== false && hasStaffPermission({ ...u, collection: 'users' }, 'approvals.manage'))))
+      throw new APIError('Người duyệt không hoạt động hoặc chưa có quyền duyệt.', 400)
     const next = nextTemplate(versions, data.template, data.expectedVersion)
     await writeWorkflowDocument('templates', doc, { versions: next })
   })
@@ -77,6 +81,7 @@ export async function getOrderWorkflow(code: string) {
   return {
     staff, canStart: actor.manage, canManage: actor.manage, canApprove: actor.approve,
     run: {
+      activity: staff ? run.activity ?? [] : [], reviewer: staff ? run.reviewer : undefined,
       templateName: staff ? run.template.name : 'Tiến độ của bạn', templateVersion: run.templateVersion, revision: run.revision, currentStep: run.currentStep,
       dueAt: workflowDue(run), overdue: workflowOverdue(run, Date.now()),
       steps: run.template.steps.map(step => ({
@@ -84,7 +89,7 @@ export async function getOrderWorkflow(code: string) {
         owner: step.kind === 'agent' ? String(agents.find(a => a.id === step.agentId)?.name ?? 'Trợ lý AI') : step.kind === 'customer_review' ? 'Khách hàng' : 'Studio',
       })),
       stepRuns: run.stepRuns.map(item => ({
-        agentVersion: staff ? item.agentVersion : undefined, rejectionReason: staff ? item.rejectionReason : undefined, stepId: item.stepId, attempt: item.attempt, status: item.status, startedAt: item.startedAt, finishedAt: item.finishedAt, actor: staff ? item.actor : undefined, cost: staff ? item.cost : undefined, costUnit: staff ? item.costUnit : undefined, costSource: staff ? item.costSource : undefined,
+        agentVersion: staff ? item.agentVersion : undefined, rejectionReason: staff ? item.rejectionReason : undefined, stepId: item.stepId, attempt: item.attempt, status: item.status, enteredAt: item.enteredAt, startedAt: item.startedAt, finishedAt: item.finishedAt, actor: staff ? item.actor : undefined, cost: staff ? item.cost : undefined, costUnit: staff ? item.costUnit : undefined, costSource: staff ? item.costSource : undefined,
         outputRef: staff ? item.outputRef : undefined, error: item.error ? 'Bước thất bại; Studio cần kiểm tra lượt chạy.' : undefined,
         output: staff && item.outputRef ? String(runs.find(r => r.id === item.outputRef)?.output ?? '').slice(0, 20000) : '',
       })),

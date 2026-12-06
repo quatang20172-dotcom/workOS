@@ -1,3 +1,4 @@
+import { recordCommercialStage } from './pipeline-policy'
 import { orderAiCap } from './brand-assistant-policy'
 import { feedbackInput } from './post-completion-policy'
 import { quoteBrand, digestForKit } from './brand-service.server'
@@ -121,6 +122,7 @@ export const Orders: CollectionConfig = {
           data.brandDigest = originalDoc?.brandDigest ?? ''
           data.brandSnapshot = originalDoc?.brandSnapshot ?? null
         }
+        data.events = recordCommercialStage(originalDoc, data, new Date().toISOString())
         return data
       },
     ],

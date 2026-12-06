@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listReviewParticipants, persistReviewBatch, replyManagedReview, setManagedReviewStatus } from '@/workos/actions/review'
+import { listReviewAgents, sendReviewToAgent, listReviewAgentReplies, approveReviewAgentReply, listReviewParticipants, persistReviewBatch, replyManagedReview, setManagedReviewStatus } from '@/workos/actions/review'
 import { revisionAnnotations } from '@/workos/lib/proof-annotation'
 import { useStore, type Order } from '../store'
 import { ProofDiscussion } from './ProofDiscussion'
@@ -10,8 +10,17 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
   const [active, setActive] = useState<number | null>(null)
   const [asset, setAsset] = useState('all')
   const [participants, setParticipants] = useState<{ id: string; name: string }[]>([])
+  const [agents, setAgents] = useState<{ id: string; name: string }[]>([])
+  const [agent, setAgent] = useState('')
+  const [aiReplies, setAiReplies] = useState<Awaited<ReturnType<typeof listReviewAgentReplies>>>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (role !== 'owner' || readOnly) return
+    let alive = true
+    void Promise.all([listReviewAgents(o.code), listReviewAgentReplies(o.code)]).then(([options, replies]) => { if (alive) { setAgents(options); setAgent(options[0]?.id ?? ''); setAiReplies(replies) } }).catch(() => {})
+    return () => { alive = false }
+  }, [o.code, o.version, role, readOnly])
   const all = o.revisions.flatMap(revision => revision.annots.map(annot => ({ ...annot, version: revision.version, capture: revision.capture })))
   const assetKey = (a: typeof all[number]) => `${a.version}:${a.assetId ?? a.proof?.pageUrl ?? a.asset ?? 0}`
   const assets = [...new Map(all.map(a => [assetKey(a), `v${a.version} · ${a.assetLabel ?? 'Bản nháp'}`])).entries()]
@@ -31,11 +40,17 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
     {selected?.assetId && selected.kind !== 'timecode' && <OrderProofCanvas key={selected.assetId} code={o.code} assetId={selected.assetId} label={selected.assetLabel ?? 'Bản nháp'} pins={threads.filter(a => a.assetId === selected.assetId)} active={active} onSelect={setActive} readOnly />}
     {selected?.proof?.pageUrl && <ProofCanvas website label="Website đang trao đổi" pins={threads.filter(a => Boolean(a.proof?.pageUrl))} active={active} onSelect={setActive} readOnly />}
     {!selected?.assetId && !selected?.proof?.pageUrl && selected?.capture && <ProofCanvas image={selected.capture} label="Ảnh chụp bản nháp" pins={threads.filter(a => a.capture === selected.capture)} active={active} onSelect={setActive} readOnly />}
-    <ProofDiscussion threads={threads} active={active} onSelect={setActive} participants={participants} busy={busy}
+    <ProofDiscussion threads={threads.map(t => ({ ...t, replies: [...(t.replies ?? []), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={setActive} participants={participants} busy={busy}
       onWorkflowStatus={readOnly || role !== 'owner' ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}
       onReply={readOnly ? undefined : (id, text) => refresh(replyManagedReview(o.code, id, text))}
       onStatus={readOnly ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}>
-      {!readOnly && role === 'client' && o.job === 'client_review' && threads.some(a => a.version === o.version) && <button type="button" disabled={busy} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" onClick={() => void convert()}>Gửi yêu cầu chỉnh sửa ({threads.filter(a => a.version === o.version).length} ghi chú)</button>}
+      {!readOnly && role === 'owner' && agents.length > 0 && <div className="grid gap-2">
+        <label className="grid text-sm gap-1">Agent xử lý<select className="min-h-11 border border-line rounded-r px-3" value={agent} onChange={e => setAgent(e.target.value)}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <button type="button" className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" disabled={busy || !agent} onClick={() => { setBusy(true); setError(''); void sendReviewToAgent(o.code, agent).then(() => listReviewAgentReplies(o.code)).then(setAiReplies).catch(e => setError(e instanceof Error ? e.message : 'Không chạy được AI. Bạn thử lại.')).finally(() => setBusy(false)) }}>{busy ? 'Đang xử lý…' : 'Gửi cho AI xử lý'}</button>
+        <p className="text-xs text-ink-3">Phản hồi AI chỉ nhân sự xem. Người có quyền duyệt cần kiểm tra trước khi gửi cho khách hàng.</p>
+        {aiReplies.filter(r => r.thread === active).map(r => <button key={r.run} type="button" disabled={busy} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" onClick={() => { setBusy(true); void approveReviewAgentReply(o.code, r.thread, r.run).then(() => syncApp()).catch(e => setError(e instanceof Error ? e.message : 'Không duyệt được phản hồi.')).finally(() => setBusy(false)) }}>Duyệt phản hồi AI cho khách · #{threads.findIndex(t => t.id === r.thread) + 1}</button>)}
+      </div>}
+      {!readOnly && role === 'client'  && o.job === 'client_review' && threads.some(a => a.version === o.version) && <button type="button" disabled={busy} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" onClick={() => void convert()}>Gửi yêu cầu chỉnh sửa ({threads.filter(a => a.version === o.version).length} ghi chú)</button>}
     </ProofDiscussion>
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
   </section>
