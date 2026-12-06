@@ -1,3 +1,4 @@
+import { defaultAiBudget, type AiBudgetSettings } from '@/workos/lib/ai-budget'
 import type { BriefAnswers, BriefForm } from '@/workos/lib/brief-form'
 import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -74,7 +75,7 @@ export interface Customer {
 }
 export interface Ledger { id: string; t: number; customer: string; delta: number; text: string; orderCode?: string }
 export interface PriceRow { briefForm?: BriefForm; code: ServiceCode; name?: string; shortName?: string; description?: string; slaDays?: number; deliverables?: { label: string }[]; basePrice: number; rushSurcharge: number; includedRevisions: number; active: boolean; options: { code: string; label: string; price: number }[] }
-export interface Settings {
+export interface Settings extends AiBudgetSettings {
   taxId?: string; supportContact?: string; notificationDefaults?: { draft: boolean; payment: boolean; marketing: boolean }
   depositPct: number; smallOrder: number; extraRevision: number; qrTtlMin: number; quoteTtlH: number
   modelBudgetPct: number; gateway: 'payOS' | 'SePay'; bankName: string; bankAccount: string; accountName: string
@@ -108,6 +109,7 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 const GREETING = 'Chào bạn, đây là Trợ lý của Studio. Studio giúp bạn lên yêu cầu chi tiết (brief), báo giá theo bảng giá và theo dõi đơn. Bạn cần làm gì hôm nay?'
 
 export const defaultSettings = (): Settings => ({
+  ...defaultAiBudget,
   depositPct: 50, smallOrder: 500_000, extraRevision: 200_000, qrTtlMin: 15, quoteTtlH: 24, modelBudgetPct: 12,
   gateway: 'payOS', bankName: 'MB Bank · Ngân hàng Quân Đội', bankAccount: '0901 2345 6789', accountName: 'HKD AI STUDIO',
   taxId: '', supportContact: '', notificationDefaults: { draft: true, payment: true, marketing: false },

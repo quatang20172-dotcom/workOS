@@ -5,7 +5,7 @@ vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser 
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }) }))
 vi.mock('../document-safety.server', () => ({ compareDocument: m.compare, claimPublicChat: vi.fn() }))
-vi.mock('../ai/module-ai.server', () => ({ moduleAI: m.ai }))
+vi.mock('../ai/module-ai.server', () => ({ moduleAI: m.ai, workforceAI: m.ai, defaultStudioAi: () => 'lovable' }))
 vi.mock('../ai/workforce-tools.server', () => ({ workforceTools: async () => ({ tools: {}, close: async () => undefined }) }))
 import { matches } from '../payload-lite'
 import { Quotes } from '../collections/Quotes'

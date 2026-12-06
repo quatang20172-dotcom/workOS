@@ -1,7 +1,7 @@
 import type { SalesTerms } from './modules'
 
 export type SalesInvoice = { id: string; workspace: string; customer: string; shopName: string; period: string; termsVersion: string; monthly: number; conversations: number; includedConversations: number; extraConversations: number; extraAmount: number; leads: number; leadAmount: number; total: number; status: 'issued' | 'paid'; reference: string; createdAt: string; createdBy: string; paidAt?: string }
-export type AgentCreditClosing = { id: string; period: string; runs: number; tokens: number; estimatedCredits: number; confirmedCredits: number; unknownRuns: number; services: { service: string; runs: number; tokens: number; estimatedCredits: number; confirmedCredits: number; unknown: number }[]; closedBy: string; closedAt: string }
+export type AgentCreditClosing = { id: string; period: string; runs: number; tokens: number; estimatedCredits: number; confirmedCredits: number; unknownRuns: number; remoteUsd?: number; services: { service: string; runs: number; tokens: number; estimatedCredits: number; confirmedCredits: number; remoteUsd?: number; unknown: number }[]; closedBy: string; closedAt: string }
 
 export const periodOf = (iso: string) => iso.slice(0, 7)
 /** Only months that have fully ended can be billed or closed, so later activity cannot change a settled figure. */

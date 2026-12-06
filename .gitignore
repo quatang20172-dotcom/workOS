@@ -9,6 +9,9 @@ lerna-debug.log*
 
 node_modules
 .data
+/test-results/
+/playwright-report/
+/e2e-shots/
 dist
 dist-ssr
 .output

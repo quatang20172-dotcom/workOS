@@ -1,4 +1,5 @@
 // @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
+import { aiBudgetSchema, type AiBudgetSettings } from '@/workos/lib/ai-budget'
 
 
 import { sortReviewTimecodes } from '@/workos/lib/review-timecode'
@@ -18,7 +19,7 @@ type SnapshotPrice = {
   depositAmount: number
 }
 
-type SnapshotSettings = {
+type SnapshotSettings = AiBudgetSettings & {
   notificationOutbox?: import('@/workos/lib/notification-outbox').OutboxSettings
   taxId?: string; supportContact?: string; notificationDefaults?: { draft: boolean; payment: boolean; marketing: boolean }
   depositPct: number; smallOrder: number; extraRevision: number; qrTtlMin: number; quoteTtlH: number
@@ -346,7 +347,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       payments,
       ledger,
       catalog,
-      settings: settingsResult,
+      settings: { ...settingsResult, ...aiBudgetSchema.parse(settingsResult) },
     }
   }
 
@@ -525,7 +526,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     kind: 'customer',
     catalog: servicesResult.docs.map(service => ({ ...service, briefForm: serviceBriefForm(service.code, service.briefForm), code: serviceCode(service.code) })),
     user: { onboarded: user.onboarded ?? Boolean(user.name), id: user.id, email: user.email, name: user.name, businessName: user.businessName ?? '', phone: user.phone ?? '' },
-    settings: settingsResult,
+    settings: { ...settingsResult, ...aiBudgetSchema.parse(settingsResult) },
     customer: {
       notifications: { draft: user.notificationPreferences?.draft ?? true, payment: user.notificationPreferences?.payment ?? true, marketing: user.notificationPreferences?.marketing ?? false },
       id: user.id, name: user.businessName || user.name, contact: user.name, email: user.email, phone: user.phone ?? '',

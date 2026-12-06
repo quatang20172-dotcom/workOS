@@ -5,6 +5,17 @@ import { hasStaffPermission } from '@/workos/lib/staffPermissions'
 // Module actions validate transitions and project fields; direct generic writes are not exposed by RPC.
 export const ModuleCollections: CollectionConfig[] = [
   ...['agent-memberships', 'work-requests', 'mcp-connections', 'agent-skills', 'agent-tool-grants', 'tool-calls', 'sales-invoices', 'agent-credit-closings'].map(slug => ({ slug, access: { read: () => false, create: () => false, update: () => false, delete: () => false }, fields: [] })),
+  {
+    slug: 'ai-usage-events', access: { read: () => false, create: () => false, update: () => false, delete: () => false },
+    fields: [
+      { name: 'at', type: 'date', required: true },
+      { name: 'source', type: 'select', options: ['sales-chat', 'public-chat', 'knowledge-test', 'memory', 'other'], required: true },
+      { name: 'provider', type: 'select', options: ['agentrun', 'lovable', 'openai', 'gemini', 'other'], required: true },
+      { name: 'remoteRunId', type: 'text' }, { name: 'costUsd', type: 'number', min: 0 },
+      { name: 'credits', type: 'number', min: 0 }, { name: 'tokens', type: 'number', min: 0 },
+      { name: 'customer', type: 'text' }, { name: 'ok', type: 'checkbox', required: true }, { name: 'error', type: 'text' },
+    ],
+  },
   { slug: 'agent-memories', access: { read: () => false, create: () => false, update: () => false, delete: () => false }, fields: [] },
   { slug: 'runtime-credentials', access: { read: () => false, create: () => false, update: () => false, delete: () => false }, fields: [] },
   { slug: 'runtime-configs', access: { read: permitted('agents.read'), create: permitted('agents.manage'), update: permitted('agents.manage'), delete: () => false }, fields: [] },

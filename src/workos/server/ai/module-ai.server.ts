@@ -1,10 +1,12 @@
-import { executeAgentRun } from './agentrun.server'
+import { enforceStudioAiBudget } from '../collections/ai-spend-policy'
+import type { DefaultStudioAi } from '@/workos/lib/modules'
+import { agentRunMaxCost, executeAgentRun } from './agentrun.server'
 import { getRequest } from '@tanstack/react-start/server'
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText, stepCountIs, type ToolSet } from 'ai'
 import { createResponsesCall } from './responses.ts'
 import { getPayloadClient } from '@/workos/lib/payload'
-import { estimatedCreditCost, type AgentCost } from '@/workos/lib/agent-costs'
+import { estimatedCreditCost, type AgentCost, type AiUsageEvent, type AiUsageSource } from '@/workos/lib/agent-costs'
 
 export function resolveStudioAiConfig() {
   const lovableKey = process.env['LOVABLE_API_KEY']?.trim()
@@ -31,20 +33,66 @@ export function resolveStudioAiConfig() {
   return { apiKey, isLovable, isGemini, baseURL, model, useChatCompletions }
 }
 
-// AI access blocks are persisted; a new process or public chat cannot bypass them.
-export async function moduleAI(input: { instructions: string; prompt: string; model?: string; tools?: ToolSet }) {
+function agentRunEnvId() {
+  return process.env.AGENTRUN_API_KEY?.trim() ? process.env.AGENTRUN_AGENT_ID?.trim() : undefined
+}
+
+export function defaultStudioAi(): DefaultStudioAi {
+  const config = resolveStudioAiConfig()
+  return config ? config.isLovable ? 'lovable' : config.isGemini ? 'gemini' : 'openai' : agentRunEnvId() ? 'agentrun-env' : 'none'
+}
+
+type ModuleAiInput = { instructions: string; prompt: string; model?: string; tools?: ToolSet }
+type AiPayload = Awaited<ReturnType<typeof getPayloadClient>>
+type AiSettings = Awaited<ReturnType<AiPayload['findGlobal']>>
+
+export async function moduleAI(input: ModuleAiInput, meta?: { source: AiUsageSource; customer?: string }) {
   const payload = await getPayloadClient()
   const settings = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true })
+  const config = resolveStudioAiConfig()
+  const agentId = config ? undefined : agentRunEnvId()
+  const event: AiUsageEvent = {
+    id: crypto.randomUUID(), at: new Date().toISOString(), source: meta?.source ?? 'other', customer: meta?.customer,
+    provider: config?.isLovable ? 'lovable' : config?.isGemini ? 'gemini' : config ? (process.env.OPENAI_API_KEY?.trim() ? 'openai' : 'other') : agentId ? 'agentrun' : 'other', ok: false,
+  }
+  try {
+    await enforceStudioAiBudget(payload, settings, agentId ? agentRunMaxCost() : 0, undefined, meta?.source === 'public-chat', event.at.slice(0, 7))
+    const result = await generateModuleAi(payload, settings, config, input, agentId, async (runId, cost) => {
+      event.remoteRunId = runId
+      if (cost !== undefined) event.costUsd = cost
+    })
+    event.ok = true
+    event.remoteRunId = result.runId || event.remoteRunId
+    event.credits = result.cost?.credits
+    event.tokens = result.usage?.totalTokens
+    if ('remoteCostUsd' in result && result.remoteCostUsd !== undefined) event.costUsd = result.remoteCostUsd
+    return result
+  } catch (error) {
+    event.error = 'Lời gọi AI không thành công.'
+    throw error
+  } finally {
+    try { await payload.create({ collection: 'ai-usage-events', data: event, overrideAccess: true, depth: 0 }) } catch { /* Ledger writes must not change the AI result or error. */ }
+  }
+}
+
+// An admitted workforce run already records spend in agent-runs; do not write it to the ledger twice.
+export async function workforceAI(input: ModuleAiInput) {
+  const payload = await getPayloadClient()
+  const settings = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true })
+  return generateModuleAi(payload, settings, resolveStudioAiConfig(), input)
+}
+
+// AI access blocks are persisted; a new process or public chat cannot bypass them.
+async function generateModuleAi(payload: AiPayload, settings: AiSettings, cfg: ReturnType<typeof resolveStudioAiConfig>, input: ModuleAiInput, agentId?: string, onRun?: (runId: string, cost?: number) => Promise<void>) {
   if (settings.aiEnabled === false) throw new Error('AI đang tắt trong Cài đặt Studio.')
   const states = await payload.find({ collection: 'ai-access-state', where: { id: { equals: 'gateway-access' } }, overrideAccess: true, depth: 0, limit: 1 })
   const state = states.docs[0] as { paused?: boolean; message?: string } | undefined
   if (state?.paused) throw new Error(state.message || 'AI đang tạm dừng. Admin cần kiểm tra quyền sử dụng AI.')
-  const cfg = resolveStudioAiConfig()
-  if (!cfg && process.env.AGENTRUN_API_KEY?.trim() && process.env.AGENTRUN_AGENT_ID?.trim()) {
+  if (!cfg && agentId) {
     if (input.tools && Object.keys(input.tools).length) throw new Error('AgentRun chỉ hỗ trợ văn bản; công cụ Studio cần runtime hỗ trợ tool calling.')
-    return executeAgentRun({ agentId: process.env.AGENTRUN_AGENT_ID.trim(), instructions: input.instructions, prompt: input.prompt })
+    return executeAgentRun({ agentId, instructions: input.instructions, prompt: input.prompt, onRun })
   }
-  if (!cfg) throw new Error('Studio chưa cấu hình khóa AI (OPENAI_API_KEY / GEMINI_API_KEY).')
+  if (!cfg) throw new Error('Studio chưa cấu hình khóa AI phù hợp với lượt này.')
   const { apiKey, isLovable, baseURL, useChatCompletions } = cfg
   const model = input.model || cfg.model
   try {

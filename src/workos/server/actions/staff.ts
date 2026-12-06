@@ -1,3 +1,4 @@
+import { aiBudgetSchema, type AiBudgetSettings } from '@/workos/lib/ai-budget'
 import { settingsChange } from '../collections/admin-settings-policy'
 import { sectionValues, type SettingsSection } from '@/workos/lib/admin-settings'
 import { SME_PACKAGES, packageBriefForm, smePackage } from '@/workos/lib/sme-packages'
@@ -329,7 +330,7 @@ export async function createManagedService(input: unknown): Promise<{ ok: true; 
   } catch { return { ok: false, error: 'Không tạo được dịch vụ. Kiểm tra mã dịch vụ và thử lại.' } }
 }
 
-type ManagedSettingsInput = {
+type ManagedSettingsInput = Partial<AiBudgetSettings> & {
   taxId?: string
   supportContact?: string
   notificationDefaults?: { draft: boolean; payment: boolean; marketing: boolean }
@@ -354,7 +355,10 @@ export async function updateManagedSettings(
   const actor = await permittedStaff('settings.manage')
   if (!actor) return { ok: false, error: 'Bạn không có quyền cập nhật cài đặt.' }
   const text = (value: string, max: number) => value.trim().slice(0, max)
+  const budgetInput = aiBudgetSchema.partial().safeParse(input)
+  if (!budgetInput.success) return { ok: false, error: budgetInput.error.issues[0].message }
   const settings: ManagedSettingsInput = {
+    ...budgetInput.data,
     ...(input.taxId !== undefined ? { taxId: text(input.taxId, 20) } : {}),
     ...(input.supportContact !== undefined ? { supportContact: text(input.supportContact, 240) } : {}),
     ...(input.notificationDefaults ? { notificationDefaults: { draft: Boolean(input.notificationDefaults.draft), payment: Boolean(input.notificationDefaults.payment), marketing: Boolean(input.notificationDefaults.marketing) } } : {}),
@@ -396,6 +400,7 @@ export async function updateManagedSettings(
   return {
     ok: true,
     settings: {
+      ...aiBudgetSchema.parse(updated),
       taxId: updated.taxId ?? '',
       supportContact: updated.supportContact ?? '',
       notificationDefaults: updated.notificationDefaults ?? { draft: true, payment: true, marketing: false },

@@ -1,18 +1,18 @@
 import { beforeEach,expect,it,vi } from 'vitest'
-const mocks=vi.hoisted(()=>({currentUser:vi.fn(),find:vi.fn(),create:vi.fn(),compare:vi.fn()}))
+const mocks=vi.hoisted(()=>({currentUser:vi.fn(),find:vi.fn(),findGlobal:vi.fn(),create:vi.fn(),compare:vi.fn()}))
 vi.mock('@/workos/lib/app-auth',()=>({appAuth:{currentUser:mocks.currentUser}}))
 vi.mock('@/workos/lib/payload',()=>({getPayloadClient:async()=>mocks}))
 vi.mock('../document-safety.server',()=>({compareDocument:mocks.compare}))
 vi.mock('./modules', () => ({ recoverStaleRuns: vi.fn(async () => 0) }))
 import { getAgentCostReport,getWorkforce,assignWorkRequest,reviewWorkRequest,guideWorkRequest,saveToolGrant } from './workforce'
-beforeEach(()=>{vi.resetAllMocks();mocks.find.mockResolvedValue({docs:[]})})
+beforeEach(()=>{vi.resetAllMocks();mocks.find.mockResolvedValue({docs:[]});mocks.findGlobal.mockResolvedValue({usdVndRate:26000})})
 it('denies customers access to another customer work requests',async()=>{mocks.currentUser.mockResolvedValue({id:'a',role:'customer',collection:'users'});await expect(getWorkforce('b')).rejects.toThrow('khách khác');expect(mocks.find).not.toHaveBeenCalled()})
 it('denies customers agent assignment',async()=>{mocks.currentUser.mockResolvedValue({id:'a',role:'customer',collection:'users'});await expect(assignWorkRequest({id:'t',agent:'a'})).rejects.toThrow('chưa được cấp quyền');expect(mocks.compare).not.toHaveBeenCalled()})
 it('does not approve work still running',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockResolvedValue({docs:[{id:'t',status:'running'}]});await expect(reviewWorkRequest({id:'t',output:'Draft'})).rejects.toThrow('hoàn tất');expect(mocks.compare).not.toHaveBeenCalled()})
 it('turns reviewed draft into revision when Studio adds guidance',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockResolvedValue({docs:[{id:'t',status:'review',guidance:[]}]});await guideWorkRequest({id:'t',text:'Use accurate prices'});expect(mocks.compare.mock.calls[0]?.[2].status).toBe('revision')})
 it('does not give read-only authorization to unannotated remote tools',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockResolvedValue({docs:[{id:'c',tools:[{name:'send',readOnly:false}]}]});await expect(saveToolGrant({agent:'a',connection:'c',tool:'send',mode:'read',enabled:true})).rejects.toThrow('phải xin duyệt');expect(mocks.create).not.toHaveBeenCalled()})
 it('does not expose internal cost reports to customers',async()=>{mocks.currentUser.mockResolvedValue({id:'customer',role:'customer',collection:'users'});await expect(getAgentCostReport('t')).rejects.toThrow('chưa được cấp quyền');expect(mocks.find).not.toHaveBeenCalled()})
-it('scopes a reviewer cost report to the selected task runs',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockImplementation(async({collection})=>({docs:collection==='work-requests'?[{id:'t'}]:collection==='agent-runs'?[{id:'r',workRequest:'t',serviceName:'Logo',tokens:10},{id:'other',workRequest:'other',tokens:99}]:[]}));const report=await getAgentCostReport('t');expect(report.runs.map(r=>r.id)).toEqual(['r']);expect(report.groups[0]?.tokens).toBe(10);expect(report.balance).toBeNull()})
+it('scopes a reviewer cost report to the selected task runs',async()=>{mocks.currentUser.mockResolvedValue({id:'owner',role:'admin',collection:'users'});mocks.find.mockImplementation(async({collection})=>({docs:collection==='work-requests'?[{id:'t'}]:collection==='agent-runs'?[{id:'r',workRequest:'t',serviceName:'Logo',tokens:10},{id:'other',workRequest:'other',tokens:99}]:[]}));const report=await getAgentCostReport('t');expect(report.runs.map(r=>r.id)).toEqual(['r']);expect(report.groups[0]?.tokens).toBe(10);expect(report.balance).toBeNull();expect(report.usdVndRate).toBe(26000)})
 it('hides all tool evidence from staff who cannot approve exact arguments', async () => {
   mocks.currentUser.mockResolvedValue({ id: 'staff', role: 'specialist', collection: 'users', permissions: ['conversations.manage', 'agents.read'] })
   mocks.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'tool-calls' ? [{ id: 'call', arguments: { secret: 'private' } }] : [] }))
