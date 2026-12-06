@@ -475,16 +475,16 @@ export default function Landing() {
       </main>
 
       <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-6 px-8 py-10 text-xs text-studio-muted max-md:px-4 max-md:pb-28">
-        <a href="#/" className="flex items-center gap-2 font-medium text-studio-paper">
+        <a href="#/" className="flex min-h-11 items-center gap-2 font-medium text-studio-paper">
           <span className="grid size-7 place-items-center rounded-full bg-studio-lime text-studio-dark"><Icon name="spark" size={13} /></span>
           AI Studio
         </a>
         <span>{t.footerLine}</span>
-        <div className="ml-auto flex flex-wrap gap-5">
-          {(t.legal as ReadonlyArray<readonly [string, string]>).map(([label, href]) => <a key={href} href={href} className="hover:text-studio-paper">{label}</a>)}
-          <a href="#/admin" className="hover:text-studio-paper">Cổng Studio</a>
+        <div className="ml-auto flex flex-wrap gap-x-5 max-md:ml-0">
+          {(t.legal as ReadonlyArray<readonly [string, string]>).map(([label, href]) => <a key={href} href={href} className="inline-flex min-h-11 items-center hover:text-studio-paper">{label}</a>)}
+          <a href="#/admin" className="inline-flex min-h-11 items-center hover:text-studio-paper">Cổng Studio</a>
         </div>
-        <a href="#/hoan-tien">Chính sách hoàn tiền / hủy</a>
+        <a href="#/hoan-tien" className="inline-flex min-h-11 items-center">Chính sách hoàn tiền / hủy</a>
       </footer>
 
       <div data-testid="landing-sticky-cta" aria-hidden={!showSticky} className={`sticky inset-x-0 bottom-0 z-50 border-t border-white/10 bg-studio-dark/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md transition-transform duration-300 md:hidden ${showSticky ? '' : 'hidden'}`}>

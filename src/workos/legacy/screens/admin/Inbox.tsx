@@ -143,8 +143,8 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
               <button type="button" onClick={() => setDraft(suggestion)} className="text-left text-[13px] border border-dashed border-line rounded-r2 px-3 py-2 hover:bg-side flex gap-2"><Icon name="spark" size={14} className="text-accent mt-0.5" /><span><span className="text-xs text-ink-3 block">Gợi ý trả lời (AI soạn, bạn sửa trước khi gửi)</span>{suggestion}</span></button>
             )}
             <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
-              <textarea aria-label="Tin nhắn trả lời khách" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
-              <Btn kind="primary" type="submit" disabled={!draft.trim() || inFlight.current}><Icon name="send" size={14} /> Gửi</Btn>
+              <textarea aria-label="Tin nhắn trả lời khách" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="min-w-0 flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
+              <Btn kind="primary" type="submit" className="min-h-11 shrink-0" disabled={!draft.trim() || inFlight.current}><Icon name="send" size={14} /> Gửi</Btn>
             </form>
           </div>
         </section>
