@@ -1,9 +1,10 @@
-import { WorkflowDiagram } from '../../components/WorkflowDiagram'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getWorkflowTemplates, saveWorkflowTemplate } from '@/workos/actions/workflow'
 import { defaultWorkflow, type WorkflowStep, type WorkflowTemplate, type WorkflowRule } from '@/workos/lib/workflow'
 import { workflowPresets, workflowFromPreset, workflowStepTemplates, reorderWorkflowSteps } from '@/workos/lib/workflow-presets'
 import { Btn, Page, PageHead } from '../../ui'
+
+const WorkflowDiagram = lazy(() => import('../../components/WorkflowDiagram').then(module => ({ default: module.WorkflowDiagram })))
 
 type Catalog = Awaited<ReturnType<typeof getWorkflowTemplates>>
 const inputClass = 'w-full min-w-0 min-h-11 border border-line rounded-r p-2 bg-white focus-visible:ring-2 focus-visible:ring-accent'
@@ -27,6 +28,14 @@ export default function Workflows() {
   const [openStep, setOpenStep] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
   const drag = useRef<number | null>(null)
+  const moveFocus = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    const button = moveFocus.current
+    moveFocus.current = null
+    if (!button?.isConnected) return
+    if (button.disabled) button.closest('[data-step-index]')?.querySelector<HTMLButtonElement>('[data-reorder-handle]')?.focus()
+    else button.focus()
+  }, [draft?.steps])
   const [dragging, setDragging] = useState(false)
   const [seedAgent, setSeedAgent] = useState('')
   useEffect(() => {
@@ -47,10 +56,12 @@ export default function Workflows() {
   function updateStep(index: number, value: Partial<WorkflowStep>) {
     if (draft) setDraft({ ...draft, steps: draft.steps.map((step, i) => i === index ? { ...step, ...value } : step) })
   }
-  function reorder(index: number, offset: number) {
-    if (!draft) return
-    setDraft({ ...draft, steps: reorderWorkflowSteps(draft.steps, index, index + offset) })
-    setNotice('Đã đổi thứ tự bước. Bạn hãy kiểm tra đầu vào trước khi lưu.')
+  function reorder(index: number, offset: number, trigger?: HTMLButtonElement) {
+    const target = index + offset
+    if (!draft || target === index || target < 0 || target >= draft.steps.length) return
+    moveFocus.current = trigger ?? null
+    setDraft({ ...draft, steps: reorderWorkflowSteps(draft.steps, index, target) })
+    setNotice(`Đã chuyển ${draft.steps[index].name} đến vị trí ${target + 1}/${draft.steps.length}. Bạn hãy kiểm tra đầu vào trước khi lưu.`)
   }
   async function seed(key: string) {
     if (!data?.canConfigure || !seedAgent || busy) return
@@ -74,7 +85,7 @@ export default function Workflows() {
   }
   return <Page>
     <PageHead title="Mẫu quy trình" sub="Sắp xếp bước, cổng duyệt và tự động hóa. Mỗi lần lưu tạo phiên bản mới." />
-    <div aria-live="polite" className="text-sm">{busy ? 'Đang lưu…' : notice}</div>
+    <div role="status" className="text-sm">{busy ? 'Đang lưu…' : notice}</div>
     {error && <p role="alert" className="text-warn">{error}</p>}
     {!data ? <><p role="status">Đang tải quy trình…</p><Btn onClick={() => setRefresh(n => n + 1)}>Tải lại</Btn></> : <>
       {!data.canConfigure && <p className="text-sm">Bạn đang xem mẫu. Cần quyền quản lý cấu hình để chỉnh sửa.</p>}
@@ -103,16 +114,16 @@ export default function Workflows() {
           </label>)}</fieldset>
           <Btn aria-pressed={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Tiếp tục chỉnh sửa' : 'Xem dạng sơ đồ'}</Btn>
           <p className="text-xs text-ink-3">Đổi thứ tự/xóa bước sẽ bỏ đầu vào và đích quay lại không còn hợp lệ. Bạn hãy kiểm tra trước khi lưu.</p>
-          {preview && <WorkflowDiagram steps={draft.steps} />}
+          {preview && <Suspense fallback={<p role="status">Đang tải sơ đồ…</p>}><WorkflowDiagram steps={draft.steps} /></Suspense>}
           {!preview && <div className="grid gap-2"><h2>Thư viện bước</h2><div className="flex flex-wrap gap-2">{workflowStepTemplates.map(template => <Btn key={template.name} disabled={draft.steps.length >= 50} onClick={() => { const id = crypto.randomUUID(); setDraft({ ...draft, steps: [...draft.steps, { ...template, id, inputs: [], approvalRequired: true, onReject: id }] }); setOpenStep(id) }}>Thêm {template.name.toLocaleLowerCase('vi')}</Btn>)}</div></div>}
           <ol className="grid gap-4 border-l-2 border-accent ml-3 pl-4 min-w-0">{draft.steps.map((step, index) => <li key={step.id} data-step-index={index} className={`border border-line rounded-r bg-white p-3 grid gap-3 min-w-0 ${dragging ? 'select-none' : ''}`}>
             <div className="flex gap-3 items-start"><span aria-hidden="true" className="text-accent">{symbols[step.kind]}</span><div className="min-w-0"><h2 className="text-sm break-words">{index + 1}. {step.name}</h2><p className="text-xs text-ink-3">{kinds[step.kind]} · {step.slaHours} giờ · {step.approvalRequired ? 'Có cổng duyệt' : 'Không cần duyệt kết quả AI'}</p></div></div>
-            {!preview && <div className="flex gap-2 flex-wrap"><button type="button" className="min-h-11 px-3 border border-line rounded-r touch-none focus-visible:ring-2 focus-visible:ring-accent" aria-label={`Kéo đổi thứ tự ${step.name}; dùng phím mũi tên lên xuống`} onPointerDown={e => { if (e.button !== 0) return; drag.current = index; setDragging(true); e.currentTarget.setPointerCapture?.(e.pointerId) }} onPointerCancel={() => { drag.current = null; setDragging(false) }} onPointerUp={e => {
+            {!preview && <div className="flex gap-2 flex-wrap"><button type="button" data-reorder-handle className="min-h-11 px-3 border border-line rounded-r touch-none focus-visible:ring-2 focus-visible:ring-accent" aria-label={`Kéo đổi thứ tự ${step.name}; dùng phím mũi tên lên xuống`} onPointerDown={e => { if (e.button !== 0) return; drag.current = index; setDragging(true); e.currentTarget.setPointerCapture?.(e.pointerId) }} onPointerCancel={() => { drag.current = null; setDragging(false) }} onPointerUp={e => {
               const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-step-index]')
               const to = target ? Number(target.dataset.stepIndex) : NaN
               if (drag.current !== null && Number.isInteger(to)) reorder(drag.current, to - drag.current)
               drag.current = null; setDragging(false)
-            }} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); reorder(index, e.key === 'ArrowUp' ? -1 : 1) } }}>Kéo bước</button><Btn aria-expanded={openStep === step.id} aria-controls={`edit-${step.id}`} onClick={() => setOpenStep(openStep === step.id ? null : step.id)}>Chỉnh bước</Btn><Btn aria-label={`Đưa ${step.name} lên`} disabled={!index} onClick={() => reorder(index, -1)}>Lên</Btn><Btn aria-label={`Đưa ${step.name} xuống`} disabled={index === draft.steps.length - 1} onClick={() => reorder(index, 1)}>Xuống</Btn>
+            }} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); reorder(index, e.key === 'ArrowUp' ? -1 : 1, e.currentTarget) } }}>Kéo bước</button><Btn aria-expanded={openStep === step.id} aria-controls={`edit-${step.id}`} onClick={() => setOpenStep(openStep === step.id ? null : step.id)}>Chỉnh bước</Btn><Btn aria-label={`Đưa ${step.name} lên`} disabled={!index} onClick={e => reorder(index, -1, e.currentTarget)}>Lên</Btn><Btn aria-label={`Đưa ${step.name} xuống`} disabled={index === draft.steps.length - 1} onClick={e => reorder(index, 1, e.currentTarget)}>Xuống</Btn>
               <Btn disabled={draft.steps.length >= 50} onClick={() => { const copy = { ...structuredClone(step), id: crypto.randomUUID(), name: `${step.name} (bản sao)` }; const steps = [...draft.steps]; steps.splice(index + 1, 0, copy); setDraft({ ...draft, steps: normalize(steps) }); setOpenStep(copy.id) }}>Nhân bản</Btn>
               <Btn disabled={draft.steps.length === 1} onClick={() => { if (window.confirm(`Xóa bước ${step.name}?`)) setDraft({ ...draft, steps: normalize(draft.steps.filter(s => s.id !== step.id)), rules: draft.rules?.filter(rule => rule.stepId !== step.id) }) }}>Xóa bước</Btn></div>}
             {!preview && openStep === step.id && <section id={`edit-${step.id}`} aria-label={`Chỉnh ${step.name}`} className="grid gap-3 border-t border-line pt-3 min-w-0">

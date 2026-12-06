@@ -81,3 +81,16 @@ it('lets long event selectors and template IDs shrink inside the mobile panel', 
   expect(screen.getByRole('region', { name: 'Hàng đợi thông báo' })).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
   expect(screen.getAllByRole('textbox').every(input => input.classList.contains('min-w-0'))).toBe(true)
 })
+
+it('announces progress and completion in the same status region', async () => {
+  let complete = () => {}
+  m.run.mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve }))
+  render(<NotificationOutboxPanel />)
+  const run = await screen.findByRole('button', { name: 'Đồng bộ & xử lý' })
+  fireEvent.click(run)
+  const region = screen.getByText('Đang xử lý hàng đợi…')
+  expect(region).toHaveAttribute('role', 'status')
+  expect(run).toBeDisabled()
+  complete()
+  await waitFor(() => expect(region).toHaveTextContent('Đã đồng bộ và xử lý hàng đợi.'))
+})

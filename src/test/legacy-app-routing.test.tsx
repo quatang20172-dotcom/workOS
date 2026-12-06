@@ -155,12 +155,12 @@ describe('B22 portal entry points', () => {
     ['/doi-tac', 'partner'],
     ['/agent', 'agent'],
     ['/cua-hang', 'shop'],
-  ])('requires sign-in at %s before mounting the portal', (path, portal) => {
+  ])('requires sign-in at %s before mounting the portal', async (path, portal) => {
     state.db.session.admin = false
     state.db.session.client.loggedIn = false
     window.history.replaceState(null, '', '/#' + path)
     render(<App />)
-    expect(screen.getByTestId('Login').textContent).toContain('"portal":"' + portal + '"')
+    expect((await screen.findByTestId('Login')).textContent).toContain('"portal":"' + portal + '"')
     expect(screen.queryByTestId('ModuleShopStaff')).toBeNull()
     expect(screen.queryByTestId('ModulePartners')).toBeNull()
   })

@@ -31,6 +31,7 @@ export const Messages: CollectionConfig = {
     ],
   },
   fields: [
+    { name: 'metadata', type: 'json', access: { update: () => false } },
     { name: 'conversation', type: 'relationship', relationTo: 'conversations', required: true, index: true, access: { update: () => false } },
     { name: 'customer', type: 'relationship', relationTo: 'users', required: true, index: true, access: { update: () => false } },
     { name: 'sender', type: 'select', required: true, options: ['client', 'assistant', 'owner', 'system'], access: { update: () => false } },

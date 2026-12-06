@@ -50,13 +50,14 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
       onReply={readOnly ? undefined : (id, text, mentions, attachmentId) => refresh(replyManagedReview(o.code, id, text, mentions, attachmentId))}
       onStatus={readOnly ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}>
       {!readOnly && role === 'owner' && agents.length > 0 && <div className="grid gap-2">
-        <label className="grid text-sm gap-1">Agent xử lý<select className="min-h-11 border border-line rounded-r px-3" value={agent} onChange={e => setAgent(e.target.value)}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <label className="grid text-sm gap-1">Trợ lý xử lý<select className="min-h-11 border border-line rounded-r px-3" value={agent} onChange={e => setAgent(e.target.value)}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <button type="button" className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" disabled={busy || !agent} onClick={() => { setBusy(true); setError(''); void sendReviewToAgent(o.code, agent).then(() => listReviewAgentReplies(o.code)).then(setAiReplies).catch(e => setError(e instanceof Error ? e.message : 'Không chạy được AI. Bạn thử lại.')).finally(() => setBusy(false)) }}>{busy ? 'Đang xử lý…' : 'Gửi cho AI xử lý'}</button>
         <p className="text-xs text-ink-3">Phản hồi AI chỉ nhân sự xem. Người có quyền duyệt cần kiểm tra trước khi gửi cho khách hàng.</p>
-        {aiReplies.filter(r => r.thread === active).map(r => <button key={r.run} type="button" disabled={busy} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" onClick={() => { setBusy(true); void approveReviewAgentReply(o.code, r.thread, r.run).then(() => syncApp()).catch(e => setError(e instanceof Error ? e.message : 'Không duyệt được phản hồi.')).finally(() => setBusy(false)) }}>Duyệt phản hồi AI cho khách · #{threads.findIndex(t => t.id === r.thread) + 1}</button>)}
+        {aiReplies.filter(r => r.thread === active).map(r => <button key={r.run} type="button" disabled={busy} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" onClick={() => { setBusy(true); setError(''); void approveReviewAgentReply(o.code, r.thread, r.run).then(() => syncApp()).catch(e => setError(e instanceof Error ? e.message : 'Không duyệt được phản hồi.')).finally(() => setBusy(false)) }}>Duyệt phản hồi AI cho khách · #{threads.findIndex(t => t.id === r.thread) + 1}</button>)}
       </div>}
       {!readOnly && role === 'client'  && o.job === 'client_review' && threads.some(a => a.version === o.version) && <button type="button" disabled={busy} className="min-h-11 border border-line rounded-r px-3 hover:bg-soft" onClick={() => void convert()}>Gửi yêu cầu chỉnh sửa ({threads.filter(a => a.version === o.version).length} ghi chú)</button>}
     </ProofDiscussion>
+    <p role="status" className="sr-only">{busy ? 'Đang xử lý trao đổi…' : ''}</p>
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
   </section>
 }

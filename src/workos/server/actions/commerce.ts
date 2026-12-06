@@ -1,3 +1,4 @@
+import { chatQuoteId } from '../collections/chat-send'
 import { smePackage } from '@/workos/lib/sme-packages'
 
 
@@ -51,6 +52,7 @@ export async function persistQuote(input: QuoteInput): Promise<{ ok: true } | { 
   await payload.create({
     collection: 'quotes',
     data: {
+      id: chatQuoteId(user.id, input.code),
       code: input.code,
       customer: user.id,
       service: service.id,

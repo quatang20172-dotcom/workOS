@@ -1,14 +1,14 @@
 import { uploadReviewFile } from '@/workos/rpc.functions'
 import { markPublicReviewThreadRead, getPublicReviewReplyMediaUrl } from '@/workos/actions/reviewLinks'
-import { ProofCanvas } from '../components/ProofCanvas'
 import { ProofDiscussion } from '../components/ProofDiscussion'
 import type { ProofContext } from '@/workos/lib/proof-annotation'
 import { updatePublicReviewThread } from '@/workos/actions/reviewLinks'
 import { readReviewDraft, useReviewDraft } from '../lib/useReviewDraft'
-import { useMemo } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { decidePublicReview, getPublicReview } from '@/workos/actions/reviewLinks'
 import { formatTimecode } from '@/workos/lib/review-timecode'
+
+const ProofCanvas = lazy(() => import('../components/ProofCanvas').then(module => ({ default: module.ProofCanvas })))
 
 type Review = Awaited<ReturnType<typeof getPublicReview>>
 type Annotation = { kind?: 'pin' | 'region'; region?: { width: number; height: number }; proof?: ProofContext; assetId: string; text: string; x: number; y: number; timeSec?: number; endSec?: number; page?: number }
@@ -74,16 +74,16 @@ function PublicReviewSession({ token }: { token: string }) {
   }
   return <main className="max-w-xl mx-auto p-4 grid gap-4 min-h-dvh content-start [overflow-wrap:anywhere]">
     <h1 className="text-xl">Duyệt bản nháp{review && ` · Bản ${review.version}`}</h1>
-    {loading && <p role="status">Đang kiểm tra link…</p>}
-    {done && <p role="status">Đã gửi quyết định qua link duyệt. Cảm ơn bạn!</p>}
-    {error && <div className="grid gap-2"><p role="alert">{error}</p><button className={control} disabled={busy} onClick={() => setRefresh(n => n + 1)}>Kiểm tra lại link</button></div>}
+    {loading && <p role="status">Đang kiểm tra liên kết duyệt…</p>}
+    {done && <p role="status">Đã gửi quyết định qua liên kết duyệt. Cảm ơn bạn!</p>}
+    {error && <div className="grid gap-2"><p role="alert">{error}</p><button className={control} disabled={busy} onClick={() => setRefresh(n => n + 1)}>Kiểm tra lại liên kết</button></div>}
     {review && !done && <>
       <p role="status" className="text-xs text-ink-3">{autosave.status === 'saved' ? 'Đã lưu nháp · trong tab này' : autosave.status === 'error' ? 'Không lưu được nháp. Bạn giữ tab mở để gửi góp ý.' : 'Đang lưu nháp…'}</p>
       <p className="text-sm">Link cho phép người nhận xem và duyệt bản nháp. Tên người duyệt do bạn tự nhập và được lưu vào Nhật ký.</p>
       <label className="grid gap-1">Tên người duyệt<input name="reviewer" autoComplete="name" maxLength={100} value={name} onChange={e => setName(e.target.value)} className={control} required /></label>
       {!review.assets.length ? <p>Chưa có tệp xem trước.</p> : <>
         <label className="grid gap-1">Tệp xem trước<select value={assetId} onChange={e => { setAssetId(e.target.value); setTime(0); setPage(1); setPendingRegion(undefined); setPendingProof(undefined); setPoint({ x: 50, y: 50 }) }} className={control}>{review.assets.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
-        <button className={control} onClick={() => setRefresh(n => n + 1)}>Tải lại tệp / gia hạn URL xem</button>
+        <button className={control} onClick={() => setRefresh(n => n + 1)}>Tải lại tệp xem trước</button>
         {asset && <>
           {asset.mimeType.startsWith('image/') && <button type="button" className={control} onClick={() => { setWebsite(v => !v); setPendingRegion(undefined); setPendingProof(undefined) }}>{website ? 'Góp ý trên ảnh' : 'Góp ý website / ảnh chụp'}</button>}
           <div className="relative" onClick={e => {
@@ -93,7 +93,7 @@ function PublicReviewSession({ token }: { token: string }) {
             setPoint({ x: Math.round(Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100))), y: Math.round(Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100))) })
             if (video.current) setTime(video.current.currentTime)
           }}>
-            {asset.mimeType.startsWith('image/') && <ProofCanvas key={`${asset.id}:${website}`} website={website} image={asset.url} label={asset.label} pins={[...(review.threads ?? []).filter(t => t.assetId === asset.id), ...annotations.flatMap((a, i) => a.assetId === asset.id ? [{ ...a, id: -i - 1, region: a.region ? { ...a.region, x: a.x, y: a.y } : undefined }] : [])]} active={active} onSelect={setActive} onAdd={(p, region, proof) => { setPoint(p); setPendingRegion(region); setPendingProof(proof) }} />}
+            {asset.mimeType.startsWith('image/') && <Suspense fallback={<p role="status">Đang tải bản xem trước…</p>}><ProofCanvas key={`${asset.id}:${website}`} website={website} image={asset.url} label={asset.label} pins={[...(review.threads ?? []).filter(t => t.assetId === asset.id), ...annotations.flatMap((a, i) => a.assetId === asset.id ? [{ ...a, id: -i - 1, region: a.region ? { ...a.region, x: a.x, y: a.y } : undefined }] : [])]} active={active} onSelect={setActive} onAdd={(p, region, proof) => { setPoint(p); setPendingRegion(region); setPendingProof(proof) }} /></Suspense>}
             {asset.mimeType === 'video/mp4' && <video ref={video} key={asset.id} src={asset.url} controls playsInline preload="metadata" aria-label={asset.label} className="w-full" onPause={e => setTime(e.currentTarget.currentTime)} />}
             {asset.mimeType === 'application/pdf' && <iframe src={asset.url} title={asset.label} className="w-full h-[60vh]" />}
           </div>
@@ -104,7 +104,8 @@ function PublicReviewSession({ token }: { token: string }) {
           <label className="grid gap-1">Góp ý tại vị trí này<textarea className={control} rows={3} maxLength={1200} value={text} onChange={e => setText(e.target.value)} /></label>
           <button className={control} disabled={!text.trim() || busy || annotations.length >= 20} onClick={addComment}>Thêm góp ý vào bản gửi ({annotations.length}/20)</button>
         </>}
-        <ol className="grid gap-2">{annotations.map((a, i) => <li key={i} className="border border-line p-2 rounded-r text-sm">{review.assets.find(f => f.id === a.assetId)?.label} · {a.timeSec === undefined ? `${a.x}%, ${a.y}%` : formatTimecode(a.timeSec)}{a.page && ` · trang ${a.page}`}: {a.text}<button className={`${control} block mt-2`} disabled={busy} onClick={() => setAnnotations(items => items.filter((_, index) => index !== i))}>Xóa góp ý {i + 1}</button></li>)}</ol>
+        <p role="status" className="sr-only">{annotations.length} góp ý trong bản gửi</p>
+        <ol aria-label="Góp ý trong bản gửi" className="grid gap-2">{annotations.map((a, i) => <li key={i} className="border border-line p-2 rounded-r text-sm">{review.assets.find(f => f.id === a.assetId)?.label} · {a.timeSec === undefined ? `${a.x}%, ${a.y}%` : formatTimecode(a.timeSec)}{a.page && ` · trang ${a.page}`}: {a.text}<button className={`${control} block mt-2`} disabled={busy} onClick={() => setAnnotations(items => items.filter((_, index) => index !== i))}>Xóa góp ý {i + 1}</button></li>)}</ol>
       </>}
       <ProofDiscussion onRead={async (id, count) => { await markPublicReviewThreadRead(token, id, count); setReview(current => current ? { ...current, threads: current.threads.map(t => t.id === id ? { ...t, unread: Math.max(0, t.replies.length - count) } : t) } : current) }} onUpload={file => uploadReviewFile(file, { reviewToken: token })} onAttachment={(thread, id) => getPublicReviewReplyMediaUrl(token, thread, id)} participants={review.participants ?? []} threads={(review.threads ?? []).filter(t => !assetId || t.assetId === assetId)} active={active} onSelect={setActive} busy={busy}
         onReply={!name.trim() ? undefined : async (id, text, mentions, attachmentId) => { await updatePublicReviewThread({ token, name, id, text, mentions, attachmentId }); setRefresh(n => n + 1) }}

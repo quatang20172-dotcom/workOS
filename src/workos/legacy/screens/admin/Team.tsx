@@ -26,13 +26,13 @@ export default function Team() {
         const result = await listManagedStaff()
         if (!result.ok) { setSyncError(result.error); return }
         hydrateStaff(result.staff.map((member) => ({ ...member, createdAt: new Date(member.createdAt).getTime() })))
-      } catch { setSyncError('Không tải được danh sách nhân sự. Vui lòng tải lại trang.') }
+      } catch { setSyncError('Không tải được danh sách nhân sự. Bạn hãy tải lại trang.') }
     })
   }, [allowed])
   return (
     <Page max={1080}>
       <PageHead title="Nhân sự và phân quyền" sub="Quyền theo vai trò, có thể tinh chỉnh riêng từng thành viên. Quản trị viên luôn có toàn quyền." end={allowed ? <Btn kind="primary" onClick={() => setInvite('choose')}><Icon name="plus" size={14} />Mời</Btn> : undefined} />
-      {(syncing || syncError) && <p className={`text-xs rounded-r px-3 py-2 ${syncError ? 'bg-warn/10 text-warn' : 'bg-soft text-ink-3'}`}>{syncError || 'Đang đồng bộ danh sách nhân sự từ hệ thống…'}</p>}
+      {(syncing || syncError) && <p role={syncError ? 'alert' : 'status'} className={`text-xs rounded-r px-3 py-2 ${syncError ? 'bg-warn/10 text-warn' : 'bg-soft text-ink-3'}`}>{syncError || 'Đang đồng bộ danh sách nhân sự từ hệ thống…'}</p>}
       <dl className="grid grid-cols-4 max-md:grid-cols-2 border border-line rounded-r2 divide-x divide-line max-md:divide-x-0 max-md:[&>div:nth-child(odd)]:border-r max-md:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
         {STAFF_ROLES.map((role) => <div key={role} className="p-3.5"><dt className="text-xs text-ink-3">{ROLE_LABELS[role]}</dt><dd className="text-xl font-medium tabular-nums">{db.staff.filter((member) => member.role === role && member.active).length}</dd><dd className="text-xs text-ink-3">{ROLE_PERMISSIONS[role].length}/{ALL_PERMISSIONS.length} quyền mặc định</dd></div>)}
       </dl>
@@ -53,12 +53,12 @@ export default function Team() {
       </ul>
       <section className="grid gap-3">
         <div><h2 className="text-sm">Ma trận quyền mặc định</h2><p className="text-xs text-ink-3 mt-0.5">Quyền tùy chỉnh của từng người được cấu hình trong hồ sơ thành viên.</p></div>
-        <div className="border border-line rounded-r2 overflow-x-auto">
+        <div role="region" aria-label="Ma trận quyền mặc định" tabIndex={0} className="border border-line rounded-r2 overflow-x-auto focus-visible:ring-2 focus-visible:ring-accent">
           <table className="w-full min-w-[720px] text-[13px] border-separate border-spacing-0">
-            <thead><tr className="text-xs text-ink-3 bg-side [&>th]:font-normal [&>th]:p-2.5 [&>th]:text-left"><th>Nhóm / quyền</th>{STAFF_ROLES.map((role) => <th key={role} className="w-28 text-center">{ROLE_LABELS[role]}</th>)}</tr></thead>
+            <thead><tr className="text-xs text-ink-3 bg-side [&>th]:font-normal [&>th]:p-2.5 [&>th]:text-left"><th scope="col">Nhóm / quyền</th>{STAFF_ROLES.map((role) => <th scope="col" key={role} className="w-28 text-center">{ROLE_LABELS[role]}</th>)}</tr></thead>
             <tbody>{PERMISSION_GROUPS.flatMap((group) => [
               <tr key={group.label} className="bg-soft"><td colSpan={5} className="px-2.5 py-1.5 text-xs font-medium text-ink-2 border-t border-line"><button type="button" aria-expanded={!collapsed.includes(group.label)} onClick={() => setCollapsed(current => current.includes(group.label) ? current.filter(label => label !== group.label) : [...current, group.label])}>{collapsed.includes(group.label) ? '▸' : '▾'} {group.label}</button></td></tr>,
-              ...(collapsed.includes(group.label) ? [] : group.permissions).map((permission) => <tr key={permission.id} className="[&>td]:p-2.5 [&>td]:border-t [&>td]:border-line"><td title={permission.id}>{permission.label}</td>{STAFF_ROLES.map((role) => { const allowed = ROLE_PERMISSIONS[role].includes(permission.id); return <td key={role} className={`text-center ${allowed ? 'text-ok' : 'text-ink-3'}`}>{allowed ? <Icon name="check" size={15} className="mx-auto" /> : '—'}</td> })}</tr>),
+              ...(collapsed.includes(group.label) ? [] : group.permissions).map((permission) => <tr key={permission.id} className="[&>td]:p-2.5 [&>td]:border-t [&>td]:border-line"><th scope="row" className="p-2.5 border-t border-line text-left font-normal" title={permission.id}>{permission.label}</th>{STAFF_ROLES.map((role) => { const allowed = ROLE_PERMISSIONS[role].includes(permission.id); return <td key={role} className={`text-center ${allowed ? 'text-ok' : 'text-ink-3'}`}><span className="sr-only">{allowed ? 'Có quyền' : 'Không có quyền'}</span>{allowed ? <Icon name="check" size={15} className="mx-auto" /> : <span aria-hidden="true">—</span>}</td> })}</tr>),
             ])}</tbody>
           </table>
         </div>

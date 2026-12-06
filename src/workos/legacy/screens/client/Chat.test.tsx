@@ -15,7 +15,7 @@ it('shows three starter prompts which only fill the composer', () => {
   }
   expect(m.send).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
-  expect(m.send).toHaveBeenCalledWith('Đơn của tôi đến đâu rồi?')
+  expect(m.send).toHaveBeenCalledWith('Đơn của tôi đến đâu rồi?', expect.any(String))
 })
 it('hides the native file picker and expands brief details only on request', () => {
   const { container } = render(<Chat />)

@@ -1,3 +1,4 @@
+import { createChatDraftId } from '../../lib/chat-draft-id'
 import { useChatViewport } from '../../lib/useChatViewport'
 import { ChatQuickReplies } from '../../components/ChatQuickReplies'
 import { ReviewUnread } from '../../components/ReviewUnread'
@@ -22,6 +23,8 @@ export default function Chat({ request }: { request?: string }) {
   const viewportStyle = useChatViewport()
   const [sendError, setSendError] = useState('')
   const [sending, setSending] = useState(false)
+  const inFlight = useRef(false)
+  const pending = useRef<{ key: string; id: string } | null>(null)
   const db = useMine()
   const { typing, send, newIntake } = useStore()
   const [briefOpen, setBriefOpen] = useState(false)
@@ -46,19 +49,24 @@ export default function Chat({ request }: { request?: string }) {
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [db.thread.messages.length, typing])
 
   const submit = async (t: string) => {
-    if (sending || typing) return
+    if (inFlight.current || typing) return
     if (!t.trim() && !attachment) return
     voice.stop()
     const fileLine = attachment ? `[Tệp đính kèm: ${attachment.name}]` : ''
+    const body = [t.trim(), fileLine].filter(Boolean).join('\n')
+    const key = JSON.stringify([db.thread.id, body])
+    if (pending.current?.key !== key) pending.current = { key, id: createChatDraftId() }
+    inFlight.current = true
     setSending(true); setSendError('')
     try {
-      await send([t.trim(), fileLine].filter(Boolean).join('\n'))
+      await send(body, pending.current.id)
+      pending.current = null
       setDraft(current => current === t ? '' : current)
       setAttachment(null)
       setFileError('')
       if (picker.current) picker.current.value = ''
       ta.current?.focus()
-    } catch (e) { setDraft(current => current || t); setSendError(e instanceof Error ? e.message : 'Không gửi được tin nhắn. Bạn thử lại.') } finally { setSending(false) }
+    } catch (e) { setDraft(current => current || t); setSendError(e instanceof Error ? e.message : 'Không gửi được tin nhắn. Bạn thử lại.') } finally { inFlight.current = false; setSending(false) }
   }
   const pickFile = (file?: File) => {
     if (!file) return
@@ -89,8 +97,8 @@ export default function Chat({ request }: { request?: string }) {
           </div>
           <div className="ml-auto flex gap-2">
             <Btn size="s" className="min-h-11 min-w-11" aria-expanded={briefOpen} aria-controls="chat-brief" onClick={() => setBriefOpen(true)}>Brief {filled}/5 · Xem</Btn>
-            <Btn size="s" className="min-h-11 min-w-11" aria-label="Yêu cầu mới" onClick={newIntake}><Icon name="plus" size={14} /><span className="max-sm:hidden">Yêu cầu mới</span></Btn>
-            {!paused && <Btn size="s" className="min-h-11 min-w-11" aria-label="Nói chuyện với nhân viên" onClick={() => submit('Cho tôi nói chuyện với người thật')}><Icon name="user" size={14} /><span className="max-sm:hidden">Nói chuyện với nhân viên</span></Btn>}
+            <Btn size="s" className="min-h-11 min-w-11" aria-label="Yêu cầu mới" disabled={sending} onClick={newIntake}><Icon name="plus" size={14} /><span className="max-sm:hidden">Yêu cầu mới</span></Btn>
+            {!paused && <Btn size="s" className="min-h-11 min-w-11" aria-label="Nói chuyện với nhân viên" disabled={sending} onClick={() => submit('Cho tôi nói chuyện với người thật')}><Icon name="user" size={14} /><span className="max-sm:hidden">Nói chuyện với nhân viên</span></Btn>}
           </div>
         </header>
         {paused && <p className="px-6 py-2.5 text-[13px] bg-soft border-b border-line text-ink-2 flex items-center gap-2"><Icon name="clock" size={14} /> {live ? 'Chuyên viên studio đã vào cuộc trò chuyện. Trợ lý AI tạm dừng.' : 'Đã chuyển cho chuyên viên — phản hồi trong giờ làm việc. Trợ lý AI tạm dừng.'}</p>}
@@ -119,7 +127,7 @@ export default function Chat({ request }: { request?: string }) {
           {!typing && !paused && lastChips && (
             <div className="flex flex-wrap gap-1.5 pl-[38px]">
               {lastChips.map((c) => (
-                <button key={c} type="button" onClick={() => submit(c)} className="min-h-11 px-2.5 border border-line rounded-r text-[13px] text-ink-2 hover:bg-soft hover:text-ink">{c}</button>
+                <button key={c} type="button" disabled={sending} onClick={() => submit(c)} className="min-h-11 px-2.5 border border-line rounded-r text-[13px] text-ink-2 hover:bg-soft hover:text-ink">{c}</button>
               ))}
             </div>
           )}

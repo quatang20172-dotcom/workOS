@@ -1,7 +1,7 @@
 import { ReplyAttachment } from './ReplyAttachment'
 import type { ReviewAttachment } from '@/workos/lib/review-attachment'
 import { DiscussionSurface } from './DiscussionSurface'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { matchesThreadFilter, type ProofContext } from '@/workos/lib/proof-annotation'
 export type DiscussionThread = {
   id: number; unread?: number; text: string; status?: string; assetLabel?: string; proof?: ProofContext
@@ -17,6 +17,7 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
   onWorkflowStatus?: (id: number, status: 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved') => Promise<void>
   participants?: { id: string; name: string }[]; busy?: boolean; children?: React.ReactNode
 }) {
+  const panelId = useId()
   const [attachment, setAttachment] = useState<ReviewAttachment | null>(null)
   const [surfaceVisible, setSurfaceVisible] = useState(false)
   const readAction = useRef(onRead)
@@ -58,8 +59,9 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
     try { await action() } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được. Bạn thử lại.') } finally { setSaving(false) }
   }
   return <DiscussionSurface revealKey={active} onVisibilityChange={setSurfaceVisible}><section className="min-w-0 border border-line rounded-r2 bg-white" aria-label="Trao đổi">
-    <button type="button" className={`${control} w-full flex items-center justify-between border-0`} aria-expanded={open} onClick={() => setOpen(v => !v)}><span>Trao đổi · {threads.length} ghi chú</span><span aria-live="polite">{unread > 0 ? `${unread} trả lời chưa đọc` : ''}{open ? ' ▾' : ' ▴'}</span></button>
-    {open && <div className="grid gap-3 p-3 max-md:max-h-[65dvh] max-md:overflow-auto max-md:overscroll-contain">
+    <button type="button" className={`${control} w-full flex items-center justify-between border-0`} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(v => !v)}><span>Trao đổi · {threads.length} ghi chú</span><span aria-hidden="true">{unread > 0 ? `${unread} trả lời chưa đọc ` : ''}{open ? '▾' : '▴'}</span></button>
+    <p role="status" className="sr-only">{unread > 0 ? `${unread} trả lời chưa đọc` : ''}</p>
+    <div id={panelId} hidden={!open}>{open && <div className="grid gap-3 p-3 max-md:max-h-[65dvh] max-md:overflow-auto max-md:overscroll-contain">
       <div role="group" aria-label="Lọc trao đổi" className="flex flex-wrap gap-2">{(['all', 'open', 'resolved'] as const).map(f => <button type="button" key={f} className={control} aria-pressed={filter === f} onClick={() => setFilter(f)}>{{ all: 'Tất cả', open: 'Đang mở', resolved: 'Đã xử lý' }[f]}</button>)}</div>
       {!visible.length && <p className="text-sm text-ink-3">Chưa có ghi chú trong bộ lọc này.</p>}
       <ol className="grid gap-2">{visible.map(t => <li key={t.id} className={`border rounded-r p-3 grid gap-2 break-words ${t.id === active ? 'border-accent' : 'border-line'}`}>
@@ -79,6 +81,6 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
         <button type="submit" className={control} disabled={saving || busy || !reply.trim()}>{saving ? 'Đang gửi…' : 'Gửi trả lời'}</button>
       </form>}
       {children}{error && <p role="alert" className="text-sm text-warn">{error}</p>}{readError && <div role="alert" className="text-sm text-warn">{readError}<button type="button" className={control} onClick={() => { setReadError(''); setReadRetry(n => n + 1) }}>Thử lại trạng thái đã đọc</button></div>}
-    </div>}
+    </div>}</div>
   </section></DiscussionSurface>
 }

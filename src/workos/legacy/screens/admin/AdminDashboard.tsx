@@ -45,13 +45,14 @@ export default function AdminDashboard() {
   const newCustomers = (db.customers ?? []).filter(c => c.createdAt > now - 7 * 24 * 3600_000).sort((a, b) => b.createdAt - a.createdAt)
   const customer = (id: string) => db.customers.find(c => c.id === id)?.name || 'Khách'
   return <Page max={1440}>
-    <PageHead title="Tổng quan studio" sub="Số liệu từ đơn hàng và thanh toán · giờ Việt Nam" end={<Btn disabled={refreshing} onClick={async () => { setRefreshing(true); setError(''); try { await syncApp(); setRevision(v => v + 1) } catch { setError('Không tải được dữ liệu. Vui lòng thử lại.') } finally { setRefreshing(false) } }}>Làm mới</Btn>} />
+    <PageHead title="Tổng quan studio" sub="Số liệu từ đơn hàng và thanh toán · giờ Việt Nam" end={<Btn disabled={refreshing} onClick={async () => { setRefreshing(true); setError(''); try { await syncApp(); setRevision(v => v + 1) } catch { setError('Không tải được dữ liệu. Bạn hãy thử lại.') } finally { setRefreshing(false) } }}>Làm mới</Btn>} />
+    <div role="status" className="sr-only">{refreshing ? 'Đang cập nhật tổng quan…' : ''}</div>
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
     <StatRow items={[
       { label: 'Doanh thu hôm nay', value: vnd(today) },
       { label: 'Việc đang chạy', value: running },
       { label: 'Chờ duyệt', value: stageCounts.get('pending_approval') ?? 0 },
-      { label: 'Biên lãi ước tính', value: sales ? `${Math.round((sales - cost) / sales * 100)}%` : '—', hint: 'Theo chi phí model ước tính' },
+      { label: 'Biên lãi ước tính', value: sales ? `${Math.round((sales - cost) / sales * 100)}%` : '—', hint: 'Theo chi phí mô hình AI ước tính' },
     ]} />
     <PipelineSummary key={`pipeline-${revision}`} />
     <PendingWork key={revision} compact />

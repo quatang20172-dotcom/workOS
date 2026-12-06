@@ -19,7 +19,7 @@ afterEach(cleanup)
 it('offers single services without packages and keeps the assistant link usable', () => {
   render(<NewWork />)
   expect(screen.getByRole('heading', { name: 'Dịch vụ lẻ' })).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: 'Gói trọn gói' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Gói dịch vụ' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Chưa chắc? Hỏi Trợ lý' }).getAttribute('href')).toBe('#/app/chat')
 })
 it('rejects an inactive package deep link and never offers it for selection', () => {

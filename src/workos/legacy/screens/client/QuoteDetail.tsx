@@ -83,7 +83,7 @@ export default function QuoteDetail({ code }: { code: string }) {
           </section>
 
           <section className="border border-line rounded-r2">
-            <button type="button" onClick={() => setBriefOpen((b) => !b)} aria-expanded={briefOpen} className="flex w-full items-center gap-2 px-5 py-3.5 text-sm font-medium">Yêu cầu chi tiết (brief)<Icon name="down" size={14} className={`ml-auto transition-transform ${briefOpen ? 'rotate-180' : ''}`} /></button>
+            <button type="button" onClick={() => setBriefOpen((b) => !b)} aria-expanded={briefOpen} className="flex w-full items-center gap-2 px-5 py-3.5 text-sm font-medium">Yêu cầu chi tiết<Icon name="down" size={14} className={`ml-auto transition-transform ${briefOpen ? 'rotate-180' : ''}`} /></button>
             {briefOpen && (
               <dl className="px-5 pb-4 text-[13px]">
                 {[['Thương hiệu', q.brand], ['Mô tả', q.style], ['Giao hàng', q.rush ? 'Gấp trong 24 giờ' : `Tiêu chuẩn ${svc.slaDays} ngày`], ['Bàn giao', svc.deliverables.join(' · ')]].map(([k, v]) => (
@@ -110,12 +110,13 @@ export default function QuoteDetail({ code }: { code: string }) {
             <p className="text-2xl font-medium tabular-nums">{q.price.depositAmount.toLocaleString('vi-VN')}đ</p>
             <p className="text-xs text-ink-3">trên tổng {q.price.total.toLocaleString('vi-VN')}đ</p>
           </div>
+          <p role="status" className="sr-only">{saving ? 'Đang xử lý báo giá…' : ''}</p>
           {open && (
             <>
               <fieldset className="grid gap-1.5">
-                <legend className="text-xs text-ink-3 mb-1.5">Phương thức</legend>
+                <legend className="text-xs text-ink-3 mb-1.5">Phương thức thanh toán</legend>
                 {methods.map((m) => (
-                  <label key={m.id} className={`flex gap-2.5 items-start border rounded-r p-2.5 text-[13px] ${!m.ok ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'} ${method === m.id ? 'border-accent' : 'border-line hover:bg-side'}`}>
+                  <label key={m.id} className={`flex gap-2.5 items-start border rounded-r p-2.5 text-[13px] ${!m.ok ? 'bg-side text-ink-2 cursor-not-allowed' : 'cursor-pointer'} ${method === m.id ? 'border-accent' : 'border-line hover:bg-side'}`}>
                     <input type="radio" name="method" disabled={!m.ok} checked={method === m.id} onChange={() => setMethod(m.id)} className="mt-0.5 accent-accent" />
                     <span><span className="block font-medium">{m.label}</span><span className="block text-xs text-ink-3">{m.sub}</span></span>
                   </label>

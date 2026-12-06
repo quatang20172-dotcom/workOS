@@ -5,6 +5,7 @@ import { validProofShape, proofColors, type ProofShape as Shape, percent, proofB
 
 type Point = { x: number; y: number }
 type Pin = Point & { id: number; text: string; region?: Point & { width: number; height: number }; proof?: ProofContext }
+const presetLabels: Record<ProofPreset, string> = { desktop: 'Máy tính', tablet: 'Máy tính bảng', mobile: 'Điện thoại' }
 const button = 'min-h-11 min-w-11 rounded-r border border-line px-3 hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent'
 export function ProofCanvas({ image, website = false, label, pins, active, onSelect, onAdd, readOnly = false }: {
   image?: string; website?: boolean; label: string; pins: Pin[]; active?: number | null
@@ -69,7 +70,7 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
     </>}
     <div className="flex flex-wrap gap-2" role="group" aria-label="Công cụ annotation">
       {(website ? ['browse', 'pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const : ['pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const).map(m => <button type="button" key={m} className={button} aria-pressed={mode === m} disabled={readOnly && m !== 'browse'} onClick={() => { setMode(m); setDraft(null); setSamples([]); setKeyboardPoints([]); setUndo([]); setRedo([]) }}>{{ browse: 'Tương tác trang', pin: 'Ghim', region: 'Khung chữ nhật', arrow: 'Mũi tên', pen: 'Vẽ tay', text: 'Chữ', highlight: 'Tô sáng' }[m]}</button>)}
-      {website && <label className="grid text-xs">Thiết bị<select className={button} value={preset} onChange={e => setPreset(e.target.value as ProofPreset)}>{Object.keys(proofWidths).map(p => <option key={p} value={p}>{p} · {proofWidths[p as ProofPreset]}px</option>)}</select></label>}
+      {website && <label className="grid text-xs">Thiết bị<select className={button} value={preset} onChange={e => setPreset(e.target.value as ProofPreset)}>{Object.keys(proofWidths).map(p => <option key={p} value={p}>{presetLabels[p as ProofPreset]} · {proofWidths[p as ProofPreset]} px</option>)}</select></label>}
       {!website && <label className="grid text-xs">Thu phóng<select className={button} value={zoom} onChange={e => setZoom(Number(e.target.value))}>{[1, 1.5, 2, 3].map(z => <option key={z} value={z}>{z * 100}%</option>)}</select></label>}
     </div>
     {!readOnly && drawing && <div className="flex flex-wrap gap-2 items-end" role="group" aria-label="Kiểu nét vẽ">
@@ -95,7 +96,7 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
             {draft && <ProofShape shape={draft} />}
             {drawing && start && end && <ProofShape shape={makeShape(mode === 'text' ? [start] : mode === 'arrow' ? [start, end] : samples)} />}
           </svg>
-          {visible.map((p, i) => <button type="button" key={p.id} aria-label={`Ghim ${i + 1}: ${p.text || 'Chưa có nội dung'}`} aria-pressed={active === p.id} onClick={e => { e.stopPropagation(); onSelect(p.id) }} className={`absolute min-h-11 min-w-11 border-2 rounded-r text-white focus-visible:ring-2 focus-visible:ring-ink ${active === p.id ? 'bg-ink/80 border-ink' : 'bg-accent/80 border-white'}`} style={p.region ? { left: `${p.x}%`, top: `${p.y}%`, width: `${p.region.width}%`, height: `${p.region.height}%` } : { left: `${p.x}%`, top: `${p.y}%`, transform: 'translate(-50%, -50%)' }}>{i + 1}</button>)}
+          {visible.map((p, i) => <button type="button" key={p.id} aria-label={`Ghim ${i + 1}: ${p.text || 'Chưa có nội dung'}`} aria-pressed={active === p.id} onClick={e => { e.stopPropagation(); onSelect(p.id) }} className={`absolute min-h-11 min-w-11 border-2 rounded-r text-white focus-visible:ring-2 focus-visible:ring-ink ${active === p.id ? 'bg-ink border-white' : 'bg-accent-ink border-white'}`} style={p.region ? { left: `${p.x}%`, top: `${p.y}%`, width: `${p.region.width}%`, height: `${p.region.height}%` } : { left: `${p.x}%`, top: `${p.y}%`, transform: 'translate(-50%, -50%)' }}>{i + 1}</button>)}
           {start && end && mode === 'region' && <span className="absolute border-2 border-accent pointer-events-none" style={{ left: `${proofBox(start, end).x}%`, top: `${proofBox(start, end).y}%`, width: `${proofBox(start, end).width}%`, height: `${proofBox(start, end).height}%` }} />}
         </div>
       </div>
@@ -124,7 +125,7 @@ export function OrderProofCanvas({ code, assetId, ...props }: Omit<Parameters<ty
   }, [code, assetId, retry])
   return <div className="grid gap-2">
     {error ? <p role="alert">{error}</p> : !url && <p role="status">Đang tải ảnh…</p>}
-    <button type="button" className={button} onClick={() => setRetry(n => n + 1)}>Tải lại ảnh / gia hạn URL</button>
+    <button type="button" className={button} onClick={() => setRetry(n => n + 1)}>Tải lại ảnh xem trước</button>
     {url && <ProofCanvas {...props} image={url} />}
   </div>
 }

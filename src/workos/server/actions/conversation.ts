@@ -5,85 +5,110 @@ import type { User } from '@/workos/server/types'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
+import { APIError } from '../payload-lite'
+import { chatMessageIdentity, chatRecordId, serializeChatSend } from '../collections/chat-send'
+import { persistQuote } from './commerce'
+import { recordNotificationEvents } from '../notification-action-hooks.server'
 import { recommendResourcesForChat } from '@/workos/actions/resources'
 
 type ConversationTurn = {
   clientText: string
+  clientMessageId?: string
+  quote?: Omit<Parameters<typeof persistQuote>[0], 'code'>
   assistantText?: string
   quoteCode?: string
   handoff?: boolean
 }
 
-export async function persistConversationTurn(input: ConversationTurn): Promise<{ ok: boolean }> {
+export async function persistConversationTurn(input: ConversationTurn): Promise<{ ok: boolean; message?: { id: string; text: string }; assistantId?: string; quoteCode?: string; error?: string }> {
   const user = await appAuth.currentUser() as User | null
-  if (!user || user.collection !== 'users' || user.role !== 'customer') return { ok: false }
+  if (!user || user.active === false || user.collection !== 'users' || user.role !== 'customer') return { ok: false }
   const clientText = input.clientText.trim().slice(0, 4000)
   const assistantText = input.assistantText?.trim().slice(0, 4000)
   if (!clientText) return { ok: false }
   const payload = await getPayloadClient()
-  const found = await payload.find({
-    collection: 'conversations',
-    where: { customer: { equals: user.id } },
-    limit: 1,
-    depth: 0,
-    user,
-    overrideAccess: false,
-  })
-  const now = new Date().toISOString()
-  const conversation = found.docs[0] ?? await payload.create({
-    collection: 'conversations',
-    data: { subject: 'Tư vấn dịch vụ', customer: user.id, handoff: Boolean(input.handoff), lastMessageAt: now },
-    user,
-    overrideAccess: false,
-  })
-  await payload.create({
-    collection: 'messages',
-    data: { conversation: conversation.id, customer: user.id, sender: 'client', text: clientText },
-    user,
-    overrideAccess: false,
-  })
-  if (assistantText) {
-    let quote: string | undefined
-    let resources: string[] | undefined
-    if (input.quoteCode) {
-      const quotes = await payload.find({
-        collection: 'quotes',
-        where: { code: { equals: input.quoteCode } },
-        limit: 1,
-        depth: 0,
-        user,
-        overrideAccess: false,
-      })
-      quote = quotes.docs[0]?.id
+  const identity = chatMessageIdentity(input.clientMessageId, user.id, user.id, 'client')
+  return serializeChatSend(String(user.id), async () => {
+    const quoteCode = input.quote && identity.id ? `BG-CHAT-${identity.id.slice(0, 24).toUpperCase()}` : input.quoteCode
+    const assistantIdentity = chatMessageIdentity(input.clientMessageId, user.id, user.id, 'assistant')
+    const existing = await existingChatMessage(payload, user, identity)
+    if (existing) return { ok: true, message: { id: existing.id, text: existing.text }, quoteCode: existing.quoteCode, assistantId: existing.assistantId }
+    if (input.quote) {
+      if (!quoteCode) return { ok: false }
+      const result = await persistQuote({ ...input.quote, code: quoteCode })
+      if (!result.ok) return result
+      await recordNotificationEvents()
     }
-    const recommendations = await recommendResourcesForChat(clientText)
-    if (recommendations.length) {
-      const products = await payload.find({
-        collection: 'digital-products',
-        where: { slug: { in: recommendations.map((item) => item.slug) } },
-        limit: 3,
-        depth: 0,
-        user,
-        overrideAccess: false,
-      })
-      resources = products.docs.map((product) => String(product.id))
-    }
-    await payload.create({
-      collection: 'messages',
-      data: { conversation: conversation.id, customer: user.id, sender: 'assistant', text: assistantText, quote, resources } as never,
-      context: { trustedSender: 'assistant' },
+    const found = await payload.find({
+      collection: 'conversations',
+      where: { customer: { equals: user.id } },
+      limit: 1,
+      depth: 0,
       user,
       overrideAccess: false,
     })
-  }
-  await payload.update({
-    collection: 'conversations',
-    id: conversation.id,
-    data: { handoff: Boolean(input.handoff), lastMessageAt: now },
-    user,
-    overrideAccess: false,
+    const previousReply = assistantText ? await existingChatMessage(payload, user, assistantIdentity) : undefined
+    const now = previousReply?.createdAt
+      ? new Date(Date.parse(previousReply.createdAt) - 1).toISOString()
+      : new Date().toISOString()
+    const conversation = found.docs[0] ?? await payload.create({
+      collection: 'conversations',
+      data: { id: identity.id ? chatRecordId('conversation', user.id) : undefined, subject: 'Tư vấn dịch vụ', customer: user.id, handoff: Boolean(input.handoff), lastMessageAt: now },
+      user,
+      overrideAccess: false,
+    })
+    let assistantId = previousReply?.id
+    if (assistantText && !previousReply) {
+      let quote: string | undefined
+      let resources: string[] | undefined
+      if (quoteCode) {
+        const quotes = await payload.find({
+          collection: 'quotes',
+          where: { code: { equals: quoteCode } },
+          limit: 1,
+          depth: 0,
+          user,
+          overrideAccess: false,
+        })
+        quote = quotes.docs[0]?.id
+      }
+      const recommendations = await recommendResourcesForChat(clientText)
+      if (recommendations.length) {
+        const products = await payload.find({
+          collection: 'digital-products',
+          where: { slug: { in: recommendations.map((item) => item.slug) } },
+          limit: 3,
+          depth: 0,
+          user,
+          overrideAccess: false,
+        })
+        resources = products.docs.map((product) => String(product.id))
+      }
+      const reply = await payload.create({
+        collection: 'messages',
+        data: { conversation: conversation.id, customer: user.id, sender: 'assistant', text: assistantText, quote, resources, ...assistantIdentity, createdAt: new Date(Date.parse(now) + 1).toISOString() } as never,
+        context: { trustedSender: 'assistant' },
+        user,
+        overrideAccess: false,
+      })
+      assistantId = String(reply.id)
+    }
+    await payload.update({
+      collection: 'conversations',
+      id: conversation.id,
+      data: { handoff: Boolean(input.handoff), lastMessageAt: conversation.lastMessageAt > now ? conversation.lastMessageAt : now },
+      user,
+      overrideAccess: false,
+    })
+    const message = await payload.create({
+      collection: 'messages',
+      data: { conversation: conversation.id, customer: user.id, sender: 'client', text: clientText, createdAt: now, ...identity,
+        ...(identity.metadata ? { metadata: { ...identity.metadata, quoteCode, assistantId } } : {}) },
+      user,
+      overrideAccess: false,
+    })
+    return { ok: true, message: { id: String(message.id), text: message.text }, quoteCode, assistantId }
   })
-  return { ok: true }
 }
 
 export type StaffInboxSnapshot = {
@@ -171,36 +196,52 @@ const conversationForCustomer = async (payload: Awaited<ReturnType<typeof getPay
   return result.docs[0]
 }
 
-export async function persistStaffMessage(customerID: string, text: string, quoteCode?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+async function existingChatMessage(payload: Awaited<ReturnType<typeof getPayloadClient>>, user: User, identity: ReturnType<typeof chatMessageIdentity>) {
+  if (!identity.id) return undefined
+  const message = await payload.findByID({ collection: 'messages', id: identity.id, depth: 0, user, overrideAccess: false }).catch((error: unknown) => {
+    if (error instanceof APIError && error.status === 404) return undefined
+    throw error
+  })
+  if (message && message.metadata?.clientMessageId === identity.metadata?.clientMessageId && message.metadata?.actor === identity.metadata?.actor) {
+    return { id: String(message.id), text: String(message.text), createdAt: message.createdAt, quoteCode: message.metadata.quoteCode, assistantId: message.metadata.assistantId }
+  }
+}
+
+export async function persistStaffMessage(customerID: string, text: string, quoteCode?: string, clientMessageId?: string): Promise<{ ok: true; message: { id: string; text: string } } | { ok: false; error: string }> {
   const user = await staffUser()
   const body = text.trim()
   if (!user) return { ok: false, error: 'Bạn không có quyền gửi tin nhắn.' }
   if (!body || body.length > 4000) return { ok: false, error: 'Nội dung tin nhắn không hợp lệ.' }
   const payload = await getPayloadClient()
-  const conversation = await conversationForCustomer(payload, user, customerID)
-  if (!conversation) return { ok: false, error: 'Không tìm thấy cuộc trò chuyện.' }
-  let quote: string | undefined
-  if (quoteCode) {
-    const quotes = await payload.find({ collection: 'quotes', where: { code: { equals: quoteCode } }, limit: 1, depth: 0, user, overrideAccess: false })
-    quote = quotes.docs[0]?.id
-  }
-  await payload.create({
-    collection: 'messages',
-    data: { conversation: conversation.id, customer: customerID, sender: 'owner', text: body, quote },
-    context: { trustedSender: 'owner' },
-    depth: 0,
-    user,
-    overrideAccess: false,
+  const identity = chatMessageIdentity(clientMessageId, customerID, user.id, 'owner')
+  return serializeChatSend(customerID, async () => {
+    const existing = await existingChatMessage(payload, user, identity)
+    if (existing) return { ok: true, message: { id: existing.id, text: existing.text } }
+    const conversation = await conversationForCustomer(payload, user, customerID)
+    if (!conversation) return { ok: false, error: 'Không tìm thấy cuộc trò chuyện.' }
+    let quote: string | undefined
+    if (quoteCode) {
+      const quotes = await payload.find({ collection: 'quotes', where: { code: { equals: quoteCode } }, limit: 1, depth: 0, user, overrideAccess: false })
+      quote = quotes.docs[0]?.id
+    }
+    await payload.update({
+      collection: 'conversations',
+      id: conversation.id,
+      data: { takeover: true, lastMessageAt: new Date().toISOString() },
+      depth: 0,
+      user,
+      overrideAccess: false,
+    })
+    const message = await payload.create({
+      collection: 'messages',
+      data: { conversation: conversation.id, customer: customerID, sender: 'owner', text: body, quote, ...identity },
+      context: { trustedSender: 'owner' },
+      depth: 0,
+      user,
+      overrideAccess: false,
+    })
+    return { ok: true, message: { id: String(message.id), text: message.text } }
   })
-  await payload.update({
-    collection: 'conversations',
-    id: conversation.id,
-    data: { takeover: true, lastMessageAt: new Date().toISOString() },
-    depth: 0,
-    user,
-    overrideAccess: false,
-  })
-  return { ok: true }
 }
 
 export async function updateStaffConversation(customerID: string, patch: { takeover?: boolean; note?: string }): Promise<{ ok: true } | { ok: false; error: string }> {

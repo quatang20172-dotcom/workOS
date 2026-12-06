@@ -1,3 +1,4 @@
+import { createChatDraftId } from '../../lib/chat-draft-id'
 import { useChatViewport } from '../../lib/useChatViewport'
 import { ChatQuickReplies } from '../../components/ChatQuickReplies'
 import { ReviewUnread } from '../../components/ReviewUnread'
@@ -33,6 +34,8 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   const [reload, setReload] = useState(0)
   const [sendError, setSendError] = useState('')
   const [sending, setSending] = useState(false)
+  const inFlight = useRef(false)
+  const pending = useRef<{ key: string; id: string } | null>(null)
   const [f, setF] = useState<F>('all')
   const [draft, setDraft] = useState('')
   const [quoting, setQuoting] = useState(false)
@@ -69,12 +72,15 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
     : /hộp|bao bì/i.test(lastClient.text) ? 'Dạ có ạ, em đã nhắn Mai làm thêm bản áp lên hộp bánh trong bộ nhận diện.'
     : 'Studio đã nhận, Studio sẽ kiểm tra và phản hồi bạn.'
   const send = async () => {
-    if (!th || !draft.trim() || sending) return
+    if (!th || !draft.trim() || inFlight.current) return
+    inFlight.current = true
     setSending(true); setSendError('')
     const text = draft
-    try { await ownerSend(th.id, text.trim()); setDraft(current => current === text ? '' : current) }
+    const key = JSON.stringify([db.session?.member, th.id, text.trim()])
+    if (pending.current?.key !== key) pending.current = { key, id: createChatDraftId() }
+    try { await ownerSend(th.id, text.trim(), undefined, pending.current.id); pending.current = null; setDraft(current => current === text ? '' : current) }
     catch (e) { setSendError(e instanceof Error ? e.message : 'Không gửi được tin nhắn. Bạn thử lại.') }
-    finally { setSending(false) }
+    finally { inFlight.current = false; setSending(false) }
   }
 
   return (
@@ -138,7 +144,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
             )}
             <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
               <textarea aria-label="Tin nhắn trả lời khách" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
-              <Btn kind="primary" type="submit" disabled={!draft.trim() || sending}><Icon name="send" size={14} /> Gửi</Btn>
+              <Btn kind="primary" type="submit" disabled={!draft.trim() || inFlight.current}><Icon name="send" size={14} /> Gửi</Btn>
             </form>
           </div>
         </section>

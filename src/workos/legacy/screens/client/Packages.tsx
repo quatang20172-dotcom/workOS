@@ -30,7 +30,7 @@ export default function Packages() {
       })}
     </div>
     {!!packages.length && <div className="my-6">
-      <ResponsiveTable label="So sánh gói dịch vụ"><caption className="text-left py-2">So sánh gói dịch vụ</caption><thead><tr>{['Gói', 'Giá VND', 'Cọc 50%', 'Ngày mục tiêu', 'Vòng sửa'].map(h => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead>
+      <ResponsiveTable label="So sánh gói dịch vụ"><caption className="text-left py-2">So sánh gói dịch vụ</caption><thead><tr>{['Gói', 'Giá VND', 'Cọc 50%', 'Ngày mục tiêu', 'Vòng sửa'].map(h => <th scope="col" key={h} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead>
       <tbody>{packages.map(s => <tr key={s.code} className="border-t border-line"><TableCell label="Gói" className="p-2">{s.name}</TableCell><TableCell label="Giá VND" className="p-2">{vnd(s.basePrice)}</TableCell><TableCell label="Cọc 50%" className="p-2">{vnd(Math.round(s.basePrice / 2))}</TableCell><TableCell label="Ngày mục tiêu" className="p-2">{s.slaDays}</TableCell><TableCell label="Vòng sửa" className="p-2">{s.includedRevisions}</TableCell></tr>)}</tbody></ResponsiveTable>
     </div>}
     {selected && packages.some(p => p.code === selected) && <CreateBriefQuote key={selected} serviceCode={selected} onClose={() => setSelected('')} closeLabel="Quay lại" />}

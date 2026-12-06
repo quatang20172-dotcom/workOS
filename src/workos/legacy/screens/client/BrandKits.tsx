@@ -84,12 +84,12 @@ export function BrandKitPanel({ customer, readOnly = false, staff = false }: { c
         <Btn disabled={editing.colors.length >= 20} onClick={() => update('colors', [...editing.colors, { name: '', hex: '#000000', role: 'primary' }])}>Thêm màu</Btn>
         <h3>Font chữ</h3>
         {editing.fonts.map((font,i) => <div key={i} className="grid gap-2 border border-line p-2 rounded-r">
-          <Label text="Tên font"><input className={field} required maxLength={100} value={font.family} onChange={e => update('fonts', editing.fonts.map((f,j) => j === i ? { ...f, family: e.target.value } : f))} /></Label>
+          <Label text="Tên phông chữ"><input className={field} required maxLength={100} value={font.family} onChange={e => update('fonts', editing.fonts.map((f,j) => j === i ? { ...f, family: e.target.value } : f))} /></Label>
           <Label text="Dùng cho"><select className={field} value={font.usage} onChange={e => update('fonts', editing.fonts.map((f,j) => j === i ? { ...f, usage: e.target.value as typeof f.usage } : f))}><option value="heading">Tiêu đề</option><option value="body">Nội dung</option></select></Label>
-          <Label text="Font dự phòng"><input className={field} maxLength={160} value={font.fallback} onChange={e => update('fonts', editing.fonts.map((f,j) => j === i ? { ...f, fallback: e.target.value } : f))} /></Label>
-          <Btn onClick={() => update('fonts', editing.fonts.filter((_,j) => j !== i))}>Bỏ font</Btn>
+          <Label text="Phông chữ dự phòng"><input className={field} maxLength={160} value={font.fallback} onChange={e => update('fonts', editing.fonts.map((f,j) => j === i ? { ...f, fallback: e.target.value } : f))} /></Label>
+          <Btn onClick={() => update('fonts', editing.fonts.filter((_,j) => j !== i))}>Bỏ phông chữ</Btn>
         </div>)}
-        <Btn disabled={editing.fonts.length >= 10} onClick={() => update('fonts', [...editing.fonts, { family: '', usage: 'body', fallback: '' }])}>Thêm font</Btn>
+        <Btn disabled={editing.fonts.length >= 10} onClick={() => update('fonts', [...editing.fonts, { family: '', usage: 'body', fallback: '' }])}>Thêm phông chữ</Btn>
         <Label text="Giọng văn (tối đa 600 ký tự)"><textarea className={field} maxLength={600} value={editing.voice.tone} onChange={e => update('voice', { ...editing.voice, tone: e.target.value })} /></Label>
         <Label text="Đối tượng (tối đa 400 ký tự)"><textarea className={field} maxLength={400} value={editing.voice.audience} onChange={e => update('voice', { ...editing.voice, audience: e.target.value })} /></Label>
         {([['doWords','Từ nên dùng'],['avoidWords','Từ cấm'],['samplePhrases','Câu mẫu']] as const).map(([key,label]) => <Label key={key} text={`${label} (mỗi dòng một mục)`}><textarea className={field} value={editing.voice[key].map(w => w.text).join('\n')} onChange={e => update('voice', { ...editing.voice, [key]: splitWords(e.target.value) })} /></Label>)}
@@ -104,7 +104,7 @@ export function BrandKitPanel({ customer, readOnly = false, staff = false }: { c
         <Label text="Tải ảnh tham khảo (tối đa 2 MB)"><FileInput accept="image/png,image/jpeg,image/webp" disabled={editing.references.length >= 20} onChange={e => { void upload(e.target.files?.[0], 'reference'); e.target.value = '' }} /></Label>
         {editing.references.map((ref,i) => <div key={i} className="grid gap-2">
           {ref.media && (id ? <Logo kit={id} media={ref.media} /> : <p className="text-xs">Ảnh tham khảo đã tải lên</p>)}
-          <Label text="Link HTTPS"><input className={field} type="url" value={ref.url ?? ''} onChange={e => update('references', editing.references.map((r,j) => j === i ? { ...r, url: e.target.value || undefined } : r))} /></Label>
+          <Label text="Đường dẫn HTTPS"><input className={field} type="url" value={ref.url ?? ''} onChange={e => update('references', editing.references.map((r,j) => j === i ? { ...r, url: e.target.value || undefined } : r))} /></Label>
           <Label text="Ghi chú"><input className={field} maxLength={300} value={ref.note} onChange={e => update('references', editing.references.map((r,j) => j === i ? { ...r, note: e.target.value } : r))} /></Label>
           <Btn onClick={() => update('references', editing.references.filter((_,j) => j !== i))}>Bỏ tham khảo</Btn>
         </div>)}

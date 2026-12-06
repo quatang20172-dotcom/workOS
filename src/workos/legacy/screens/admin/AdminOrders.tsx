@@ -38,7 +38,7 @@ export default function AdminOrders() {
       <div className="grid gap-3">
         <div className="flex gap-1 flex-wrap">{GROUPS.map(([l, fn], i) => <button key={l} type="button" aria-pressed={g === i} onClick={() => setG(i)} className={`h-8 max-md:h-10 px-3 rounded-r text-[13px] ${g === i ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l} <span className="text-ink-3 font-normal">{db.orders.filter(fn).length}</span></button>)}</div>
         <div className="flex gap-2 flex-wrap">
-          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm mã, khách…" aria-label="Tìm đơn" className={`${sel} w-56 max-sm:w-full outline-none`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm mã, khách…" aria-label="Tìm đơn" className={`${sel} w-56 max-sm:w-full focus-visible:ring-2 focus-visible:ring-accent`} />
           <select value={svc} onChange={(e) => setSvc(e.target.value as ServiceCode)} aria-label="Dịch vụ" className={sel}><option value="all">Mọi dịch vụ</option>{CATALOG.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
           <select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Khách hàng" className={sel}><option value="all">Mọi khách</option>{db.customers.map((c) => <option key={c.id} value={c.id}>{c.name || 'Khách mới'}</option>)}</select>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sắp xếp" className={`${sel} ml-auto max-sm:ml-0`}><option value="createdAt">Mới nhất</option><option value="total">Giá trị cao nhất</option><option value="margin">Biên dự kiến cao nhất</option></select>

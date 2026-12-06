@@ -108,7 +108,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
   return <DetailLayout title={`Báo giá ${x.code}`} back={() => navigate('/admin/viec/bao-gia')} status={<StatusDot status={tone(s)}>{QUOTE_STATUS_LABEL[s]}</StatusDot>}>
     <div className="grid grid-cols-[minmax(0,1fr)_320px] max-lg:grid-cols-1 gap-6">
       <div className="grid gap-5 content-start min-w-0">
-        <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Brief của khách</h2>
+        <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Yêu cầu của khách</h2>
           <p className="text-xs text-ink-3">{vietnameseRole(x.packageSnapshot?.name ?? svc?.name ?? x.service)} · {x.brand}{x.rush ? ' · Giao gấp' : ''}</p>
           <BriefSummary form={x.briefFormSnapshot} answers={x.briefAnswers} fallback={x.style || '—'} />
           {x.briefAnswers && x.style && x.style !== 'Brief theo dịch vụ' && <p className="text-sm whitespace-pre-wrap break-words border-t border-line pt-2">{x.style}</p>}
@@ -139,7 +139,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
     </div>
     {canceling && <Modal title={`Hủy báo giá ${x.code}`} onClose={() => { if (!busy) setCanceling(false) }}>
       <p className="text-[13px] text-ink-2">Báo giá chuyển sang “Đã từ chối”, khách không thể chấp nhận nữa. Dữ liệu được giữ lại.</p>
-      <label className="grid gap-1.5 text-[13px]"><span className="text-ink-3">Lý do hủy (bắt buộc)</span><textarea aria-label="Lý do hủy báo giá" value={reason} rows={3} maxLength={500} onChange={e => setReason(e.target.value)} className="px-2.5 py-2 border border-line rounded-r resize-none" /></label>
+      <label className="grid gap-1.5 text-[13px]"><span className="text-ink-3">Lý do hủy (bắt buộc)</span><textarea aria-label="Lý do hủy báo giá" value={reason} rows={3} maxLength={500} onChange={e => setReason(e.target.value)} className="px-2.5 py-2 border border-line rounded-r resize-none focus-visible:ring-2 focus-visible:ring-accent" /></label>
       {error && <p role="alert" className="text-xs text-warn">{error}</p>}
       <div className="flex gap-2 justify-end"><Btn disabled={busy} onClick={() => setCanceling(false)}>Đóng</Btn><Btn kind="primary" disabled={busy || reason.trim().length < 3} onClick={() => void cancel()}>{busy ? 'Đang hủy…' : 'Hủy báo giá'}</Btn></div>
     </Modal>}

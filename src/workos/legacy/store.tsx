@@ -2,14 +2,14 @@ import type { BriefAnswers, BriefForm } from '@/workos/lib/brief-form'
 import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATALOG, hydrateCatalog, findPlan, findService, personas, QC_CHECKS, type PersonaId, type Service, type ServiceCode } from './lib/catalog'
-import { emptyIntake, nextReply, type IntakeState } from './lib/intake'
+import { emptyIntake, nextReply, type IntakeReply, type IntakeState } from './lib/intake'
 import { statusReply, type StatusLink } from './lib/assistant-status'
 import { mergeDerivedNotifs, rememberReadNotifs } from './lib/derived-notifs'
 import { price, type PriceResult } from './lib/pricing'
 import { JOB_STAGE_LABELS, transition, type JobEvent, type JobState } from './lib/job-machine'
 import { adapterFor } from './lib/runtime'
 import { NEEDS_PLAN, proposePlan, runTest, salesReply, type AgentCfg, type AgentId, type Tier, TIERS, type ChannelId, type KItem, type Lead, type Plan, type PlanStep, type Runtime, type SalesAgent, type SalesTerms } from './lib/agents'
-import { acceptManagedQuote, persistQuote, persistStaffQuote, rejectManagedQuote } from '@/workos/actions/commerce'
+import { acceptManagedQuote, persistStaffQuote, rejectManagedQuote } from '@/workos/actions/commerce'
 import { markStaffConversationRead, persistConversationTurn, persistStaffMessage, updateStaffConversation, type StaffInboxSnapshot } from '@/workos/actions/conversation'
 import { listManagedStaff } from '@/workos/actions/staff'
 import { getAppSnapshot, type AppSnapshot } from '@/workos/actions/snapshot'
@@ -609,6 +609,9 @@ function useStoreImpl() {
   const [typing, setTyping] = useState(false)
   const [appLoading, setAppLoading] = useState(true)
   const [appLoadError, setAppLoadError] = useState('')
+  const chatSending = useRef(false)
+  const staffSending = useRef(new Set<string>())
+  const preparedChat = useRef<{ me: string; id: string; input: Parameters<typeof persistConversationTurn>[0]; reply?: Msg; intake?: Thread['intake']; quote?: Quote } | null>(null)
   const snapshotRequests = useRef(0)
   const commit = useCallback(<R,>(fn: (d: DB) => R): R => {
     const d = structuredClone(ref.current) as DB
@@ -764,74 +767,74 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
     saveProfile(patch: Partial<Customer>) { commit((d) => { Object.assign(d.customers.find((c) => c.id === d.me)!, patch); d.session.client.onboarded = true }) },
 
     /* ---- chat ---- */
-    async send(text: string) {
-      const t = text.trim()
-      if (!t || typing) return
+    async send(text: string, clientMessageId: string) {
+      const clientText = text.trim()
+      if (!clientText || chatSending.current) return
+      chatSending.current = true
       const me = ref.current.me
-      const pendingIDs: string[] = []
-      const clientID = uid()
-      pendingIDs.push(clientID)
-      const rollback = () => commit(d => { const th = thread(d, me); th.messages = th.messages.filter(m => !pendingIDs.includes(m.id)) })
-      commit((d) => {
-        const th = thread(d, me)
-        th.messages.push({ id: clientID, from: 'me', text: t, t: Date.now() })
-        if (th.handoff || th.takeover || !d.settings.aiEnabled) { th.unread++; notify(d, `${customerName(d, me)}: “${t.slice(0, 40)}”`, `#/admin/hop-thu/${me}`, { forAdmin: true }) }
-      })
-      const th = thread(ref.current, me)
-      if (th.handoff || th.takeover || !ref.current.settings.aiEnabled) {
-        try {
-          const result = await persistConversationTurn({ clientText: t, handoff: true })
-          if (!result.ok) throw new Error('Không gửi được tin nhắn. Bạn thử lại.')
-        } catch (error) { rollback(); throw error }
-        return
-      }
-      setTyping(true)
-      return new Promise<void>((resolve, reject) => { setTimeout(async () => {
-        try {
-          const recommendations = await recommendResourcesForChat(t).catch(() => [])
-          setTyping(false)
-          let quoteInput: Parameters<typeof persistQuote>[0] | undefined
-          let assistantText = ''
-          let quoteCode: string | undefined
-          let handoff = false
-          commit((d) => {
-            const th = thread(d, me)
-            if (th.takeover) return
-            const r = recommendations.length
-              ? {
-                  text: `Em tìm thấy ${recommendations.length} coupon đang còn mã phù hợp trong kho tài nguyên. Giá và điều kiện bên dưới lấy trực tiếp từ hệ thống; mã chỉ được cấp sau khi thanh toán.`,
-                  state: th.intake,
-                }
-              : statusReply(t, th.intake, { quotes: d.quotes.filter((q) => q.customer === me), orders: d.orders.filter((o) => o.customer === me), services: activeServices(d) })
-                ?? nextReply(t, th.intake, activeServices(d))
-            assistantText = r.text
-            handoff = Boolean(r.handoff)
-            th.intake = r.state
-            const extra = r as { quoteCode?: string; links?: StatusLink[] }
-            const msg: Msg = { id: uid(), from: 'ai', text: r.text, t: Date.now(), chips: r.chips, resources: recommendations.length ? recommendations : undefined, quoteCode: extra.quoteCode, links: extra.links }
-            if (r.readyToQuote && findService(r.state.service!).briefForm) {
-              assistantText = 'Bạn mở mục Báo giá → Yêu cầu báo giá để điền brief theo dịch vụ, chọn thương hiệu và tải tư liệu nhé.'
-              msg.text = assistantText
-            } else if (r.readyToQuote) {
-              const s = r.state
-              const q = makeQuote(d, me, s.service!, s.brand!, s.style!, s.options, !!s.rush)
-              msg.quoteCode = q.code
-              quoteCode = q.code
-              quoteInput = { code: q.code, serviceCode: q.service, brand: q.brand, brief: q.style, options: q.options, rush: q.rush }
-              notify(d, `Báo giá ${q.code} đã sẵn sàng`, `#/app/bao-gia/${q.code}`, { customer: me, id: `d:quote:${q.code}` })
-              notify(d, `${customerName(d, me)} nhận báo giá ${q.code} · ${vndS(q.price.total)}`, '#/admin/don-hang', { forAdmin: true })
+      try {
+        let prepared = preparedChat.current
+        if (!prepared || prepared.me !== me || prepared.id !== clientMessageId) {
+          const current = ref.current
+          const conversation = thread(current, me)
+          const paused = conversation.handoff || conversation.takeover || !current.settings.aiEnabled
+          prepared = { me, id: clientMessageId, input: { clientText, clientMessageId, handoff: paused } }
+          if (!paused) {
+            setTyping(true)
+            const recommendations = await recommendResourcesForChat(clientText).catch(() => [])
+            if (ref.current.me !== me) throw new Error('Phiên đăng nhập đã thay đổi.')
+            const draft = structuredClone(ref.current)
+            const latest = thread(draft, me)
+            if (latest.takeover || latest.handoff || !draft.settings.aiEnabled) {
+              prepared.input.handoff = true
+            } else {
+              const result: IntakeReply & { quoteCode?: string; links?: StatusLink[] } = recommendations.length
+                ? { text: `Em tìm thấy ${recommendations.length} coupon đang còn mã phù hợp trong kho tài nguyên. Giá và điều kiện bên dưới lấy trực tiếp từ hệ thống; mã chỉ được cấp sau khi thanh toán.`, state: latest.intake }
+                : statusReply(clientText, latest.intake, { quotes: draft.quotes.filter(q => q.customer === me), orders: draft.orders.filter(o => o.customer === me), services: activeServices(draft) })
+                  ?? nextReply(clientText, latest.intake, activeServices(draft))
+              const reply: Msg = { id: `${clientMessageId}-assistant`, from: 'ai', text: result.text, t: Date.now(), chips: result.chips, resources: recommendations.length ? recommendations : undefined, quoteCode: result.quoteCode, links: result.links }
+              if (result.readyToQuote && findService(result.state.service!).briefForm) {
+                reply.text = 'Bạn mở mục Báo giá → Yêu cầu báo giá để điền brief theo dịch vụ, chọn thương hiệu và tải tư liệu nhé.'
+              } else if (result.readyToQuote) {
+                const intake = result.state
+                const quote = makeQuote(draft, me, intake.service!, intake.brand!, intake.style!, intake.options, Boolean(intake.rush))
+                prepared.quote = quote
+                prepared.input.quote = { serviceCode: quote.service, brand: quote.brand, brief: quote.style, options: quote.options, rush: quote.rush }
+              }
+              prepared.input.assistantText = reply.text
+              prepared.input.handoff = Boolean(result.handoff)
+              prepared.reply = reply
+              prepared.intake = result.state
             }
-            if (r.handoff) { th.handoff = true; th.unread++; notify(d, `${customerName(d, me)} cần chuyên viên trả lời`, `#/admin/hop-thu/${me}`, { forAdmin: true }) }
-            pendingIDs.push(msg.id)
-            th.messages.push(msg)
-          })
-
-          if (quoteInput) await persistQuote(quoteInput)
-          const result = await persistConversationTurn({ clientText: t, assistantText, quoteCode, handoff })
-          if (!result.ok) throw new Error('Không gửi được tin nhắn. Bạn thử lại.')
-          resolve()
-        } catch (error) { rollback(); reject(error) } finally { setTyping(false) }
-      }, 750 + Math.random() * 500) })
+          }
+          preparedChat.current = prepared
+        }
+        const turn = prepared
+        const result = await persistConversationTurn(turn.input)
+        if (!result.ok || !result.message) throw new Error(result.error || 'Không gửi được tin nhắn. Bạn thử lại.')
+        const message = result.message
+        if (ref.current.me === me) commit(d => {
+          const conversation = thread(d, me)
+          if (!conversation.messages.some(row => row.id === message.id)) conversation.messages.push({ ...message, from: 'me', t: Date.now() })
+          if (turn.reply && result.assistantId && !conversation.messages.some(row => row.id === result.assistantId)) conversation.messages.push({ ...turn.reply, id: result.assistantId, quoteCode: result.quoteCode ?? turn.reply.quoteCode })
+          if (turn.intake) conversation.intake = turn.intake
+          if (turn.input.handoff && !d.notifs.some(row => row.id === `chat:${message.id}`)) {
+            conversation.handoff = true
+            conversation.unread++
+            notify(d, turn.reply ? `${customerName(d, me)} cần chuyên viên trả lời` : `${customerName(d, me)}: “${clientText.slice(0, 40)}”`, `#/admin/hop-thu/${me}`, { forAdmin: true, id: `chat:${message.id}` })
+          }
+          if (turn.quote && result.quoteCode && !d.quotes.some(q => q.code === result.quoteCode)) {
+            const quote = { ...turn.quote, code: result.quoteCode }
+            d.quotes.unshift(quote)
+            notify(d, `Báo giá ${quote.code} đã sẵn sàng`, `#/app/bao-gia/${quote.code}`, { customer: me, id: `d:quote:${quote.code}` })
+            notify(d, `${customerName(d, me)} nhận báo giá ${quote.code} · ${vndS(quote.price.total)}`, '#/admin/don-hang', { forAdmin: true })
+          }
+        })
+        preparedChat.current = null
+      } finally {
+        chatSending.current = false
+        setTyping(false)
+      }
     },
     newIntake() {
       commit((d) => {
@@ -840,24 +843,23 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Dạ, mình bắt đầu yêu cầu mới nhé. Bạn cần làm gì ạ?', chips: activeServices(d).map((c) => c.name) })
       })
     },
-    async ownerSend(threadId: string, text: string, quoteCode?: string) {
-      const messageID = uid()
-      let customerID = threadId
-      commit((d) => {
-        const th = thread(d, threadId)
-        customerID = th.customer
-        th.messages.push({ id: messageID, from: 'owner', text, t: Date.now(), quoteCode })
-        th.unread = 0
-        notify(d, `Chuyên viên Longca: “${text.slice(0, 48)}”`, '#/app/chat', { customer: th.customer })
-      })
+    async ownerSend(threadId: string, text: string, quoteCode: string | undefined, clientMessageId: string) {
+      if (staffSending.current.has(threadId)) return
+      staffSending.current.add(threadId)
       try {
-        const result = await persistStaffMessage(customerID, text, quoteCode)
+        const customerID = thread(ref.current, threadId).customer
+        const actor = ref.current.session.member
+        const result = await persistStaffMessage(customerID, text, quoteCode, clientMessageId)
         if (!result.ok) throw new Error(result.error)
-        commit(d => { thread(d, threadId).takeover = true })
-      } catch (error) {
-        commit(d => { const th = thread(d, threadId); th.messages = th.messages.filter(m => m.id !== messageID) })
-        throw error
-      }
+        if (ref.current.session.member !== actor) return
+        commit(d => {
+          const conversation = thread(d, threadId)
+          if (!conversation.messages.some(row => row.id === result.message.id)) conversation.messages.push({ ...result.message, from: 'owner', t: Date.now(), quoteCode })
+          conversation.unread = 0
+          conversation.takeover = true
+          if (!d.notifs.some(row => row.id === `chat:${result.message.id}`)) notify(d, `Chuyên viên Studio: “${result.message.text.slice(0, 48)}”`, '#/app/chat', { customer: customerID, id: `chat:${result.message.id}` })
+        })
+      } finally { staffSending.current.delete(threadId) }
     },
     setTakeover(threadId: string, on: boolean) {
       let customerID = threadId

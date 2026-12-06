@@ -41,3 +41,12 @@ it('does not start a run when no authorized order is found', async () => {
   await expect(sendReviewToAgent('missing', 'agent1')).rejects.toThrow()
   expect(m.runAgent).not.toHaveBeenCalled()
 })
+it('uses the preceding revision notes for the just-created internal QC version', async () => {
+  m.find.mockImplementation(async ({ collection }: { collection: string }) => ({ docs: collection === 'orders'
+    ? [{ id: 'o1', version: 3, jobState: 'pending_approval' }]
+    : collection === 'review-comments' ? [comment] : [] }))
+  await expect(sendReviewToAgent('AIS-1', 'agent1', 2)).rejects.toThrow('Bản sửa không còn')
+  expect(m.runAgent).not.toHaveBeenCalled()
+  await sendReviewToAgent('AIS-1', 'agent1', 3)
+  expect(m.runAgent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ input: expect.stringContaining('"code":"AIS-1","version":3,"annotations":[{"thread":"c1"') }))
+})

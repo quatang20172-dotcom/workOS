@@ -33,3 +33,14 @@ it('marks externally selected canvas pins read and retries read failures without
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại trạng thái đã đọc' }))
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
 })
+
+it('exposes the controlled panel and announces unread replies separately', () => {
+  render(<ProofDiscussion threads={[{ id: 1, text: 'Góp ý', unread: 2 }]} onSelect={vi.fn()} />)
+  const toggle = screen.getByRole('button', { name: 'Trao đổi · 1 ghi chú' })
+  const panel = document.getElementById(toggle.getAttribute('aria-controls')!)
+  expect(panel).toBeVisible()
+  expect(screen.getByRole('status')).toHaveTextContent('2 trả lời chưa đọc')
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(panel).not.toBeVisible()
+})

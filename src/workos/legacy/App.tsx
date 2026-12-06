@@ -15,12 +15,12 @@ import { canStaff, StoreProvider, useMine, useStore } from './store'
 import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
 import { Btn, Page, HubPage, CountBadge, Icon, when } from './ui'
 import Landing from './screens/Landing'
-import Legal from './screens/Legal'
 import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead, ADMIN_NOTIFICATION_HINT, notificationBellLabel } from './lib/admin-notifs'
 import { quoteSearchText, quoteStatusLabel } from './lib/quote-status'
-import Login from './screens/Login'
 import ResetPassword, { isPasswordRecoveryUrl } from './screens/ResetPassword'
 
+const Legal = lazy(() => import('./screens/Legal'))
+const Login = lazy(() => import('./screens/Login'))
 const Pipeline = lazy(() => import('./screens/admin/Pipeline'))
 const Workflows = lazy(() => import('./screens/admin/Workflows'))
 const Profile = lazy(() => import('./screens/Profile'))
