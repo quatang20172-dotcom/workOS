@@ -30,10 +30,21 @@ export function getClientLocalToken(): string | null {
 }
 
 export const workosRpc = createServerFn({ method: 'POST' })
-  .inputValidator((input: RpcInput) => {
+  .inputValidator((async (input: RpcInput | FormData): Promise<RpcInput> => {
+    if (input instanceof FormData) {
+      const file = input.get('file')
+      if (!(file instanceof File) || file.size < 1 || file.size > 5 * 1024 * 1024) throw new Error('Bạn chọn tệp tối đa 5 MB.')
+      const publicToken = input.get('reviewToken')
+      return {
+        module: publicToken ? 'reviewLinks' : 'review',
+        fn: publicToken ? 'uploadPublicReviewReplyMedia' : 'uploadReviewReplyMedia',
+        args: [String(publicToken || input.get('code') || ''), { name: file.name, mimetype: file.type, size: file.size, data: new Uint8Array(await file.arrayBuffer()) }],
+        localToken: String(input.get('localToken') || ''),
+      }
+    }
     if (!input || typeof input.module !== 'string' || typeof input.fn !== 'string' || !Array.isArray(input.args)) throw new Error('Invalid request')
     return input
-  })
+  }) as unknown as (input: RpcInput) => Promise<RpcInput>)
   .handler(async ({ data }) => {
     const request = getRequest()
     const { rpcRateRoute, takeRequest, RATE_MESSAGE } = await import('./server/request-security.server')
@@ -83,4 +94,17 @@ export async function rpc<T>(module: string, fn: string, args: unknown[]): Promi
   })
   if (!res.ok) throw new Error(res.error)
   return JSON.parse(res.json) as T
+}
+
+/** Multipart bytes travel through the same authenticated registry dispatch as other data. */
+export async function uploadReviewFile(file: File, scope: { code: string } | { reviewToken: string }) {
+  const data = new FormData()
+  data.set('file', file)
+  if ('code' in scope) data.set('code', scope.code)
+  else data.set('reviewToken', scope.reviewToken)
+  const localToken = getClientLocalToken()
+  if (localToken) data.set('localToken', localToken)
+  const result = await workosRpc({ data: data as unknown as RpcInput })
+  if (!result.ok) throw new Error(result.error)
+  return JSON.parse(result.json) as import('./lib/review-attachment').ReviewAttachment
 }

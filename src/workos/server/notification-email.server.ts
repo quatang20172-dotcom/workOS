@@ -14,6 +14,7 @@ export function notificationAppUrl() {
 }
 
 export const emailTemplates: Record<NotificationEvent, { intro: string; action: string }> = {
+  review_mention: { intro: 'Có người nhắc bạn trong trao đổi trên bản nháp. Bạn hãy mở đơn để đọc và phản hồi.', action: 'Xem trao đổi' },
   quote_sent: { intro: 'Studio đã chuẩn bị báo giá theo yêu cầu của bạn. Bạn hãy kiểm tra nội dung và điều khoản trước khi chấp nhận.', action: 'Xem báo giá' },
   deposit_confirmed: { intro: 'Studio đã ghi nhận khoản cọc của bạn. Bạn có thể theo dõi tiến độ trong đơn hàng.', action: 'Theo dõi đơn hàng' },
   revision_requested: { intro: 'Góp ý của bạn đã được ghi nhận. Studio sẽ đối chiếu yêu cầu trong vòng sửa tiếp theo.', action: 'Xem yêu cầu sửa' },

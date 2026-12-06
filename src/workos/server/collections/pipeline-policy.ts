@@ -24,10 +24,12 @@ export function commercialStage(row: Row, quote = false): CommercialStage | null
   return row.status === 'active' ? 'production' : null
 }
 /** Stage entries are append-only server evidence inside the existing order events JSON. */
-export function commercialHistory(row: Row): { stage: CommercialStage; enteredAt: string }[] {
-  return (Array.isArray(row.events) ? row.events : []).filter((event): event is { stage: CommercialStage; enteredAt: string } =>
-    event?.kind === 'commercial_stage' && event.stage in commercialLabels && pipelineTime(event.enteredAt) !== null)
-    .map(event => ({ stage: event.stage, enteredAt: event.enteredAt }))
+export function commercialHistory(row: Row): NonNullable<PipelineCard['history']> {
+  return (Array.isArray(row.events) ? row.events : []).flatMap(event => {
+    if (!event || typeof event !== 'object' || event.kind !== 'commercial_stage' ||
+      !Object.hasOwn(commercialLabels, event.stage) || typeof event.enteredAt !== 'string' || pipelineTime(event.enteredAt) === null) return []
+    return [{ stage: event.stage as CommercialStage, enteredAt: event.enteredAt }]
+  })
 }
 export function recordCommercialStage(original: Row | undefined, data: Row, now: string): unknown[] {
   const previous = Array.isArray(original?.events) ? original.events : []
@@ -53,8 +55,8 @@ export function buildPipeline(orders: Row[], quotes: Row[], documents: Row[], se
     const service = services.find(s => s.id === ref(row.service))
     const assignee = ref(row.reviewer)
     const history = commercialHistory(row)
-    if (quote && pipelineTime(row.createdAt) !== null && !history.length) history.push({ stage: 'quoted', enteredAt: new Date(pipelineTime(row.createdAt)!).toISOString() })
-    const enteredAt = history.filter(e => e.stage === stage).at(-1)?.enteredAt
+    if (quote && pipelineTime(row.createdAt) !== null && !history.length) history.push({ stage: row.status === 'draft' ? 'new' : 'quoted', enteredAt: new Date(pipelineTime(row.createdAt)!).toISOString(), estimated: true })
+    const enteredAt = history.filter(e => e.stage === stage && !e.estimated).at(-1)?.enteredAt
     return { history, commercialAgeDays: agingDays(enteredAt ?? row.deliveredAt ?? row.updatedAt ?? row.createdAt, now), commercialAgeEstimated: !enteredAt, id: `${quote ? 'quote' : 'order'}:${row.id}`, code: String(row.code), brand: String(row.brand ?? ''),
       service: ref(row.service), serviceName: String(service?.name ?? service?.code ?? 'Dịch vụ'), assignee,
       assigneeName: String(staff.find(s => s.id === assignee)?.name ?? 'Chưa phân công'),
@@ -78,7 +80,7 @@ export function buildPipeline(orders: Row[], quotes: Row[], documents: Row[], se
     const quote = quotes.find(q => String(q.id) === ref(order.quote))
     const quotedAt = pipelineTime(quote?.createdAt)
     if (quotedAt !== null && !card.history?.some(h => h.stage === 'quoted')) {
-      card.history = [{ stage: 'quoted', enteredAt: new Date(quotedAt).toISOString() }, ...card.history ?? []]
+      card.history = [{ stage: 'quoted', enteredAt: new Date(quotedAt).toISOString(), estimated: true }, ...card.history ?? []]
       card.createdAt = quotedAt
     }
     const document = documents.find(doc => ref(doc.order) === String(order.id))

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { outboxSettingsSchema } from '@/workos/lib/notification-outbox'
+import { notificationEvents, outboxSettingsSchema } from '@/workos/lib/notification-outbox'
 const m = vi.hoisted(() => ({ user: vi.fn(), find: vi.fn(), findByID: vi.fn(), updateGlobal: vi.fn(), enqueue: vi.fn(), settings: vi.fn(), process: vi.fn(), replace: vi.fn(), tick: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.user } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
@@ -50,4 +50,12 @@ it('returns configuration status only after authorizing an admin', async () => {
   m.user.mockResolvedValue({ role: 'customer' }); m.find.mockClear()
   await expect(getNotificationOutbox()).rejects.toThrow('Chỉ quản trị viên')
   expect(m.find).not.toHaveBeenCalled()
+})
+
+it('previews every event with illustrative content without enqueueing or contacting a provider', async () => {
+  const result = await getNotificationOutbox()
+  expect(result.emailPreviews.map(p => p.event)).toEqual([...notificationEvents])
+  expect(result.emailPreviews.every(p => p.html.includes('lang="vi"') && p.text.includes('AIS-XEM-TRƯỚC'))).toBe(true)
+  expect(m.enqueue).not.toHaveBeenCalled()
+  expect(m.process).not.toHaveBeenCalled()
 })

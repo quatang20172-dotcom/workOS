@@ -1,7 +1,11 @@
+import { uploadReviewFile } from '@/workos/rpc.functions'
+import { getPublicReviewReplyMediaUrl } from '@/workos/actions/reviewLinks'
 import { ProofCanvas } from '../components/ProofCanvas'
 import { ProofDiscussion } from '../components/ProofDiscussion'
 import type { ProofContext } from '@/workos/lib/proof-annotation'
 import { updatePublicReviewThread } from '@/workos/actions/reviewLinks'
+import { readReviewDraft, useReviewDraft } from '../lib/useReviewDraft'
+import { useMemo } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { decidePublicReview, getPublicReview } from '@/workos/actions/reviewLinks'
 import { formatTimecode } from '@/workos/lib/review-timecode'
@@ -9,25 +13,34 @@ import { formatTimecode } from '@/workos/lib/review-timecode'
 type Review = Awaited<ReturnType<typeof getPublicReview>>
 type Annotation = { kind?: 'pin' | 'region'; region?: { width: number; height: number }; proof?: ProofContext; assetId: string; text: string; x: number; y: number; timeSec?: number; endSec?: number; page?: number }
 const control = 'min-h-11 min-w-0 w-full border border-line rounded-r px-3 py-2 enabled:hover:border-accent'
+type PublicDraft = { name: string; note: string; text: string; annotations: Annotation[]; point: { x: number; y: number }; pendingRegion?: Annotation['region']; pendingProof?: ProofContext; assetId: string; time: number; page: number }
 export default function PublicReview({ token }: { token: string }) {
+  return <PublicReviewSession key={token} token={token} />
+}
+function PublicReviewSession({ token }: { token: string }) {
+  // A signature suffix scopes tab-local drafts without retaining a usable bearer token.
+  const draftKey = `ais-public-review-draft:${token.slice(-32)}`
+  const [draft] = useState(() => readReviewDraft<PublicDraft>(draftKey))
   const [review, setReview] = useState<Review | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
-  const [name, setName] = useState('')
-  const [note, setNote] = useState('')
-  const [assetId, setAssetId] = useState('')
-  const [text, setText] = useState('')
-  const [point, setPoint] = useState({ x: 50, y: 50 })
-  const [time, setTime] = useState(0)
-  const [page, setPage] = useState(1)
-  const [pendingRegion, setPendingRegion] = useState<Annotation['region']>()
-  const [pendingProof, setPendingProof] = useState<ProofContext>()
+  const [name, setName] = useState(draft?.name ?? '')
+  const [note, setNote] = useState(draft?.note ?? '')
+  const [assetId, setAssetId] = useState(draft?.assetId ?? '')
+  const [text, setText] = useState(draft?.text ?? '')
+  const [point, setPoint] = useState(draft?.point ?? { x: 50, y: 50 })
+  const [time, setTime] = useState(draft?.time ?? 0)
+  const [page, setPage] = useState(draft?.page ?? 1)
+  const [pendingRegion, setPendingRegion] = useState<Annotation['region']>(draft?.pendingRegion)
+  const [pendingProof, setPendingProof] = useState<ProofContext | undefined>(draft?.pendingProof)
   const [active, setActive] = useState<number | null>(null)
   const [website, setWebsite] = useState(false)
-  const [annotations, setAnnotations] = useState<Annotation[]>([])
+  const [annotations, setAnnotations] = useState<Annotation[]>(draft?.annotations ?? [])
   const [refresh, setRefresh] = useState(0)
+  const draftValue = useMemo(() => ({ name, note, text, annotations, point, pendingRegion, pendingProof, assetId, time, page }), [name, note, text, annotations, point, pendingRegion, pendingProof, assetId, time, page])
+  const autosave = useReviewDraft(draftKey, draftValue)
   const video = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     let alive = true
@@ -46,14 +59,14 @@ export default function PublicReview({ token }: { token: string }) {
   const asset = review?.assets.find(a => a.id === assetId)
   function addComment() {
     if (!asset || !text.trim() || annotations.length >= 20) return
-    setAnnotations(items => [...items, { assetId: asset.id, text: text.trim(), ...point, ...(pendingRegion ? { kind: 'region' as const, region: pendingRegion } : {}), ...(pendingProof ? { proof: pendingProof } : {}), ...(asset.mimeType === 'video/mp4' ? { timeSec: time } : {}), ...(asset.mimeType === 'application/pdf' ? { page } : {}) }]); setText('')
+    setAnnotations(items => [...items, { assetId: asset.id, text: text.trim(), ...point, ...(pendingRegion ? { kind: 'region' as const, region: pendingRegion } : {}), ...(pendingProof ? { proof: pendingProof } : {}), ...(asset.mimeType === 'video/mp4' ? { timeSec: time } : {}), ...(asset.mimeType === 'application/pdf' ? { page } : {}) }]); setText(''); setPendingRegion(undefined); setPendingProof(undefined)
   }
   async function submit(decision: 'approved' | 'changes_requested') {
     if (busy || !name.trim()) return
     setBusy(true); setError('')
     try {
       await decidePublicReview({ token, name, note, annotations, decision })
-      setDone(true); setReview(null); setAnnotations([]); setNote(''); setText('')
+      autosave.clear(); setDone(true); setReview(null); setAnnotations([]); setNote(''); setText('')
     } catch (e) {
       // Hide the preview on every server rejection, including expiration and revocation.
       setReview(null); setError(e instanceof Error ? e.message : 'Không gửi được quyết định.');
@@ -65,6 +78,7 @@ export default function PublicReview({ token }: { token: string }) {
     {done && <p role="status">Đã gửi quyết định qua link duyệt. Cảm ơn bạn!</p>}
     {error && <div className="grid gap-2"><p role="alert">{error}</p><button className={control} disabled={busy} onClick={() => setRefresh(n => n + 1)}>Kiểm tra lại link</button></div>}
     {review && !done && <>
+      <p role="status" className="text-xs text-ink-3">{autosave.status === 'saved' ? 'Đã lưu nháp · trong tab này' : autosave.status === 'error' ? 'Không lưu được nháp. Bạn giữ tab mở để gửi góp ý.' : 'Đang lưu nháp…'}</p>
       <p className="text-sm">Link cho phép người nhận xem và duyệt bản nháp. Tên người duyệt do bạn tự nhập và được lưu vào Nhật ký.</p>
       <label className="grid gap-1">Tên người duyệt<input name="reviewer" autoComplete="name" maxLength={100} value={name} onChange={e => setName(e.target.value)} className={control} required /></label>
       {!review.assets.length ? <p>Chưa có tệp xem trước.</p> : <>
@@ -79,7 +93,7 @@ export default function PublicReview({ token }: { token: string }) {
             setPoint({ x: Math.round(Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100))), y: Math.round(Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100))) })
             if (video.current) setTime(video.current.currentTime)
           }}>
-            {asset.mimeType.startsWith('image/') && <ProofCanvas key={`${asset.id}:${website}`} website={website} image={asset.url} label={asset.label} pins={(review.threads ?? []).filter(t => t.assetId === asset.id)} active={active} onSelect={setActive} onAdd={(p, region, proof) => { setPoint(p); setPendingRegion(region); setPendingProof(proof) }} />}
+            {asset.mimeType.startsWith('image/') && <ProofCanvas key={`${asset.id}:${website}`} website={website} image={asset.url} label={asset.label} pins={[...(review.threads ?? []).filter(t => t.assetId === asset.id), ...annotations.flatMap((a, i) => a.assetId === asset.id ? [{ ...a, id: -i - 1, region: a.region ? { ...a.region, x: a.x, y: a.y } : undefined }] : [])]} active={active} onSelect={setActive} onAdd={(p, region, proof) => { setPoint(p); setPendingRegion(region); setPendingProof(proof) }} />}
             {asset.mimeType === 'video/mp4' && <video ref={video} key={asset.id} src={asset.url} controls playsInline preload="metadata" aria-label={asset.label} className="w-full" onPause={e => setTime(e.currentTarget.currentTime)} />}
             {asset.mimeType === 'application/pdf' && <iframe src={asset.url} title={asset.label} className="w-full h-[60vh]" />}
           </div>
@@ -92,8 +106,8 @@ export default function PublicReview({ token }: { token: string }) {
         </>}
         <ol className="grid gap-2">{annotations.map((a, i) => <li key={i} className="border border-line p-2 rounded-r text-sm">{review.assets.find(f => f.id === a.assetId)?.label} · {a.timeSec === undefined ? `${a.x}%, ${a.y}%` : formatTimecode(a.timeSec)}{a.page && ` · trang ${a.page}`}: {a.text}<button className={`${control} block mt-2`} disabled={busy} onClick={() => setAnnotations(items => items.filter((_, index) => index !== i))}>Xóa góp ý {i + 1}</button></li>)}</ol>
       </>}
-      <ProofDiscussion threads={(review.threads ?? []).filter(t => !assetId || t.assetId === assetId)} active={active} onSelect={setActive} busy={busy}
-        onReply={!name.trim() ? undefined : async (id, text) => { await updatePublicReviewThread({ token, name, id, text }); setRefresh(n => n + 1) }}
+      <ProofDiscussion onUpload={file => uploadReviewFile(file, { reviewToken: token })} onAttachment={(thread, id) => getPublicReviewReplyMediaUrl(token, thread, id)} participants={review.participants ?? []} threads={(review.threads ?? []).filter(t => !assetId || t.assetId === assetId)} active={active} onSelect={setActive} busy={busy}
+        onReply={!name.trim() ? undefined : async (id, text, mentions, attachmentId) => { await updatePublicReviewThread({ token, name, id, text, mentions, attachmentId }); setRefresh(n => n + 1) }}
         onStatus={!name.trim() ? undefined : async (id, status) => { await updatePublicReviewThread({ token, name, id, status }); setRefresh(n => n + 1) }} />
       <label className="grid gap-1">Ghi chú chung<textarea className={control} rows={3} maxLength={1200} value={note} onChange={e => setNote(e.target.value)} /></label>
       <p className="text-sm">Góp ý được gửi cùng quyết định. Còn {Math.max(0, review.remainingRevisions)} lượt sửa.</p>

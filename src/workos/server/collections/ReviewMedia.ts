@@ -28,7 +28,7 @@ export const ReviewMedia: CollectionConfig = {
     { name: 'order', type: 'relationship', relationTo: 'orders' as never, required: true, index: true },
   ],
   upload: {
-    mimeTypes: ['image/*'],
+    mimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'],
   },
   versions: false,
 }

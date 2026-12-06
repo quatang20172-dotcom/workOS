@@ -1,3 +1,4 @@
+import { reviewMentionCandidates } from './collections/review-mention-policy'
 import { reconcileWorkflowAutomations } from './collections/workflow-automation.server'
 import { workflowNotificationCandidates } from './collections/workflow-notification-policy'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -18,9 +19,9 @@ async function readSources() {
   const payload = await getPayloadClient()
   const rows = async (slug: string) => (await payload.find({ collection: slug, overrideAccess: true, depth: 0, limit: 0 })).docs
   const [quotes, orders, rounds] = await Promise.all([rows('quotes'), rows('orders'), rows('review-rounds')])
-  const [workflows, users] = await Promise.all([rows('workflows'), rows('users')])
+  const [workflows, users, comments] = await Promise.all([rows('workflows'), rows('users'), rows('review-comments')])
   const now = Date.now()
-  return [...notificationCandidates(quotes, orders, rounds, now), ...workflowNotificationCandidates(await reconcileWorkflowAutomations(workflows, orders, users, now), orders, users, now)]
+  return [...reviewMentionCandidates(comments, orders, rounds, users), ...notificationCandidates(quotes, orders, rounds, now), ...workflowNotificationCandidates(await reconcileWorkflowAutomations(workflows, orders, users, now), orders, users, now)]
 }
 export async function outboxSettings(): Promise<OutboxSettings> {
   const global = await (await getPayloadClient()).findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })

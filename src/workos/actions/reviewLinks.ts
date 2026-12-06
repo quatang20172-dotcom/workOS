@@ -6,3 +6,5 @@ export const getPublicReview: typeof S.getPublicReview = (...args: unknown[]) =>
 export const decidePublicReview: typeof S.decidePublicReview = (...args: unknown[]) => rpc('reviewLinks', 'decidePublicReview', args) as never
 
 export const updatePublicReviewThread: typeof S.updatePublicReviewThread = (...args: unknown[]) => rpc('reviewLinks', 'updatePublicReviewThread', args) as never
+
+export const getPublicReviewReplyMediaUrl: typeof S.getPublicReviewReplyMediaUrl = (...args: unknown[]) => rpc('reviewLinks', 'getPublicReviewReplyMediaUrl', args) as never

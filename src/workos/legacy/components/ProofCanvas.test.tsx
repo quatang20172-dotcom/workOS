@@ -36,3 +36,13 @@ it('renders persisted shapes as SVG with a selectable thread and escapes text la
   fireEvent.click(screen.getByRole('button', { name: /Ghim 1/ }))
   expect(select).toHaveBeenCalledWith(7)
 })
+it('accepts explicit end coordinates and intermediate pen points from the keyboard', () => {
+  const add = vi.fn()
+  render(<ProofCanvas image="/preview.png" label="Ảnh" pins={[]} onSelect={vi.fn()} onAdd={add} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Vẽ tay' }))
+  fireEvent.change(screen.getByLabelText('X cuối (%)'), { target: { value: '75' } })
+  fireEvent.click(screen.getByRole('button', { name: /Thêm điểm nét/ }))
+  fireEvent.change(screen.getByLabelText('Y cuối (%)'), { target: { value: '90' } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Thêm ghi chú' }).closest('form')!)
+  expect(add).toHaveBeenCalledWith(expect.anything(), undefined, expect.objectContaining({ shape: expect.objectContaining({ points: [{ x: 50, y: 50 }, { x: 75, y: 60 }, { x: 75, y: 90 }] }) }))
+})

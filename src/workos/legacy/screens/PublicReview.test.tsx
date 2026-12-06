@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({ getPublicReview: vi.fn(), decidePublicReview: vi.f
 vi.mock('@/workos/actions/reviewLinks', () => m)
 import PublicReview from './PublicReview'
 beforeEach(() => {
+  sessionStorage.clear()
   vi.resetAllMocks()
   m.getPublicReview.mockResolvedValue({ expiresAt: Date.now() + 86400000, version: 1, remainingRevisions: 2, assets: [{ id: 'v1', label: 'Bản video', mimeType: 'video/mp4', url: '/preview', durationSec: 10 }] })
   m.decidePublicReview.mockResolvedValue({ ok: true })

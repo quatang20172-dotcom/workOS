@@ -1,3 +1,4 @@
+import { ReviewUnread } from '../../components/ReviewUnread'
 import { ReviewThreads } from '../../components/ReviewThreads'
 import { WorkflowTimeline } from '../../components/WorkflowTimeline'
 import PostCompletion from '../../components/PostCompletion'
@@ -267,7 +268,7 @@ export function Viewer({ o, ver, setVer, file, setFile }: { o: Order; ver: numbe
         <span className="ml-auto text-xs text-ink-3 inline-flex items-center gap-1.5"><Icon name="shield" size={13} /> {o.status === 'completed' ? 'Bản gốc' : 'Bản xem trước có watermark'}</span>
       </div>
       {compare ? <VersionComparison code={o.code} version={o.version} /> : <OrderFileList o={o} kind="preview" version={ver} />}
-      <ReviewThreads o={o} role="client" />
+      <ReviewUnread code={o.code} /><ReviewThreads o={o} role="client" />
 
     </section>
   )

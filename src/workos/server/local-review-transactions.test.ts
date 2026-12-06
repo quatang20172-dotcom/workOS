@@ -40,7 +40,8 @@ it('saves one complete transaction for concurrent equal decisions', async () => 
   expect(results.map(r => r.error)).toEqual([null, null])
   const order = read().docs.find(r => r.collection === 'orders')!.data
   expect(order.usedRevisions).toBe(1)
-  expect(order.events).toHaveLength(1)
+  expect(order.events).toHaveLength(2)
+  expect(order.events).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'commercial_stage', stage: 'production' })]))
   expect(disk.renames).toBe(1)
 })
 it('rejects the conflicting concurrent decision and writes one minor comment', async () => {

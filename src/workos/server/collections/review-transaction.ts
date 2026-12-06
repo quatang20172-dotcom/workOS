@@ -1,3 +1,4 @@
+import { recordCommercialStage } from './pipeline-policy'
 import { canOpenClientRound, planReviewDecision, type ReviewRound, type ReviewStage, type ReviewStatus } from './review-round-policy'
 
 export type ReviewDocument = Record<string, unknown> & { id: string }
@@ -18,7 +19,9 @@ export type ReviewCommand = {
 // Pure transaction planner. The adapter publishes all writes together or none.
 export function planReviewTransaction(order: ReviewDocument, rounds: ReviewRound[], round: ReviewRound | undefined, command: ReviewCommand, stamp: string): { round: ReviewRound; writes: ReviewWrite[] } {
   const writes: ReviewWrite[] = []
-  const save = (collection: string, data: ReviewDocument) => writes.push({ collection, id: data.id, data })
+  const originalOrder = order
+  const save = (collection: string, data: ReviewDocument) => writes.push({ collection, id: data.id, data: collection === 'orders'
+    ? { ...data, events: recordCommercialStage(originalOrder, data, stamp) } : data })
   const events = Array.isArray(order.events) ? order.events : []
   const event = (text: string, r: ReviewRound) => ({ id: `review-${r.id}-${command.operation}-${stamp}`, t: Date.parse(stamp), actor: r.stage === 'internal_qc' ? 'owner' : command.operation === 'decide' ? 'client' : 'owner', actorId: command.actor, text, roundId: r.id, version: r.version, internal: r.stage === 'internal_qc' })
   const active = () => {

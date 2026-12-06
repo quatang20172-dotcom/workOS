@@ -14,7 +14,7 @@ describe('review transaction writes', () => {
     const next = first.writes.find(w => w.collection === 'orders')!.data
     expect(next.usedRevisions).toBe(1)
     expect(next.jobState).toBe('revision_requested')
-    expect(next.events).toHaveLength(1)
+    expect(next.events).toHaveLength(2)
     const replay = run(decide('changes_requested'), next, first.round)
     expect(replay.writes).toEqual([])
     expect(() => run(decide('approved'), next, first.round)).toThrow('quyết định khác')
@@ -36,7 +36,7 @@ describe('review transaction writes', () => {
     const qc: ReviewRound = { ...round, id: 'qc', stage: 'internal_qc' }
     const result = run({ ...decide('changes_requested'), expected: { ...qc } }, { ...order, usedRevisions: 1 }, qc)
     expect(result.writes.at(-1)?.data.usedRevisions).toBe(1)
-    expect(result.writes.at(-1)?.data.events).toEqual([expect.objectContaining({ internal: true })])
+    expect(result.writes.at(-1)?.data.events).toEqual([expect.objectContaining({ internal: true }), expect.objectContaining({ kind: 'commercial_stage', stage: 'production', enteredAt: stamp })])
   })
   it('does not allow a client round before approved QC of the same version', () => {
     const command: ReviewCommand = { operation: 'open', actor: 's1', version: 1, stage: 'client' }

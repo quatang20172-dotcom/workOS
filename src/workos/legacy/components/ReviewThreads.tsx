@@ -1,3 +1,7 @@
+import { uploadReviewFile } from '@/workos/rpc.functions'
+import { getReviewReplyMediaUrl } from '@/workos/actions/review'
+import { useReviewUnread } from './ReviewUnread'
+import { markReviewThreadRead } from '@/workos/actions/review'
 import { useEffect, useState } from 'react'
 import { listReviewAgents, sendReviewToAgent, listReviewAgentReplies, approveReviewAgentReply, listReviewParticipants, persistReviewBatch, replyManagedReview, setManagedReviewStatus } from '@/workos/actions/review'
 import { revisionAnnotations } from '@/workos/lib/proof-annotation'
@@ -7,6 +11,7 @@ import { OrderProofCanvas, ProofCanvas } from './ProofCanvas'
 
 export function ReviewThreads({ o, role, compact = false, readOnly = false }: { o: Order; role: 'client' | 'owner'; compact?: boolean; readOnly?: boolean }) {
   const { syncApp } = useStore()
+  const unread = useReviewUnread()
   const [active, setActive] = useState<number | null>(null)
   const [asset, setAsset] = useState('all')
   const [participants, setParticipants] = useState<{ id: string; name: string }[]>([])
@@ -40,9 +45,9 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
     {selected?.assetId && selected.kind !== 'timecode' && <OrderProofCanvas key={selected.assetId} code={o.code} assetId={selected.assetId} label={selected.assetLabel ?? 'Bản nháp'} pins={threads.filter(a => a.assetId === selected.assetId)} active={active} onSelect={setActive} readOnly />}
     {selected?.proof?.pageUrl && <ProofCanvas website label="Website đang trao đổi" pins={threads.filter(a => Boolean(a.proof?.pageUrl))} active={active} onSelect={setActive} readOnly />}
     {!selected?.assetId && !selected?.proof?.pageUrl && selected?.capture && <ProofCanvas image={selected.capture} label="Ảnh chụp bản nháp" pins={threads.filter(a => a.capture === selected.capture)} active={active} onSelect={setActive} readOnly />}
-    <ProofDiscussion threads={threads.map(t => ({ ...t, replies: [...(t.replies ?? []), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={setActive} participants={participants} busy={busy}
+    <ProofDiscussion onUpload={readOnly ? undefined : file => uploadReviewFile(file, { code: o.code })} onAttachment={(thread, id) => getReviewReplyMediaUrl(o.code, thread, id)} onRead={async (id, count) => { await markReviewThreadRead(o.code, id, count); window.dispatchEvent(new Event('review-read')) }} threads={threads.map(t => ({ ...t, unread: unread.find(r => r.code === o.code && r.thread === t.id)?.unread, replies: [...(t.replies ?? []), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={setActive} participants={participants} busy={busy}
       onWorkflowStatus={readOnly || role !== 'owner' ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}
-      onReply={readOnly ? undefined : (id, text) => refresh(replyManagedReview(o.code, id, text))}
+      onReply={readOnly ? undefined : (id, text, mentions, attachmentId) => refresh(replyManagedReview(o.code, id, text, mentions, attachmentId))}
       onStatus={readOnly ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}>
       {!readOnly && role === 'owner' && agents.length > 0 && <div className="grid gap-2">
         <label className="grid text-sm gap-1">Agent xử lý<select className="min-h-11 border border-line rounded-r px-3" value={agent} onChange={e => setAgent(e.target.value)}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>

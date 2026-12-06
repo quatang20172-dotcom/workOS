@@ -1,3 +1,4 @@
+import { ReviewUnread } from '../../components/ReviewUnread'
 import { MessageDay } from '../../components/MessageDay'
 import { Fragment } from 'react'
 import { useEffect, useRef, useState, useTransition } from 'react'
@@ -74,7 +75,7 @@ export default function Chat({ request }: { request?: string }) {
         <header className="flex items-center gap-2.5 px-6 py-3 border-b border-line max-md:px-4 flex-wrap">
           <Avatar size={28} />
           <div>
-            <h1 className="text-sm flex items-center gap-1.5">Trợ lý <AIBadge /></h1>
+            <h1 className="text-sm flex items-center gap-1.5">Trợ lý <AIBadge /></h1><ReviewUnread />
             <p className="text-xs text-ink-3">{live ? 'Chuyên viên studio đang trả lời trực tiếp' : paused ? 'Đã chuyển cho chuyên viên' : 'Trả lời tự động · giá lấy từ bảng giá, không do AI tự đặt'}</p>
           </div>
           <div className="ml-auto flex gap-2">

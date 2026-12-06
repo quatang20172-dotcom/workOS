@@ -1,3 +1,6 @@
+import type { File } from '../payload-lite'
+import { checkedReviewAttachment, storeReviewAttachment, reviewAttachmentUrl } from '../collections/review-attachment-service'
+import { checkedReviewMentions, reviewParticipants } from '../collections/review-mention-policy'
 import { z } from 'zod'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -58,8 +61,10 @@ export async function getPublicReview(token: string) {
   const assets = await Promise.all(found.docs.filter(a => String(a.order) === String(order.id) && a.version === round.version && a.kind === 'preview' && a.storagePath && ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'application/pdf'].includes(a.mimeType)).map(async a => ({ id: String(a.id), label: String(a.label), mimeType: String(a.mimeType), durationSec: a.durationSec as number | undefined, url: await payload.signedUrl(a.storagePath, 300) })))
   // Only explicitly client-round comments are shared; internal QC threads remain private.
   const comments = await payload.find({ collection: 'review-comments', where: { and: [{ order: { equals: order.id } }, { round: { equals: round.id } }] }, overrideAccess: true, depth: 0, limit: 500 })
-  const threads = comments.docs.filter(c => String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version).map(c => ({ id: commentKey(c.id), text: String(c.text), x: Number(c.x), y: Number(c.y), kind: c.kind as 'pin' | 'region' | 'timecode', assetId: String(c.assetId ?? ''), assetLabel: String(c.assetLabel ?? 'Bản nháp'), status: String(c.status ?? 'open'), proof: c.region?.proof as ProofContext | undefined, region: c.kind === 'region' ? { x: c.x, y: c.y, width: c.region.width, height: c.region.height } : undefined, replies: (c.replies ?? []).map((r: { text: string; from: string; sentAt: string }, i: number) => ({ id: `${c.id}-${i}`, text: r.text, from: r.from, t: new Date(r.sentAt).getTime() })) }))
-  return { threads, expiresAt: claims.expires, version: Number(round.version), remainingRevisions: Number(order.includedRevisions ?? 0) + Number(order.extraRevisions ?? 0) - Number(order.usedRevisions ?? 0), assets }
+  const threads = comments.docs.filter(c => String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version).map(c => ({ id: commentKey(c.id), text: String(c.text), x: Number(c.x), y: Number(c.y), kind: c.kind as 'pin' | 'region' | 'timecode', assetId: String(c.assetId ?? ''), assetLabel: String(c.assetLabel ?? 'Bản nháp'), status: String(c.status ?? 'open'), proof: c.region?.proof as ProofContext | undefined, region: c.kind === 'region' ? { x: c.x, y: c.y, width: c.region.width, height: c.region.height } : undefined, replies: (c.replies ?? []).map((r: { text: string; from: string; sentAt: string; attachment?: import('@/workos/lib/review-attachment').ReviewAttachment }, i: number) => ({ id: `${c.id}-${i}`, text: r.text, from: r.from, attachment: r.attachment, t: new Date(r.sentAt).getTime() })) }))
+  const users = (await payload.find({ collection: 'users', where: { active: { equals: true } }, overrideAccess: true, depth: 0, limit: 200 })).docs
+  const participants = reviewParticipants(users, String(order.customer))
+  return { participants, threads, expiresAt: claims.expires, version: Number(round.version), remainingRevisions: Number(order.includedRevisions ?? 0) + Number(order.extraRevisions ?? 0) - Number(order.usedRevisions ?? 0), assets }
 }
 const commentKey = (value: unknown) => [...String(value)].reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7)
 const shapeSchema = z.object({ tool: z.enum(['arrow', 'pen', 'text', 'highlight']), color: z.string(), stroke: z.number(), points: z.array(z.object({ x: z.number().finite().min(0).max(100), y: z.number().finite().min(0).max(100) })).min(1).max(500), label: z.string().max(200).optional() })
@@ -97,14 +102,29 @@ export async function decidePublicReview(input: unknown) {
 }
 
 export async function updatePublicReviewThread(input: unknown) {
-  const data = z.object({ token: z.string().max(2048), name: z.string().trim().min(1).max(100), id: z.number().int(), text: z.string().trim().min(1).max(1200).optional(), status: z.enum(['open', 'resolved']).optional() }).parse(input)
+  const data = z.object({ token: z.string().max(2048), name: z.string().trim().min(1).max(100), id: z.number().int(), text: z.string().trim().min(1).max(1200).optional(), status: z.enum(['open', 'resolved']).optional(), attachmentId: z.string().min(1).max(300).optional(), mentions: z.array(z.string().max(300)).max(10).optional() }).parse(input)
   if ((data.text === undefined) === (data.status === undefined)) throw new Error('Chọn một thao tác trao đổi.')
   const { payload, order, round } = await publicContext(data.token)
   const found = await payload.find({ collection: 'review-comments', where: { and: [{ order: { equals: order.id } }, { round: { equals: round.id } }] }, overrideAccess: true, depth: 0, limit: 500 })
   const comment = found.docs.find(c => commentKey(c.id) === data.id && String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version)
   if (!comment) throw new Error('Không tìm thấy ghi chú trong vòng duyệt này.')
   if (data.status && !canChangeClientThread(comment.status, data.status)) throw new Error('Trạng thái ghi chú không hợp lệ.')
+  const attachment = await checkedReviewAttachment(payload, String(order.id), data.attachmentId)
+  const users = data.mentions?.length ? (await payload.find({ collection: 'users', where: { active: { equals: true } }, overrideAccess: true, depth: 0, limit: 200 })).docs : []
+  const mentions = checkedReviewMentions(data.mentions, reviewParticipants(users, String(order.customer)))
   verifyReviewLink(data.token)
-  await payload.update({ collection: 'review-comments', id: comment.id, overrideAccess: true, data: data.text ? { replies: [...(comment.replies ?? []), { from: 'client', text: `${data.name}: ${data.text}`, sentAt: new Date().toISOString() }] } : { status: data.status } })
+  await payload.update({ collection: 'review-comments', id: comment.id, overrideAccess: true, data: data.text ? { replies: [...(comment.replies ?? []), { from: 'client', text: `${data.name}: ${data.text}`, sentAt: new Date().toISOString(), ...(mentions.length ? { mentions } : {}), ...(attachment ? { attachment } : {}) }] } : { status: data.status } })
   return { ok: true }
+}
+
+export async function uploadPublicReviewReplyMedia(token: string, file: File) {
+  const { payload, order } = await publicContext(token)
+  return storeReviewAttachment(payload, order, file)
+}
+export async function getPublicReviewReplyMediaUrl(token: string, thread: number, id: string) {
+  const { payload, order, round } = await publicContext(token)
+  const comments = (await payload.find({ collection: 'review-comments', where: { round: { equals: round.id } }, overrideAccess: true, depth: 0, limit: 500 })).docs
+  const comment = comments.find(c => commentKey(c.id) === thread && String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version)
+  if (!comment) throw new Error('Không tìm thấy ghi chú.')
+  return reviewAttachmentUrl(payload, String(order.id), comment.replies ?? [], id)
 }

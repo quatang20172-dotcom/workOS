@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { notificationContent, outboxSettingsSchema, type OutboxEntry } from '@/workos/lib/notification-outbox'
+import { notificationContent, notificationEvents, eventLabels, outboxSettingsSchema, type OutboxEntry } from '@/workos/lib/notification-outbox'
 const m = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), run: vi.fn(), retry: vi.fn(), test: vi.fn() }))
 vi.mock('@/workos/actions/notificationOutbox', () => ({ getNotificationOutbox: m.get, saveNotificationOutbox: m.save, runNotificationOutbox: m.run, retryNotificationOutbox: m.retry, testNotificationOutbox: m.test }))
 vi.mock('./useUnsavedSettings', () => ({ useUnsavedSettings: vi.fn() }))
@@ -55,4 +55,20 @@ it('shows permanent email failure without offering retry', async () => {
   await screen.findByText('Tên miền chưa được xác minh.')
   expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull()
   expect(screen.getByText(/Sửa cấu hình rồi tạo yêu cầu thử mới/)).toBeVisible()
+})
+
+it('previews each server-rendered template in a sandbox without sending email', async () => {
+  m.get.mockResolvedValue({ settings: outboxSettingsSchema.parse({}), rows: [], configured: { email: false, zns: false },
+    emailPreviews: notificationEvents.map(event => ({ event, subject: `Preview ${event}`, html: `<p>${event}</p>`, text: `Text ${event}` })) })
+  render(<NotificationOutboxPanel />)
+  await screen.findByRole('combobox', { name: 'Sự kiện thử' })
+  fireEvent.click(screen.getByText(/Xem trước mẫu email/))
+  for (const event of notificationEvents) {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sự kiện thử' }), { target: { value: event } })
+    const frame = screen.getByTitle(`Mẫu email ${eventLabels[event]}`)
+    expect(frame).toHaveAttribute('sandbox', '')
+    expect(frame).toHaveAttribute('srcdoc', `<p>${event}</p>`)
+    expect(screen.getByText(`Preview ${event}`)).toBeInTheDocument()
+  }
+  expect(m.test).not.toHaveBeenCalled()
 })

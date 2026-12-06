@@ -31,7 +31,7 @@ export function requestIdentity(request: Request) {
 }
 export function rpcRateRoute(module: string, fn: string) {
   if (module === 'appAuth') return 'rpc:auth'
-  if (module === 'reviewLinks' && ['getPublicReview', 'decidePublicReview'].includes(fn)) return 'rpc:public-review'
+  if (module === 'reviewLinks' && ['getPublicReview', 'decidePublicReview', 'updatePublicReviewThread', 'uploadPublicReviewReplyMedia', 'getPublicReviewReplyMediaUrl'].includes(fn)) return 'rpc:public-review'
   if (module === 'legal') return 'rpc:public-legal'
   return null
 }

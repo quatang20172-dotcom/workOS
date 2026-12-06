@@ -18,6 +18,6 @@ it('adds a staff mention to a reply and keeps the composer after failed sends', 
   fireEvent.change(screen.getByLabelText('Nhắc nhân sự'), { target: { value: 's1' } })
   fireEvent.submit(screen.getByRole('button', { name: 'Gửi trả lời' }).closest('form')!)
   await screen.findByRole('alert')
-  expect(reply).toHaveBeenCalledWith(1, '@Long')
+  expect(reply).toHaveBeenCalledWith(1, '@Long', ['s1'])
   expect(screen.getByLabelText(/Trả lời ghi chú/)).toHaveValue('@Long ')
 })

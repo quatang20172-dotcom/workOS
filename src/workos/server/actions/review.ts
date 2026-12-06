@@ -1,3 +1,5 @@
+import { checkedReviewAttachment, reviewAttachmentUrl, storeReviewAttachment } from '../collections/review-attachment-service'
+import { checkedReviewMentions, reviewParticipants } from '../collections/review-mention-policy'
 
 
 import { validateProofAnnotation } from '../collections/proof-annotation-policy'
@@ -186,13 +188,15 @@ const managedComment = async (code: string, commentKey: number, current: User) =
     user: current,
     overrideAccess: false,
   })
-  return { payload, comment: comments.docs.find((item) => numericID(item.id) === commentKey) }
+  return { payload, comment: comments.docs.find((item) => String(item.order) === String(order.id) && numericID(item.id) === commentKey) }
 }
 
 export async function replyManagedReview(
   code: string,
   commentKey: number,
   text: string,
+  mentions?: string[],
+  attachmentId?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const current = await appAuth.currentUser() as User | null
   if (!current || current.collection !== 'users' || current.active === false) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
@@ -202,13 +206,17 @@ export async function replyManagedReview(
   if (!customer && !hasStaffPermission(current, 'work.manage')) return { ok: false, error: 'Bạn không có quyền trả lời review.' }
   const { payload, comment } = await managedComment(code, commentKey, current)
   if (!comment) return { ok: false, error: 'Không tìm thấy comment.' }
+  let attachment: Awaited<ReturnType<typeof checkedReviewAttachment>>
+  try { attachment = await checkedReviewAttachment(payload, String(comment.order), attachmentId) } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Tệp không hợp lệ.' } }
+  let checked: string[]
+  try { checked = checkedReviewMentions(mentions, await listReviewParticipants(code)) } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Người được nhắc không hợp lệ.' } }
   await payload.update({
     collection: 'review-comments',
     id: comment.id,
     data: {
       replies: [
         ...(comment.replies ?? []),
-        { from: customer ? 'client' : 'owner', text: normalized, sentAt: new Date().toISOString() },
+        { from: customer ? 'client' : 'owner', text: normalized, sentAt: new Date().toISOString(), ...(checked.length ? { mentions: checked } : {}), ...(attachment ? { attachment } : {}) },
       ],
     },
     context: customer ? { trustedReviewReply: true } : undefined,
@@ -253,7 +261,25 @@ export async function listReviewParticipants(code: string): Promise<{ id: string
   const orders = await payload.find({ collection: 'orders', where: { code: { equals: code } }, limit: 1, depth: 0, user: current, overrideAccess: false })
   if (!orders.docs[0]) return []
   const users = await payload.find({ collection: 'users', where: { active: { equals: true } }, limit: 200, depth: 0, overrideAccess: true })
-  return users.docs.filter(user => user.active !== false && hasStaffPermission(user as User, 'work.manage')).map(user => ({ id: String(user.id), name: String(user.name ?? 'Studio') }))
+  return reviewParticipants(users.docs, String(orders.docs[0].customer))
 }
 
 export { sendReviewToAgent, listReviewAgentReplies, approveReviewAgentReply, listReviewAgents } from './reviewAgent'
+
+export { listReviewUnread, markReviewThreadRead } from './reviewRead'
+
+export async function uploadReviewReplyMedia(code: string, file: File) {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || user.collection !== 'users' || user.active === false || (user.role !== 'customer' && !hasStaffPermission(user, 'work.manage'))) throw new Error('Bạn không có quyền tải tệp review.')
+  const payload = await getPayloadClient()
+  const order = (await payload.find({ collection: 'orders', where: { code: { equals: code } }, user, overrideAccess: false, depth: 0, limit: 1 })).docs[0]
+  if (!order || (user.role === 'customer' && String(order.customer) !== String(user.id))) throw new Error('Không tìm thấy đơn hàng.')
+  return storeReviewAttachment(payload, order, file, user)
+}
+export async function getReviewReplyMediaUrl(code: string, thread: number, id: string) {
+  const user = await appAuth.currentUser() as User | null
+  if (!user || user.collection !== 'users' || user.active === false) throw new Error('Phiên đăng nhập đã hết hạn.')
+  const { payload, comment } = await managedComment(code, thread, user)
+  if (!comment) throw new Error('Không tìm thấy ghi chú.')
+  return reviewAttachmentUrl(payload, String(comment.order), comment.replies ?? [], id)
+}

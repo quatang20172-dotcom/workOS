@@ -31,6 +31,7 @@ export function notificationCandidates(quotes: Source[], orders: Source[], round
   return result
 }
 export function preferenceAllows(event: NotificationEvent, preferences?: { draft?: boolean; payment?: boolean }) {
+  if (event === 'review_mention') return preferences?.draft !== false
   if (event === 'workflow_waiting' || event === 'workflow_overdue') return preferences?.draft !== false
   if (event === 'revision_requested' || event === 'draft_pending' || event === 'approval_reminder') return preferences?.draft !== false
   if (event === 'deposit_confirmed' || event === 'deposit_reminder' || event === 'final_payment_reminder') return preferences?.payment !== false

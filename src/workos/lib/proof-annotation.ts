@@ -40,7 +40,7 @@ export function validProofShape(value: unknown): value is ProofShape {
   const s = value as ProofShape
   return ['arrow', 'pen', 'text', 'highlight'].includes(s.tool)
     && proofColors.some(c => c === s.color) && [1, 2, 4, 8].includes(s.stroke)
-    && Array.isArray(s.points) && s.points.length >= 1 && s.points.length <= 500
+    && Array.isArray(s.points) && s.points.length >= (s.tool === 'text' ? 1 : 2) && s.points.length <= 500
     && s.points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100)
     && (s.tool !== 'text' || (typeof s.label === 'string' && s.label.trim().length > 0 && s.label.length <= 200))
 }

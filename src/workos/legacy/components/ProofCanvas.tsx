@@ -31,11 +31,13 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
   const remember = (shape: Shape | null) => { setUndo(v => [...v.slice(-49), draft]); setRedo([]); setDraft(shape) }
   const makeShape = (points: Point[]): Shape => ({ tool: mode as Shape['tool'], color, stroke, points, ...(mode === 'text' ? { label: labelText.trim() } : {}) })
   const commitShape = () => {
-    if (!draft || !canAdd || (draft.tool === 'text' && !draft.label)) return
+    if (!draft || !canAdd || !validProofShape(draft)) return
     onAdd?.(draft.points[0], undefined, { ...context, shape: draft }); setDraft(null); setUndo([]); setRedo([])
   }
   const [zoom, setZoom] = useState(1)
   const [point, setPoint] = useState<Point>({ x: 50, y: 50 })
+  const [keyboardEnd, setKeyboardEnd] = useState<Point>({ x: 60, y: 60 })
+  const [keyboardPoints, setKeyboardPoints] = useState<Point[]>([])
   const [start, setStart] = useState<Point | null>(null)
   const [end, setEnd] = useState<Point | null>(null)
   const surface = useRef<HTMLDivElement>(null)
@@ -66,7 +68,7 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
       }} /></label>}
     </>}
     <div className="flex flex-wrap gap-2" role="group" aria-label="Công cụ annotation">
-      {(website ? ['browse', 'pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const : ['pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const).map(m => <button type="button" key={m} className={button} aria-pressed={mode === m} disabled={readOnly && m !== 'browse'} onClick={() => { setMode(m); setDraft(null); setSamples([]); setUndo([]); setRedo([]) }}>{{ browse: 'Tương tác trang', pin: 'Ghim', region: 'Khung chữ nhật', arrow: 'Mũi tên', pen: 'Vẽ tay', text: 'Chữ', highlight: 'Tô sáng' }[m]}</button>)}
+      {(website ? ['browse', 'pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const : ['pin', 'region', 'arrow', 'pen', 'text', 'highlight'] as const).map(m => <button type="button" key={m} className={button} aria-pressed={mode === m} disabled={readOnly && m !== 'browse'} onClick={() => { setMode(m); setDraft(null); setSamples([]); setKeyboardPoints([]); setUndo([]); setRedo([]) }}>{{ browse: 'Tương tác trang', pin: 'Ghim', region: 'Khung chữ nhật', arrow: 'Mũi tên', pen: 'Vẽ tay', text: 'Chữ', highlight: 'Tô sáng' }[m]}</button>)}
       {website && <label className="grid text-xs">Thiết bị<select className={button} value={preset} onChange={e => setPreset(e.target.value as ProofPreset)}>{Object.keys(proofWidths).map(p => <option key={p} value={p}>{p} · {proofWidths[p as ProofPreset]}px</option>)}</select></label>}
       {!website && <label className="grid text-xs">Thu phóng<select className={button} value={zoom} onChange={e => setZoom(Number(e.target.value))}>{[1, 1.5, 2, 3].map(z => <option key={z} value={z}>{z * 100}%</option>)}</select></label>}
     </div>
@@ -77,7 +79,7 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
       <button type="button" className={button} disabled={!undo.length} onClick={() => { setRedo(v => [...v, draft]); setDraft(undo[undo.length - 1]); setUndo(v => v.slice(0, -1)) }}>Hoàn tác</button>
       <button type="button" className={button} disabled={!redo.length} onClick={() => { setUndo(v => [...v, draft]); setDraft(redo[redo.length - 1]); setRedo(v => v.slice(0, -1)) }}>Làm lại</button>
       <button type="button" className={button} disabled={!draft} onClick={() => remember(null)}>Xóa nét</button>
-      <button type="button" className={button} disabled={!draft || (draft.tool === 'text' && !draft.label)} onClick={commitShape}>Gắn nét vào trao đổi</button>
+      <button type="button" className={button} disabled={!canAdd || !draft || !validProofShape(draft)} onClick={commitShape}>Gắn nét vào trao đổi</button>
       <p className="text-xs w-full" role="status">Hoàn tác áp dụng cho nét nháp trước khi gắn vào trao đổi. Bạn có thể dùng X/Y và Thêm ghi chú để tạo nét bằng bàn phím.</p>
     </div>}
     <div className="overflow-auto max-w-full border border-line rounded-r2">
@@ -98,9 +100,13 @@ export function ProofCanvas({ image, website = false, label, pins, active, onSel
         </div>
       </div>
     </div>
-    {!readOnly && <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); if (drawing && canAdd) { const shape = makeShape(mode === 'text' ? [point] : [point, { x: percent(point.x + 10), y: percent(point.y + 10) }]); if (shape.tool !== 'text' || shape.label) onAdd?.(point, undefined, { ...context, shape }); return }; if (canAdd) onAdd?.(point, mode === 'region' ? { ...point, width: Math.min(20, 100 - point.x), height: Math.min(20, 100 - point.y) } : undefined, context) }}>
+    {!readOnly && <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); if (drawing && canAdd) { const shape = makeShape(mode === 'text' ? [point] : mode === 'pen' || mode === 'highlight' ? [point, ...keyboardPoints, keyboardEnd] : [point, keyboardEnd]); if (validProofShape(shape)) { onAdd?.(point, undefined, { ...context, shape }); setKeyboardPoints([]) }; return }; if (canAdd) onAdd?.(point, mode === 'region' ? { ...point, width: Math.min(20, 100 - point.x), height: Math.min(20, 100 - point.y) } : undefined, context) }}>
       {(['x', 'y'] as const).map(axis => <label key={axis} className="grid gap-1 text-xs">{axis.toUpperCase()} (%)<input type="number" name={`proof-${axis}`} min={0} max={100} value={point[axis]} onChange={e => setPoint(p => ({ ...p, [axis]: percent(Number(e.target.value)) }))} className={`${button} w-24`} /></label>)}
-      <button type="submit" className={button} disabled={!canAdd}>Thêm ghi chú</button>
+      {drawing && mode !== 'text' && <>
+        {(['x', 'y'] as const).map(axis => <label key={`end-${axis}`} className="grid gap-1 text-xs">{axis.toUpperCase()} cuối (%)<input type="number" min={0} max={100} value={keyboardEnd[axis]} onChange={e => setKeyboardEnd(p => ({ ...p, [axis]: percent(Number(e.target.value)) }))} className={`${button} w-24`} /></label>)}
+        {(mode === 'pen' || mode === 'highlight') && <button type="button" className={button} disabled={keyboardPoints.length >= 498} onClick={() => setKeyboardPoints(v => [...v, { ...keyboardEnd }])}>Thêm điểm nét ({keyboardPoints.length})</button>}
+      </>}
+      <button type="submit" className={button} disabled={!canAdd || mode === 'browse'}>Thêm ghi chú</button>
     </form>}
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
   </section>

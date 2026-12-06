@@ -64,7 +64,7 @@ export type CustomerSnapshot = {
         region?: { x: number; y: number; width: number; height: number }
         asset?: number; assetLabel?: string; viewport?: 'desktop' | 'tablet' | 'mobile'
         status?: 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'
-        replies?: { id: string; t: number; from: 'client' | 'owner'; text: string }[]
+        replies?: { id: string; t: number; from: 'client' | 'owner'; text: string; attachment?: import('@/workos/lib/review-attachment').ReviewAttachment }[]
       }[]
       note: string; t: number; capture?: string; captureAsset?: number; viewport?: 'desktop' | 'tablet' | 'mobile'
     }[]
@@ -151,6 +151,7 @@ function buildRevisionsByOrder(docs: any[]) {
         t: time(reply.sentAt),
         from: reply.from,
         text: reply.text,
+        attachment: reply.attachment,
       })),
     })
     const capture = comment.capture

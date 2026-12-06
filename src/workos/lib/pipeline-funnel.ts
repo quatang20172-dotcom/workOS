@@ -11,7 +11,7 @@ export function pipelineFunnel(cards: PipelineCard[], service = '', since = 0) {
     const durations = cohort.flatMap(c => (c.history ?? []).flatMap((entry, i, history) => {
       const end = history[i + 1]
       const duration = end ? Date.parse(end.enteredAt) - Date.parse(entry.enteredAt) : NaN
-      return entry.stage === stage && Number.isFinite(duration) && duration >= 0 ? [duration / 3600000] : []
+      return !entry.estimated && !end?.estimated && entry.stage === stage && Number.isFinite(duration) && duration >= 0 ? [duration / 3600000] : []
     }))
     return { stage, reached: reached.length, converted, conversion: converted !== null && reached.length ? converted / reached.length : null,
       averageHours: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null, samples: durations.length }

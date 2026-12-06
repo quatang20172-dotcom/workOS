@@ -149,3 +149,22 @@ describe('pure workflow machine', () => {
     expect(workflowOverdue(transitionWorkflow(failed, 'retry', staff, now), due + 1)).toBe(false)
   })
 })
+
+it('preserves entry time through start and approval, and stamps each new visit or retry', () => {
+  const entered = '2026-12-01T00:00:00.000Z'
+  const started = '2026-12-02T00:00:00.000Z'
+  const approved = '2026-12-03T00:00:00.000Z'
+  const rejected = '2026-12-04T00:00:00.000Z'
+  const source = createWorkflowRun({ ...fixture('human_review').template }, entered)
+  expect(latestStep(source)?.enteredAt).toBe(entered)
+  const running = transitionWorkflow(source, 'start', staff, started)
+  expect(latestStep(running)?.enteredAt).toBe(entered)
+  const next = transitionWorkflow(running, 'advance', staff, approved)
+  expect(latestStep(next)?.enteredAt).toBe(approved)
+  const waiting = transitionWorkflow(next, 'start', staff, approved)
+  const rework = transitionWorkflow(waiting, 'reject', staff, rejected)
+  expect(latestStep(rework)).toMatchObject({ stepId: 'step-1', attempt: 2, enteredAt: rejected })
+  expect(rework.stepRuns[0].enteredAt).toBe(entered)
+  const failed = transitionWorkflow(transitionWorkflow(fixture(), 'start', staff, started), 'fail', staff, approved, {}, true)
+  expect(latestStep(transitionWorkflow(failed, 'retry', staff, rejected))).toMatchObject({ attempt: 2, enteredAt: rejected })
+})

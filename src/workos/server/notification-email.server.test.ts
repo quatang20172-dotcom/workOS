@@ -12,6 +12,9 @@ it.each(notificationEvents)('renders Vietnamese HTML and plain text with an app 
   expect(result.text).toContain('https://studio.example/#/app/')
   expect(result.text).toContain('AIS-1')
   expect(result.subject).toContain('AI Studio')
+  expect(result.text).toContain('Bạn có thể tắt nhóm thông báo')
+  expect(result.html).toContain('Quản lý tùy chọn nhận tin')
+  expect(result.html).toContain('https://studio.example/#/app/tai-khoan/ho-so')
 })
 it('escapes all user supplied HTML and rejects external payload links', () => {
   const entry = row('quote_sent')

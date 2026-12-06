@@ -1,10 +1,11 @@
 import { z } from 'zod'
 
-export const notificationEvents = ['quote_sent', 'deposit_confirmed', 'revision_requested', 'deposit_reminder', 'draft_pending', 'approval_reminder', 'order_completed', 'final_payment_reminder', 'workflow_waiting', 'workflow_overdue'] as const
+export const notificationEvents = ['review_mention', 'quote_sent', 'deposit_confirmed', 'revision_requested', 'deposit_reminder', 'draft_pending', 'approval_reminder', 'order_completed', 'final_payment_reminder', 'workflow_waiting', 'workflow_overdue'] as const
 export const notificationChannels = ['in_app', 'email', 'zns'] as const
 export type NotificationEvent = typeof notificationEvents[number]
 export type NotificationChannel = typeof notificationChannels[number]
 export const eventLabels: Record<NotificationEvent, string> = {
+  review_mention: 'Bạn được nhắc trong góp ý',
   workflow_waiting: 'Bước quy trình chờ duyệt', workflow_overdue: 'Bước quy trình quá hạn',
   deposit_confirmed: 'Đã xác nhận cọc', revision_requested: 'Đã ghi nhận yêu cầu sửa',
   quote_sent: 'Báo giá đã gửi', deposit_reminder: 'Nhắc cọc (24 giờ)', draft_pending: 'Bản nháp chờ duyệt',
@@ -23,6 +24,7 @@ export type OutboxEntry = {
 export const statusLabels: Record<OutboxEntry['status'], string> = { pending: 'Chờ gửi', sending: 'Đang gửi', sent: 'Đã tiếp nhận', failed: 'Lỗi gửi', unconfigured: 'Chưa cấu hình', disabled: 'Đã tắt', uncertain: 'Cần đối soát', canceled: 'Không còn phù hợp' }
 export function notificationContent(event: NotificationEvent, code: string, quote = false): NotificationPayload {
   const messages: Record<NotificationEvent, string> = {
+    review_mention: `Bạn được nhắc trong trao đổi góp ý của đơn ${code}.`,
     workflow_waiting: `Đơn ${code} có bước quy trình đang chờ duyệt.`, workflow_overdue: `Đơn ${code} có bước quy trình đã quá hạn.`,
     deposit_confirmed: `Đơn ${code} đã được xác nhận thanh toán cọc.`, revision_requested: `Đơn ${code} đã ghi nhận yêu cầu sửa. Studio sẽ xử lý trong vòng sửa tiếp theo.`,
     quote_sent: `Báo giá ${code} đã sẵn sàng.`, deposit_reminder: `Đơn ${code} đang chờ bạn thanh toán cọc.`,

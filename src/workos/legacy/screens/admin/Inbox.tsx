@@ -1,3 +1,4 @@
+import { ReviewUnread } from '../../components/ReviewUnread'
 import { MessageDay } from '../../components/MessageDay'
 import { Fragment } from 'react'
 import { secondaryName } from '../../lib/admin-presentation'
@@ -67,7 +68,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
     <div className={`grid ${th ? 'grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1'} max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
       <aside className={`border-r border-line flex flex-col min-h-0 ${th ? 'max-md:hidden' : ''}`}>
         <div className="px-4 pt-4 pb-2 grid gap-2.5">
-          <h2 className="text-sm">Hội thoại{(() => { const unread = db.threads.reduce((n, t) => n + t.unread, 0); return unread ? <span className="text-xs text-ink-3 font-normal">{` · ${unread} chưa đọc`}</span> : null })()}</h2>
+          <ReviewUnread /><h2 className="text-sm">Hội thoại{(() => { const unread = db.threads.reduce((n, t) => n + t.unread, 0); return unread ? <span className="text-xs text-ink-3 font-normal">{` · ${unread} chưa đọc`}</span> : null })()}</h2>
           {syncError && <p role="alert" className="text-xs text-warn">{syncError}</p>}
           <div className="flex gap-1 flex-wrap">
             {([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên trả lời'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (

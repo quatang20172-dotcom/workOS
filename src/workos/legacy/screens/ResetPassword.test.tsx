@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, cleanup, act } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const auth = vi.hoisted(() => ({ updateUser: vi.fn(), getSession: vi.fn(), signOut: vi.fn(), onAuthStateChange: vi.fn() }))
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth } }))
@@ -11,7 +11,7 @@ beforeEach(() => {
   auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
   auth.updateUser.mockResolvedValue({ error: null }); auth.signOut.mockResolvedValue({ error: null })
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.useRealTimers() })
 const fill = (password: string, confirm: string) => {
   fireEvent.change(screen.getByLabelText('Mật khẩu mới'), { target: { value: password } })
   fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), { target: { value: confirm } })
@@ -49,4 +49,29 @@ it('recognizes recovery token callbacks and reports expired links', () => {
   render(<ResetPassword />)
   expect(screen.getByRole('alert').textContent).toContain('hết hạn')
   expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
+})
+
+it('accepts exactly eight matching characters', async () => {
+  render(<ResetPassword />)
+  await screen.findByLabelText('Mật khẩu mới')
+  fill('Abcd1234', 'Abcd1234')
+  await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: 'Abcd1234' }))
+})
+it('stops submission after the recovery session expires during password update', async () => {
+  auth.updateUser.mockResolvedValue({ error: { code: 'session_expired' } })
+  render(<ResetPassword />)
+  await screen.findByLabelText('Mật khẩu mới')
+  fill('Password123', 'Password123')
+  expect((await screen.findByRole('alert')).textContent).toContain('hết hạn')
+  expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
+  expect(auth.signOut).not.toHaveBeenCalled()
+})
+it('shows a clear missing-link message when session lookup fails and no callback arrives', async () => {
+  vi.useFakeTimers()
+  auth.getSession.mockRejectedValue(new Error('private transport detail'))
+  render(<ResetPassword />)
+  await act(async () => { await Promise.resolve(); vi.advanceTimersByTime(6001) })
+  expect(screen.getByRole('alert').textContent).toContain('không hợp lệ hoặc đã hết hạn')
+  expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
+  expect(auth.updateUser).not.toHaveBeenCalled()
 })
