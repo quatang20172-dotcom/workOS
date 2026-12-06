@@ -16,5 +16,5 @@ export function WorkflowDiagram({ steps }: { steps: WorkflowStep[] }) {
       </g>
     })}
   </svg>
-  return <figure className="min-w-0 text-ink-2 border border-line rounded-r p-2"><figcaption className="text-sm">Sơ đồ luồng · Chỉ xem</figcaption><div className="hidden md:block overflow-x-auto">{diagram(false)}</div><div className="md:hidden">{diagram(true)}</div><ol className="sr-only">{steps.map(s => <li key={s.id}>{s.name}</li>)}</ol></figure>
+  return <figure className="min-w-0 text-ink-2 border border-line rounded-r p-2"><figcaption className="text-sm">Sơ đồ luồng · Chỉ xem</figcaption><p className="hidden md:block text-xs">Bạn cuộn ngang để xem toàn bộ luồng.</p><div role="region" aria-label="Sơ đồ cuộn ngang" tabIndex={0} className="min-w-0 hidden md:block overflow-x-auto">{diagram(false)}</div><div className="md:hidden">{diagram(true)}</div><ol className="sr-only">{steps.map(s => <li key={s.id}>{s.name}</li>)}</ol></figure>
 }

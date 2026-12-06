@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ store: vi.fn(), inbox: vi.fn() }))
@@ -23,4 +23,26 @@ it('keeps the conversation list full width until a conversation is selected', as
   expect(screen.getByRole('button', { name: 'Chờ nhân viên trả lời' })).toBeInTheDocument()
   expect(screen.queryByText('Chọn một cuộc trò chuyện.')).not.toBeInTheDocument()
   expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được hội thoại.')
+})
+
+it('retries failed inbox loads on demand', async () => {
+  render(<Inbox />)
+  await screen.findByRole('alert')
+  fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await waitFor(() => expect(mocks.inbox).toHaveBeenCalledTimes(2))
+})
+it('retains the staff draft on failed sends and retries it explicitly', async () => {
+  Element.prototype.scrollIntoView = vi.fn()
+  const ownerSend = vi.fn().mockRejectedValueOnce(new Error('Không gửi được')).mockResolvedValue(undefined)
+  mocks.inbox.mockResolvedValue({ ok: true, snapshot: {} })
+  mocks.store.mockReturnValue({ db: { customers: [], orders: [], threads: [{ id: 'thread', customer: 'customer', unread: 0, messages: [] }] }, hydrateInbox: vi.fn(), readThread: vi.fn(), ownerSend })
+  render(<Inbox selected="thread" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Mình đã nhận, cảm ơn bạn.' }))
+  expect(ownerSend).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không gửi được')
+  expect(screen.getByRole('textbox', { name: 'Tin nhắn trả lời khách' })).toHaveValue('Mình đã nhận, cảm ơn bạn.')
+  fireEvent.click(screen.getByRole('button', { name: 'Thử gửi lại' }))
+  await waitFor(() => expect(ownerSend).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tin nhắn trả lời khách' })).toHaveValue(''))
 })

@@ -35,6 +35,20 @@ it('returns only planning projections, default config and suggestions excluding 
   expect(JSON.stringify(db)).toBe(before)
   expect(m.update).not.toHaveBeenCalled()
 })
+it('starts the planning reads without waiting for studio settings', async () => {
+  let resolveSettings!: (value: object) => void
+  m.findGlobal.mockReturnValueOnce(new Promise<object>(resolve => { resolveSettings = resolve }))
+  const result = getProductionPlanning()
+  try {
+    await vi.waitFor(() => {
+      expect(m.findGlobal).toHaveBeenCalledTimes(1)
+      expect(m.find.mock.calls.map(([args]) => args.collection)).toEqual(['services', 'users', 'orders', 'payments'])
+    })
+  } finally {
+    resolveSettings({})
+    await result
+  }
+})
 it('checks read permissions before reading the database', async () => {
   for (const user of [null, { id: 'x', collection: 'users', role: 'customer' }, { id: 's', collection: 'users', role: 'specialist', permissions: [] }, { id: 'a', collection: 'users', role: 'admin', active: false }]) {
     m.currentUser.mockResolvedValue(user)

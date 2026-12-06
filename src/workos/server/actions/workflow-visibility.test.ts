@@ -45,3 +45,17 @@ it('keeps customer order ownership checks on the server', async () => {
   await expect(getOrderWorkflow('AIS-1')).rejects.toThrow('Không tìm thấy')
   expect(m.read).not.toHaveBeenCalled()
 })
+
+it('appends template versions and rejects a stale save without overwriting history', async () => {
+  m.currentUser.mockResolvedValue({ id: 'u', collection: 'users', role: 'specialist', permissions: ['settings.manage'] })
+  let document: Record<string, unknown> | null = null
+  m.read.mockImplementation(async () => structuredClone(document))
+  m.write.mockImplementation(async (_id, _expected, next) => { document = structuredClone(next) })
+  const template = defaultWorkflow()
+  await saveWorkflowTemplate({ template, expectedVersion: 0 })
+  await saveWorkflowTemplate({ template: { ...template, name: 'Updated', versionNote: 'Rename' }, expectedVersion: 1 })
+  expect(document).toMatchObject({ versions: [expect.objectContaining({ version: 1, name: template.name }), expect.objectContaining({ version: 2, name: 'Updated' })] })
+  m.write.mockClear()
+  await expect(saveWorkflowTemplate({ template, expectedVersion: 1 })).rejects.toThrow('thay đổi')
+  expect(m.write).not.toHaveBeenCalled()
+})

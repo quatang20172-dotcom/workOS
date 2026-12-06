@@ -1,5 +1,5 @@
 import { uploadReviewFile } from '@/workos/rpc.functions'
-import { getPublicReviewReplyMediaUrl } from '@/workos/actions/reviewLinks'
+import { markPublicReviewThreadRead, getPublicReviewReplyMediaUrl } from '@/workos/actions/reviewLinks'
 import { ProofCanvas } from '../components/ProofCanvas'
 import { ProofDiscussion } from '../components/ProofDiscussion'
 import type { ProofContext } from '@/workos/lib/proof-annotation'
@@ -106,7 +106,7 @@ function PublicReviewSession({ token }: { token: string }) {
         </>}
         <ol className="grid gap-2">{annotations.map((a, i) => <li key={i} className="border border-line p-2 rounded-r text-sm">{review.assets.find(f => f.id === a.assetId)?.label} · {a.timeSec === undefined ? `${a.x}%, ${a.y}%` : formatTimecode(a.timeSec)}{a.page && ` · trang ${a.page}`}: {a.text}<button className={`${control} block mt-2`} disabled={busy} onClick={() => setAnnotations(items => items.filter((_, index) => index !== i))}>Xóa góp ý {i + 1}</button></li>)}</ol>
       </>}
-      <ProofDiscussion onUpload={file => uploadReviewFile(file, { reviewToken: token })} onAttachment={(thread, id) => getPublicReviewReplyMediaUrl(token, thread, id)} participants={review.participants ?? []} threads={(review.threads ?? []).filter(t => !assetId || t.assetId === assetId)} active={active} onSelect={setActive} busy={busy}
+      <ProofDiscussion onRead={async (id, count) => { await markPublicReviewThreadRead(token, id, count); setReview(current => current ? { ...current, threads: current.threads.map(t => t.id === id ? { ...t, unread: Math.max(0, t.replies.length - count) } : t) } : current) }} onUpload={file => uploadReviewFile(file, { reviewToken: token })} onAttachment={(thread, id) => getPublicReviewReplyMediaUrl(token, thread, id)} participants={review.participants ?? []} threads={(review.threads ?? []).filter(t => !assetId || t.assetId === assetId)} active={active} onSelect={setActive} busy={busy}
         onReply={!name.trim() ? undefined : async (id, text, mentions, attachmentId) => { await updatePublicReviewThread({ token, name, id, text, mentions, attachmentId }); setRefresh(n => n + 1) }}
         onStatus={!name.trim() ? undefined : async (id, status) => { await updatePublicReviewThread({ token, name, id, status }); setRefresh(n => n + 1) }} />
       <label className="grid gap-1">Ghi chú chung<textarea className={control} rows={3} maxLength={1200} value={note} onChange={e => setNote(e.target.value)} /></label>

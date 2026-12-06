@@ -72,3 +72,12 @@ it('previews each server-rendered template in a sandbox without sending email', 
   }
   expect(m.test).not.toHaveBeenCalled()
 })
+
+it('lets long event selectors and template IDs shrink inside the mobile panel', async () => {
+  render(<NotificationOutboxPanel />)
+  const event = await screen.findByRole('combobox', { name: 'Sự kiện thử' })
+  expect(event).toHaveClass('w-full', 'min-w-0', 'min-h-11')
+  expect(screen.getByRole('combobox', { name: 'Kênh thử' })).toHaveClass('min-w-0', 'min-h-11')
+  expect(screen.getByRole('region', { name: 'Hàng đợi thông báo' })).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
+  expect(screen.getAllByRole('textbox').every(input => input.classList.contains('min-w-0'))).toBe(true)
+})

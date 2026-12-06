@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { defaultWorkflow } from '@/workos/lib/workflow'
 const rpc = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn() }))
@@ -56,4 +56,35 @@ it('adds an editable library step without saving or starting an agent', async ()
   expect(within(editor).getAllByDisplayValue('Soạn nội dung').some(el => el.tagName === 'INPUT')).toBe(true)
   expect(within(editor).getByText('Trợ lý AI')).toBeInTheDocument()
   expect(rpc.save).not.toHaveBeenCalled()
+})
+
+it('creates a preset only on explicit save with an agent and expected version zero', async () => {
+  const catalog = { canConfigure: true, templates: [], services: [], agents: [{ id: 'a', name: 'Mai' }], reviewers: [] }
+  rpc.get.mockResolvedValue(catalog)
+  rpc.save.mockResolvedValue(catalog)
+  render(<Workflows />)
+  const create = await screen.findByRole('button', { name: 'Tạo từ mẫu Logo & nhận diện' })
+  expect(create).toBeDisabled()
+  expect(rpc.save).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('AgentRun cho bản mẫu'), { target: { value: 'a' } })
+  fireEvent.click(create)
+  await waitFor(() => expect(rpc.save).toHaveBeenCalledOnce())
+  const input = rpc.save.mock.calls[0][0]
+  expect(input).toMatchObject({ expectedVersion: 0, template: { id: 'preset-brand', version: 1 } })
+  expect(input.template.steps.filter((s: { kind: string }) => s.kind === 'agent').every((s: { agentId: string }) => s.agentId === 'a')).toBe(true)
+})
+it('saves a reordered draft against the displayed version without mutating the loaded template', async () => {
+  const original = defaultWorkflow(), before = structuredClone(original)
+  const catalog = { canConfigure: true, templates: [original], services: [], agents: [], reviewers: [] }
+  rpc.get.mockResolvedValue(catalog); rpc.save.mockResolvedValue(catalog)
+  const { container } = await edit()
+  fireEvent.click(screen.getByRole('button', { name: 'Đưa Lập kế hoạch lên' }))
+  fireEvent.change(screen.getByLabelText('Ghi chú phiên bản'), { target: { value: 'Move planning first' } })
+  expect(screen.getByLabelText('Tên quy trình')).toHaveClass('min-w-0', 'min-h-11')
+  expect(container.querySelector('form')).toHaveClass('min-w-0')
+  expect(Array.from(container.querySelectorAll('fieldset')).every(el => el.classList.contains('min-w-0'))).toBe(true)
+  fireEvent.submit(screen.getByRole('button', { name: 'Lưu phiên bản mới' }).closest('form')!)
+  await waitFor(() => expect(rpc.save).toHaveBeenCalledOnce())
+  expect(rpc.save.mock.calls[0][0]).toMatchObject({ expectedVersion: 1, template: { versionNote: 'Move planning first', steps: [expect.objectContaining({ name: 'Lập kế hoạch' }), expect.objectContaining({ name: 'Brief' }), ...original.steps.slice(2)] } })
+  expect(original).toEqual(before)
 })

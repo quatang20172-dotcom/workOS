@@ -764,63 +764,74 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
     saveProfile(patch: Partial<Customer>) { commit((d) => { Object.assign(d.customers.find((c) => c.id === d.me)!, patch); d.session.client.onboarded = true }) },
 
     /* ---- chat ---- */
-    send(text: string) {
+    async send(text: string) {
       const t = text.trim()
       if (!t || typing) return
       const me = ref.current.me
+      const pendingIDs: string[] = []
+      const clientID = uid()
+      pendingIDs.push(clientID)
+      const rollback = () => commit(d => { const th = thread(d, me); th.messages = th.messages.filter(m => !pendingIDs.includes(m.id)) })
       commit((d) => {
         const th = thread(d, me)
-        th.messages.push({ id: uid(), from: 'me', text: t, t: Date.now() })
+        th.messages.push({ id: clientID, from: 'me', text: t, t: Date.now() })
         if (th.handoff || th.takeover || !d.settings.aiEnabled) { th.unread++; notify(d, `${customerName(d, me)}: “${t.slice(0, 40)}”`, `#/admin/hop-thu/${me}`, { forAdmin: true }) }
       })
       const th = thread(ref.current, me)
       if (th.handoff || th.takeover || !ref.current.settings.aiEnabled) {
-        void persistConversationTurn({ clientText: t, handoff: true })
+        try {
+          const result = await persistConversationTurn({ clientText: t, handoff: true })
+          if (!result.ok) throw new Error('Không gửi được tin nhắn. Bạn thử lại.')
+        } catch (error) { rollback(); throw error }
         return
       }
       setTyping(true)
-      setTimeout(async () => {
-        const recommendations = await recommendResourcesForChat(t).catch(() => [])
-        setTyping(false)
-        let quoteInput: Parameters<typeof persistQuote>[0] | undefined
-        let assistantText = ''
-        let quoteCode: string | undefined
-        let handoff = false
-        commit((d) => {
-          const th = thread(d, me)
-          if (th.takeover) return
-          const r = recommendations.length
-            ? {
-                text: `Em tìm thấy ${recommendations.length} coupon đang còn mã phù hợp trong kho tài nguyên. Giá và điều kiện bên dưới lấy trực tiếp từ hệ thống; mã chỉ được cấp sau khi thanh toán.`,
-                state: th.intake,
-              }
-            : statusReply(t, th.intake, { quotes: d.quotes.filter((q) => q.customer === me), orders: d.orders.filter((o) => o.customer === me), services: activeServices(d) })
-              ?? nextReply(t, th.intake, activeServices(d))
-          assistantText = r.text
-          handoff = Boolean(r.handoff)
-          th.intake = r.state
-          const extra = r as { quoteCode?: string; links?: StatusLink[] }
-          const msg: Msg = { id: uid(), from: 'ai', text: r.text, t: Date.now(), chips: r.chips, resources: recommendations.length ? recommendations : undefined, quoteCode: extra.quoteCode, links: extra.links }
-          if (r.readyToQuote && findService(r.state.service!).briefForm) {
-            assistantText = 'Bạn mở mục Báo giá → Yêu cầu báo giá để điền brief theo dịch vụ, chọn thương hiệu và tải tư liệu nhé.'
-            msg.text = assistantText
-          } else if (r.readyToQuote) {
-            const s = r.state
-            const q = makeQuote(d, me, s.service!, s.brand!, s.style!, s.options, !!s.rush)
-            msg.quoteCode = q.code
-            quoteCode = q.code
-            quoteInput = { code: q.code, serviceCode: q.service, brand: q.brand, brief: q.style, options: q.options, rush: q.rush }
-            notify(d, `Báo giá ${q.code} đã sẵn sàng`, `#/app/bao-gia/${q.code}`, { customer: me, id: `d:quote:${q.code}` })
-            notify(d, `${customerName(d, me)} nhận báo giá ${q.code} · ${vndS(q.price.total)}`, '#/admin/don-hang', { forAdmin: true })
-          }
-          if (r.handoff) { th.handoff = true; th.unread++; notify(d, `${customerName(d, me)} cần chuyên viên trả lời`, `#/admin/hop-thu/${me}`, { forAdmin: true }) }
-          th.messages.push(msg)
-        })
-        void (async () => {
+      return new Promise<void>((resolve, reject) => { setTimeout(async () => {
+        try {
+          const recommendations = await recommendResourcesForChat(t).catch(() => [])
+          setTyping(false)
+          let quoteInput: Parameters<typeof persistQuote>[0] | undefined
+          let assistantText = ''
+          let quoteCode: string | undefined
+          let handoff = false
+          commit((d) => {
+            const th = thread(d, me)
+            if (th.takeover) return
+            const r = recommendations.length
+              ? {
+                  text: `Em tìm thấy ${recommendations.length} coupon đang còn mã phù hợp trong kho tài nguyên. Giá và điều kiện bên dưới lấy trực tiếp từ hệ thống; mã chỉ được cấp sau khi thanh toán.`,
+                  state: th.intake,
+                }
+              : statusReply(t, th.intake, { quotes: d.quotes.filter((q) => q.customer === me), orders: d.orders.filter((o) => o.customer === me), services: activeServices(d) })
+                ?? nextReply(t, th.intake, activeServices(d))
+            assistantText = r.text
+            handoff = Boolean(r.handoff)
+            th.intake = r.state
+            const extra = r as { quoteCode?: string; links?: StatusLink[] }
+            const msg: Msg = { id: uid(), from: 'ai', text: r.text, t: Date.now(), chips: r.chips, resources: recommendations.length ? recommendations : undefined, quoteCode: extra.quoteCode, links: extra.links }
+            if (r.readyToQuote && findService(r.state.service!).briefForm) {
+              assistantText = 'Bạn mở mục Báo giá → Yêu cầu báo giá để điền brief theo dịch vụ, chọn thương hiệu và tải tư liệu nhé.'
+              msg.text = assistantText
+            } else if (r.readyToQuote) {
+              const s = r.state
+              const q = makeQuote(d, me, s.service!, s.brand!, s.style!, s.options, !!s.rush)
+              msg.quoteCode = q.code
+              quoteCode = q.code
+              quoteInput = { code: q.code, serviceCode: q.service, brand: q.brand, brief: q.style, options: q.options, rush: q.rush }
+              notify(d, `Báo giá ${q.code} đã sẵn sàng`, `#/app/bao-gia/${q.code}`, { customer: me, id: `d:quote:${q.code}` })
+              notify(d, `${customerName(d, me)} nhận báo giá ${q.code} · ${vndS(q.price.total)}`, '#/admin/don-hang', { forAdmin: true })
+            }
+            if (r.handoff) { th.handoff = true; th.unread++; notify(d, `${customerName(d, me)} cần chuyên viên trả lời`, `#/admin/hop-thu/${me}`, { forAdmin: true }) }
+            pendingIDs.push(msg.id)
+            th.messages.push(msg)
+          })
+
           if (quoteInput) await persistQuote(quoteInput)
-          if (assistantText) await persistConversationTurn({ clientText: t, assistantText, quoteCode, handoff })
-        })()
-      }, 750 + Math.random() * 500)
+          const result = await persistConversationTurn({ clientText: t, assistantText, quoteCode, handoff })
+          if (!result.ok) throw new Error('Không gửi được tin nhắn. Bạn thử lại.')
+          resolve()
+        } catch (error) { rollback(); reject(error) } finally { setTyping(false) }
+      }, 750 + Math.random() * 500) })
     },
     newIntake() {
       commit((d) => {
@@ -829,16 +840,24 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Dạ, mình bắt đầu yêu cầu mới nhé. Bạn cần làm gì ạ?', chips: activeServices(d).map((c) => c.name) })
       })
     },
-    ownerSend(threadId: string, text: string, quoteCode?: string) {
+    async ownerSend(threadId: string, text: string, quoteCode?: string) {
+      const messageID = uid()
       let customerID = threadId
       commit((d) => {
         const th = thread(d, threadId)
         customerID = th.customer
-        th.messages.push({ id: uid(), from: 'owner', text, t: Date.now(), quoteCode })
+        th.messages.push({ id: messageID, from: 'owner', text, t: Date.now(), quoteCode })
         th.unread = 0
         notify(d, `Chuyên viên Longca: “${text.slice(0, 48)}”`, '#/app/chat', { customer: th.customer })
       })
-      void persistStaffMessage(customerID, text, quoteCode)
+      try {
+        const result = await persistStaffMessage(customerID, text, quoteCode)
+        if (!result.ok) throw new Error(result.error)
+        commit(d => { thread(d, threadId).takeover = true })
+      } catch (error) {
+        commit(d => { const th = thread(d, threadId); th.messages = th.messages.filter(m => m.id !== messageID) })
+        throw error
+      }
     },
     setTakeover(threadId: string, on: boolean) {
       let customerID = threadId

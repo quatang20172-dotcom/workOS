@@ -117,3 +117,41 @@ it('holds retries after the provider idempotency window rather than risking dupl
   expect([...rows.values()][0]).toMatchObject({ status: 'uncertain', attempts: 1 })
   expect(m.send).toHaveBeenCalledOnce()
 })
+
+it('enqueues mention recipients from client rounds, excluding foreign, inactive and internal-QC customer mentions', async () => {
+  const staff = { id: 'staff', role: 'admin', active: true }
+  const customer = { id: 'c', role: 'customer', active: true }
+  orders = [{ id: 'o', code: 'AIS-1', customer: 'c', status: 'active' }]
+  m.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'orders' ? orders : collection === 'users' ? [staff, customer, { id: 'inactive', role: 'admin', active: false }] : collection === 'review-rounds' ? [{ id: 'client', order: 'o', stage: 'client' }, { id: 'qc', order: 'o', stage: 'qc' }] : collection === 'review-comments' ? [
+    { id: 'public', order: 'o', round: 'client', replies: [{ sentAt: new Date(now).toISOString(), mentions: ['c', 'staff', 'foreign', 'inactive'], text: 'Private annotation text' }] },
+    { id: 'internal', order: 'o', round: 'qc', replies: [{ sentAt: new Date(now).toISOString(), mentions: ['c', 'staff'] }] },
+  ] : [] }))
+  m.findByID.mockImplementation(async ({ id }) => ({ id, active: true }))
+  await reconcileOutbox()
+  const mentions = [...rows.values()].filter(r => r.event === 'review_mention')
+  expect(new Set(mentions.map(r => r.recipient))).toEqual(new Set(['c', 'staff']))
+  expect(mentions.filter(r => r.job.startsWith('review:internal')).every(r => r.recipient === 'staff')).toBe(true)
+  expect(mentions.filter(r => r.recipient === 'c')).toHaveLength(3)
+  expect(JSON.stringify(mentions)).not.toContain('Private annotation text')
+  expect(m.send).not.toHaveBeenCalled()
+})
+it.each([
+  ['draft_pending', { draft: false }],
+  ['deposit_confirmed', { payment: false }],
+] as const)('honors recipient opt-out for %s when enqueueing test mail', async (event, notificationPreferences) => {
+  m.findByID.mockResolvedValue({ id: 'c', active: true, email: 'c@example.com', notificationPreferences })
+  const optedOut = { ...candidate, event }
+  await Promise.all([enqueueCandidate(optedOut, settings, true, 'email'), enqueueCandidate(optedOut, settings, true, 'email')])
+  await processOutbox()
+  expect(rows.size).toBe(1)
+  expect([...rows.values()][0]).toMatchObject({ status: 'disabled', attempts: 0 })
+  expect(m.send).not.toHaveBeenCalled()
+})
+it('checks recipient preferences again after enqueue and before sending', async () => {
+  await enqueueCandidate({ ...candidate, event: 'draft_pending' }, settings, true, 'email')
+  expect([...rows.values()][0].status).toBe('pending')
+  m.findByID.mockResolvedValue({ id: 'c', active: true, email: 'c@example.com', notificationPreferences: { draft: false } })
+  await processOutbox()
+  expect([...rows.values()][0]).toMatchObject({ status: 'disabled', attempts: 0 })
+  expect(m.send).not.toHaveBeenCalled()
+})

@@ -1,3 +1,5 @@
+import { useChatViewport } from '../../lib/useChatViewport'
+import { ChatQuickReplies } from '../../components/ChatQuickReplies'
 import { ReviewUnread } from '../../components/ReviewUnread'
 import { MessageDay } from '../../components/MessageDay'
 import { Fragment } from 'react'
@@ -17,6 +19,9 @@ const requestDraft = (request?: string) => request === 'xuat-du-lieu'
     : ''
 
 export default function Chat({ request }: { request?: string }) {
+  const viewportStyle = useChatViewport()
+  const [sendError, setSendError] = useState('')
+  const [sending, setSending] = useState(false)
   const db = useMine()
   const { typing, send, newIntake } = useStore()
   const [briefOpen, setBriefOpen] = useState(false)
@@ -40,16 +45,20 @@ export default function Chat({ request }: { request?: string }) {
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [db.thread.messages.length, typing])
 
-  const submit = (t: string) => {
+  const submit = async (t: string) => {
+    if (sending || typing) return
     if (!t.trim() && !attachment) return
     voice.stop()
     const fileLine = attachment ? `[Tệp đính kèm: ${attachment.name}]` : ''
-    send([t.trim(), fileLine].filter(Boolean).join('\n'))
-    setDraft('')
-    setAttachment(null)
-    setFileError('')
-    if (picker.current) picker.current.value = ''
-    ta.current?.focus()
+    setSending(true); setSendError('')
+    try {
+      await send([t.trim(), fileLine].filter(Boolean).join('\n'))
+      setDraft(current => current === t ? '' : current)
+      setAttachment(null)
+      setFileError('')
+      if (picker.current) picker.current.value = ''
+      ta.current?.focus()
+    } catch (e) { setDraft(current => current || t); setSendError(e instanceof Error ? e.message : 'Không gửi được tin nhắn. Bạn thử lại.') } finally { setSending(false) }
   }
   const pickFile = (file?: File) => {
     if (!file) return
@@ -70,7 +79,7 @@ export default function Chat({ request }: { request?: string }) {
   const filled = brief.filter(([, v]) => v).length
 
   return (
-    <div className="grid grid-cols-1 relative h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))] min-h-0">
+    <div style={viewportStyle} className="grid grid-cols-1 relative h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))] min-h-0">
       <section className="flex flex-col min-w-0 min-h-0">
         <header className="flex items-center gap-2.5 px-6 py-3 border-b border-line max-md:px-4 flex-wrap">
           <Avatar size={28} />
@@ -118,6 +127,8 @@ export default function Chat({ request }: { request?: string }) {
         </div>
 
         <form className="sticky bottom-0 z-10 px-6 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] max-md:px-4 w-full max-w-[760px] mx-auto shrink-0 bg-background border-t border-line" onSubmit={(e) => { e.preventDefault(); submit(draft) }}>
+          <ChatQuickReplies onChoose={text => { setDraft(text); ta.current?.focus() }} />
+          {sendError && <div role="alert" className="text-sm text-warn">{sendError}<button type="button" className="min-h-11 px-3 underline" disabled={sending} onClick={() => void submit(draft)}>Thử gửi lại</button></div>}
           {attachment && (
             <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-r border border-line bg-soft px-2.5 py-1.5 text-[13px]">
               <Icon name="file" size={14} />
@@ -131,7 +142,7 @@ export default function Chat({ request }: { request?: string }) {
             <button type="button" onClick={() => picker.current?.click()} aria-label="Đính kèm ảnh hoặc PDF" className="size-11 shrink-0 grid place-items-center text-ink-3 hover:text-ink"><Icon name="clip" /></button>
             <button type="button" onClick={voice.toggle} disabled={!voice.supported || typing} aria-label={voice.listening ? 'Dừng nghe' : 'Nhập bằng giọng nói'} aria-pressed={voice.listening} title={voice.supported ? 'Nhập bằng giọng nói' : 'Trình duyệt chưa hỗ trợ giọng nói'} className={`size-11 shrink-0 grid place-items-center rounded-r transition-colors disabled:opacity-30 ${voice.listening ? 'bg-accent/10 text-accent live' : 'text-ink-3 hover:text-ink hover:bg-soft'}`}><Icon name="mic" /></button>
             <textarea ref={ta} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(draft) } }} rows={1} placeholder={paused ? 'Nhắn cho chuyên viên…' : 'Nhắn cho trợ lý…'} aria-label="Tin nhắn" className="min-w-0 flex-1 resize-none outline-none bg-transparent py-[11px] px-1 text-sm leading-5 max-h-36 placeholder:text-ink-3" />
-            <button type="submit" disabled={(!draft.trim() && !attachment) || typing} aria-label="Gửi" className="size-11 shrink-0 m-0 rounded-r bg-accent text-white grid place-items-center hover:bg-accent-ink flex-none disabled:opacity-40"><Icon name="send" size={15} /></button>
+            <button type="submit" disabled={(!draft.trim() && !attachment) || typing || sending} aria-label="Gửi" className="size-11 shrink-0 m-0 rounded-r bg-accent text-white grid place-items-center hover:bg-accent-ink flex-none disabled:opacity-40"><Icon name="send" size={15} /></button>
           </div>
           {voice.listening && <p role="status" className="text-xs text-accent mt-2 inline-flex gap-1.5 items-center"><span className="size-1.5 rounded-full bg-accent live" />Đang nghe tiếng Việt… Bấm micro để dừng.</p>}
           {voice.error && <p role="alert" className="text-xs text-warn mt-2">{voice.error}</p>}

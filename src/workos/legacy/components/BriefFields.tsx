@@ -21,10 +21,12 @@ export function BriefFields({ form, answers, onChange, errors = {}, customer, ki
     const describedBy = [field.help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
     const accessibility = { 'aria-describedby': describedBy, 'aria-invalid': Boolean(error) }
     return <div key={`${index}-${field.key}`} className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">{field.label}{field.required ? ' *' : ''}</label>
+      {field.type === 'multi_choice'
+        ? <span id={`${id}-label`} className="text-sm font-medium">{field.label}{field.required ? ' *' : ''}</span>
+        : <label htmlFor={id} className="text-sm font-medium">{field.label}{field.required ? ' *' : ''}</label>}
       {field.help && <p id={`${id}-help`} className="text-xs text-ink-3">{field.help}</p>}
       {field.type === 'long_text' ? <textarea id={id} {...accessibility} className={control} value={String(value ?? '')} onChange={e => set(field.key, e.target.value)} />
-        : field.type === 'multi_choice' ? <fieldset id={id} {...accessibility} aria-label={field.label} className="grid gap-2">{field.options?.map(option => <label key={option.value} className="flex gap-2 text-sm"><input {...accessibility} type="checkbox" checked={Array.isArray(value) && value.includes(option.value)} onChange={e => set(field.key, e.target.checked ? [...(Array.isArray(value) ? value : []), option.value] : (Array.isArray(value) ? value : []).filter(v => v !== option.value))} />{option.label}</label>)}</fieldset>
+        : field.type === 'multi_choice' ? <fieldset id={id} {...accessibility} aria-labelledby={`${id}-label`} className="grid gap-2">{field.options?.map(option => <label key={option.value} className="flex min-h-11 items-center gap-2 text-sm"><input {...accessibility} type="checkbox" checked={Array.isArray(value) && value.includes(option.value)} onChange={e => set(field.key, e.target.checked ? [...(Array.isArray(value) ? value : []), option.value] : (Array.isArray(value) ? value : []).filter(v => v !== option.value))} />{option.label}</label>)}</fieldset>
           : field.type === 'single_choice' || field.type === 'brand_kit' ? <select id={id} {...accessibility} className={control} value={String(value ?? '')} onChange={e => set(field.key, e.target.value)}><option value="">Chọn…</option>{(field.type === 'brand_kit' ? kits.map(k => ({ value: k.id, label: k.name })) : field.options ?? []).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
             : field.type === 'file' ? <><FileInput id={id} {...accessibility} accept={field.accept} disabled={Boolean(uploading) || preview} onChange={async e => {
               const file = e.target.files?.[0]
@@ -42,7 +44,7 @@ export function BriefFields({ form, answers, onChange, errors = {}, customer, ki
                 if (field.type === 'number' && e.target.value === '') { const next = { ...answers }; delete next[field.key]; onChange(next) }
                 else set(field.key, field.type === 'number' ? Number(e.target.value) : e.target.value)
               }} />}
-      {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
   })}</div>
 }

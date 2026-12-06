@@ -6,7 +6,7 @@ import { workflowPresets, workflowFromPreset, workflowStepTemplates, reorderWork
 import { Btn, Page, PageHead } from '../../ui'
 
 type Catalog = Awaited<ReturnType<typeof getWorkflowTemplates>>
-const inputClass = 'w-full min-h-11 border border-line rounded-r p-2 bg-white focus-visible:ring-2 focus-visible:ring-accent'
+const inputClass = 'w-full min-w-0 min-h-11 border border-line rounded-r p-2 bg-white focus-visible:ring-2 focus-visible:ring-accent'
 const kinds: Record<WorkflowStep['kind'], string> = { agent: 'AgentRun', human_review: 'Studio duyệt', customer_review: 'Khách duyệt', deliver: 'Giao' }
 const symbols: Record<WorkflowStep['kind'], string> = { agent: '⚙', human_review: '✓', customer_review: '◎', deliver: '↗' }
 const ruleLabels: Record<WorkflowRule['action'], string> = { assign_reviewer: 'Giao người duyệt quy trình sau khi hoàn tất', notify_customer_template: 'Báo khách theo mẫu sau khi hoàn tất', notify_customer: 'Báo cho khách khi hoàn tất', notify_assignee: 'Báo người phụ trách khi hoàn tất', auto_start_next: 'Tự bắt đầu AgentRun kế tiếp khi hoàn tất', escalate: 'Báo quản trị viên và người phụ trách khi quá SLA' }
@@ -87,18 +87,18 @@ export default function Workflows() {
         </section>}
         {!data.templates.length && <p className="text-sm">Chưa có mẫu đã lưu. Bạn có thể tạo từ mẫu hoặc xây quy trình mới.</p>}
         <ul className="grid gap-3">{data.templates.map(template => <li key={template.id} className="border border-line rounded-r p-4 grid gap-3 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="break-words">{template.name} · v{template.version}</h2><p className="text-sm text-ink-3">{template.steps.length} bước · {template.serviceIds.map(id => data.services.find(s => s.id === id)?.name ?? id).join(', ') || 'Chưa gán dịch vụ'}</p><p className="text-xs break-words">{template.versionNote || 'Chưa có ghi chú phiên bản'}</p></div>{data.canConfigure && <Btn onClick={() => edit(template, template.version)}>Sửa</Btn>}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="break-words">{template.name} · v{template.version}</h2><p className="text-sm text-ink-3 break-words">{template.steps.length} bước · {template.serviceIds.map(id => data.services.find(s => s.id === id)?.name ?? id).join(', ') || 'Chưa gán dịch vụ'}</p><p className="text-xs break-words">{template.versionNote || 'Chưa có ghi chú phiên bản'}</p></div>{data.canConfigure && <Btn onClick={() => edit(template, template.version)}>Sửa</Btn>}</div>
           <ol className="border-l-2 border-line pl-3 grid gap-2">{template.steps.map(step => <li key={step.id} className="text-sm break-words"><span aria-hidden="true">{symbols[step.kind]} </span>{step.name} · {kinds[step.kind]} · {step.slaHours} giờ</li>)}</ol>
           <ul aria-label={`Luật của ${template.name}`} className="text-xs grid gap-1">{(template.rules ?? []).map(rule => <li key={rule.id}>{template.steps.find(s => s.id === rule.stepId)?.name}: {ruleLabels[rule.action]}</li>)}</ul>
           {!template.rules?.length && <p className="text-xs text-ink-3">Chưa có luật riêng. Thông báo chờ duyệt/quá hạn mặc định vẫn theo cấu hình Studio.</p>}
         </li>)}</ul>
       </>}
-      {draft && data.canConfigure && <form className="grid gap-4" onSubmit={e => { e.preventDefault(); void save() }}>
+      {draft && data.canConfigure && <form className="grid gap-4 min-w-0" onSubmit={e => { e.preventDefault(); void save() }}>
         <fieldset disabled={busy} className="grid gap-4 min-w-0">
           <legend className="font-medium">Bản nháp v{expected + 1}</legend>
           <label className="grid gap-1">Tên quy trình<input required maxLength={200} className={inputClass} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
           <label className="grid gap-1">Ghi chú phiên bản<input required maxLength={1000} className={inputClass} value={draft.versionNote ?? ''} onChange={e => setDraft({ ...draft, versionNote: e.target.value })} placeholder="Bạn thay đổi điều gì…" /></label>
-          <fieldset className="grid gap-2"><legend>Áp dụng cho dịch vụ</legend>{data.services.map(service => <label key={service.id} className="flex items-center gap-2 min-h-11">
+          <fieldset className="grid gap-2 min-w-0 break-words"><legend>Áp dụng cho dịch vụ</legend>{data.services.map(service => <label key={service.id} className="flex items-center gap-2 min-h-11">
             <input type="checkbox" checked={draft.serviceIds.includes(service.id)} onChange={e => setDraft({ ...draft, serviceIds: e.target.checked ? [...draft.serviceIds, service.id] : draft.serviceIds.filter(id => id !== service.id) })} />{service.name}
           </label>)}</fieldset>
           <Btn aria-pressed={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Tiếp tục chỉnh sửa' : 'Xem dạng sơ đồ'}</Btn>
@@ -125,8 +125,8 @@ export default function Workflows() {
               </div>
               <label>Hướng dẫn<textarea maxLength={10000} rows={3} className={inputClass} value={step.instructions} onChange={e => updateStep(index, { instructions: e.target.value })} /></label>
               <label className="min-h-11 flex gap-2 items-center"><input type="checkbox" checked={step.approvalRequired} onChange={e => updateStep(index, { approvalRequired: e.target.checked })} />Cần duyệt kết quả AI (Studio/Khách luôn cần duyệt)</label>
-              {index > 0 && <fieldset><legend className="text-sm">Đầu vào từ các bước trước</legend>{draft.steps.slice(0, index).map(previous => <label key={previous.id} className="min-h-11 flex gap-2 items-center"><input type="checkbox" checked={step.inputs.includes(previous.id)} onChange={e => updateStep(index, { inputs: e.target.checked ? [...step.inputs, previous.id] : step.inputs.filter(id => id !== previous.id) })} />{previous.name}</label>)}</fieldset>}
-              <fieldset><legend className="text-sm">Tự động hóa</legend>{(Object.keys(ruleLabels) as WorkflowRule['action'][]).map(action => {
+              {index > 0 && <fieldset className="min-w-0 break-words"><legend className="text-sm">Đầu vào từ các bước trước</legend>{draft.steps.slice(0, index).map(previous => <label key={previous.id} className="min-h-11 flex gap-2 items-center"><input type="checkbox" checked={step.inputs.includes(previous.id)} onChange={e => updateStep(index, { inputs: e.target.checked ? [...step.inputs, previous.id] : step.inputs.filter(id => id !== previous.id) })} />{previous.name}</label>)}</fieldset>}
+              <fieldset className="min-w-0 break-words"><legend className="text-sm">Tự động hóa</legend>{(Object.keys(ruleLabels) as WorkflowRule['action'][]).map(action => {
                 const checked = draft.rules?.some(rule => rule.stepId === step.id && rule.action === action) ?? false
                 const next = draft.steps[index + 1]
                 return <label key={action} className="min-h-11 flex gap-2 items-center text-sm"><input type="checkbox" disabled={action === 'auto_start_next' && next?.kind !== 'agent'} checked={checked} onChange={e => setDraft({ ...draft, rules: e.target.checked ? [...draft.rules ?? [], { id: crypto.randomUUID(), stepId: step.id, action, ...(action === 'assign_reviewer' ? { reviewerId: data.reviewers?.[0]?.id } : {}), ...(action === 'notify_customer_template' ? { templateEvent: 'workflow_waiting' as const } : {}), event: action === 'escalate' ? 'overdue' : 'completed' }] : draft.rules?.filter(rule => rule.stepId !== step.id || rule.action !== action) })} />{ruleLabels[action]}</label>

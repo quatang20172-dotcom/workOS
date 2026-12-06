@@ -1,3 +1,5 @@
+import { saveReviewRead } from '../collections/review-read-service'
+import { reviewUnread } from '../collections/review-thread-policy'
 import type { File } from '../payload-lite'
 import { checkedReviewAttachment, storeReviewAttachment, reviewAttachmentUrl } from '../collections/review-attachment-service'
 import { checkedReviewMentions, reviewParticipants } from '../collections/review-mention-policy'
@@ -61,7 +63,7 @@ export async function getPublicReview(token: string) {
   const assets = await Promise.all(found.docs.filter(a => String(a.order) === String(order.id) && a.version === round.version && a.kind === 'preview' && a.storagePath && ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'application/pdf'].includes(a.mimeType)).map(async a => ({ id: String(a.id), label: String(a.label), mimeType: String(a.mimeType), durationSec: a.durationSec as number | undefined, url: await payload.signedUrl(a.storagePath, 300) })))
   // Only explicitly client-round comments are shared; internal QC threads remain private.
   const comments = await payload.find({ collection: 'review-comments', where: { and: [{ order: { equals: order.id } }, { round: { equals: round.id } }] }, overrideAccess: true, depth: 0, limit: 500 })
-  const threads = comments.docs.filter(c => String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version).map(c => ({ id: commentKey(c.id), text: String(c.text), x: Number(c.x), y: Number(c.y), kind: c.kind as 'pin' | 'region' | 'timecode', assetId: String(c.assetId ?? ''), assetLabel: String(c.assetLabel ?? 'Bản nháp'), status: String(c.status ?? 'open'), proof: c.region?.proof as ProofContext | undefined, region: c.kind === 'region' ? { x: c.x, y: c.y, width: c.region.width, height: c.region.height } : undefined, replies: (c.replies ?? []).map((r: { text: string; from: string; sentAt: string; attachment?: import('@/workos/lib/review-attachment').ReviewAttachment }, i: number) => ({ id: `${c.id}-${i}`, text: r.text, from: r.from, attachment: r.attachment, t: new Date(r.sentAt).getTime() })) }))
+  const threads = comments.docs.filter(c => String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version).map(c => ({ id: commentKey(c.id), unread: reviewUnread(c.replies ?? [], c.region?.metadata?.reads, `link:${claims.nonce}`), text: String(c.text), x: Number(c.x), y: Number(c.y), kind: c.kind as 'pin' | 'region' | 'timecode', assetId: String(c.assetId ?? ''), assetLabel: String(c.assetLabel ?? 'Bản nháp'), status: String(c.status ?? 'open'), proof: c.region?.proof as ProofContext | undefined, region: c.kind === 'region' ? { x: c.x, y: c.y, width: c.region.width, height: c.region.height } : undefined, replies: (c.replies ?? []).map((r: { text: string; from: string; sentAt: string; attachment?: import('@/workos/lib/review-attachment').ReviewAttachment }, i: number) => ({ id: `${c.id}-${i}`, text: r.text, from: r.from, attachment: r.attachment, t: new Date(r.sentAt).getTime() })) }))
   const users = (await payload.find({ collection: 'users', where: { active: { equals: true } }, overrideAccess: true, depth: 0, limit: 200 })).docs
   const participants = reviewParticipants(users, String(order.customer))
   return { participants, threads, expiresAt: claims.expires, version: Number(round.version), remainingRevisions: Number(order.includedRevisions ?? 0) + Number(order.extraRevisions ?? 0) - Number(order.usedRevisions ?? 0), assets }
@@ -127,4 +129,14 @@ export async function getPublicReviewReplyMediaUrl(token: string, thread: number
   const comment = comments.find(c => commentKey(c.id) === thread && String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version)
   if (!comment) throw new Error('Không tìm thấy ghi chú.')
   return reviewAttachmentUrl(payload, String(order.id), comment.replies ?? [], id)
+}
+
+export async function markPublicReviewThreadRead(token: string, thread: number, displayed: number) {
+  return saveReviewRead(async () => {
+    // Revalidate the capability on every CAS retry, including replacement and expiry.
+    const { payload, order, round, claims } = await publicContext(token)
+    const found = await payload.find({ collection: 'review-comments', where: { round: { equals: round.id } }, overrideAccess: true, depth: 0, limit: 500 })
+    const comment = found.docs.find(c => commentKey(c.id) === thread && String(c.order) === String(order.id) && String(c.round) === String(round.id) && c.version === round.version)
+    return { comment, reader: `link:${claims.nonce}` }
+  }, displayed)
 }

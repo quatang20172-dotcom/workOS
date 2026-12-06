@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const m = vi.hoisted(() => ({ send: vi.fn(), newIntake: vi.fn() }))
 vi.mock('../../store', () => ({ useStore: () => ({ ...m, typing: false }), useMine: () => ({ thread: { messages: [], handoff: false, takeover: false, intake: { options: [] } } }) }))
 vi.mock('@/workos/actions/resources', () => ({ createResourcePurchase: vi.fn() }))
 vi.mock('../../lib/useVoiceInput', () => ({ useVoiceInput: () => ({ supported: false, stop: vi.fn(), toggle: vi.fn() }) }))
 import Chat from './Chat'
-beforeEach(() => { vi.clearAllMocks(); Element.prototype.scrollIntoView = vi.fn() })
+beforeEach(() => { vi.clearAllMocks(); m.send.mockReset(); Element.prototype.scrollIntoView = vi.fn() })
 afterEach(cleanup)
 it('shows three starter prompts which only fill the composer', () => {
   render(<Chat />)
@@ -36,4 +36,17 @@ it('names the live message log and exposes labelled touch-sized composer actions
   for (const name of ['Gửi', 'Đính kèm ảnh hoặc PDF', 'Nhập bằng giọng nói']) {
     expect(screen.getByRole('button', { name }).classList.contains('size-11')).toBe(true)
   }
+})
+
+it('keeps failed message text for retry and quick replies only fill the draft', async () => {
+  m.send.mockRejectedValueOnce(new Error('Mất kết nối')).mockResolvedValue(undefined)
+  render(<Chat />)
+  fireEvent.click(screen.getByRole('button', { name: 'Mình đã nhận, cảm ơn bạn.' }))
+  expect(m.send).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Mất kết nối')
+  expect(screen.getByRole('textbox', { name: 'Tin nhắn' })).toHaveValue('Mình đã nhận, cảm ơn bạn.')
+  fireEvent.click(screen.getByRole('button', { name: 'Thử gửi lại' }))
+  await waitFor(() => expect(m.send).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tin nhắn' })).toHaveValue(''))
 })

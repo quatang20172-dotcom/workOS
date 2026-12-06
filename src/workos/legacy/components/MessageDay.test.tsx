@@ -6,3 +6,11 @@ it('groups messages at midnight in Vietnam instead of the server timezone', () =
   expect(startsMessageDay(before + 1, before)).toBe(false)
   expect(startsMessageDay(after, before)).toBe(true)
 })
+
+it('labels today, yesterday and older dates in Vietnam time', async () => {
+  const { messageDayLabel } = await import('./MessageDay')
+  const now = Date.parse('2026-12-06T17:30:00Z')
+  expect(messageDayLabel(now, now)).toBe('Hôm nay')
+  expect(messageDayLabel(Date.parse('2026-12-06T16:59:59Z'), now)).toBe('Hôm qua')
+  expect(messageDayLabel(Date.parse('2026-12-01T00:00:00Z'), now)).toBe('01/12/2026')
+})

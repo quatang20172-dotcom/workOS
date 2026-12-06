@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
 import { Stepper } from '../../ui'
 import PendingWork from '../../components/PendingWork'
@@ -34,7 +35,7 @@ export default function Dashboard() {
     ...(sa.knowledge.some((k) => k.status === 'proposed') ? [{ id: 'kb', title: 'Duyệt kiến thức agent đề xuất', sub: `${sa.knowledge.filter((k) => k.status === 'proposed').length} mục chờ duyệt`, cta: 'Duyệt', href: '/app/agent/kien-thuc', tone: 'warn' as const }] : []),
   ])
   const live = db.orders.filter((o) => o.status !== 'canceled' && o.status !== 'completed' && o.status !== 'awaiting_deposit')
-  const acts = db.orders.flatMap((o) => o.events.filter((e) => !e.internal).map((e) => ({ ...e, code: o.code }))).sort((a, b) => b.t - a.t).slice(0, 6)
+  const acts = useMemo(() => db.orders.flatMap(order => order.events.filter(event => !event.internal).map(event => ({ ...event, code: order.code }))).sort((first, second) => second.t - first.t).slice(0, 6), [db.orders])
   const empty = db.orders.length === 0 && db.quotes.length === 0
 
   return (

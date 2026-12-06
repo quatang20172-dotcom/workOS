@@ -21,3 +21,15 @@ it('adds a staff mention to a reply and keeps the composer after failed sends', 
   expect(reply).toHaveBeenCalledWith(1, '@Long', ['s1'])
   expect(screen.getByLabelText(/Trả lời ghi chú/)).toHaveValue('@Long ')
 })
+
+it('marks externally selected canvas pins read and retries read failures without counting private AI replies', async () => {
+  const read = vi.fn().mockRejectedValueOnce(new Error('CAS conflict')).mockResolvedValue(undefined)
+  const threads = [{ id: 7, text: 'Canvas thread', replies: [{ id: 'r', text: 'Visible reply', from: 'owner', t: 1 }, { id: 'ai', text: 'Private', from: 'ai', t: 2 }] }]
+  const view = render(<ProofDiscussion threads={threads} active={null} onSelect={vi.fn()} onRead={read} />)
+  expect(read).not.toHaveBeenCalled()
+  view.rerender(<ProofDiscussion threads={threads} active={7} onSelect={vi.fn()} onRead={read} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('CAS conflict')
+  expect(read).toHaveBeenCalledWith(7, 1)
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại trạng thái đã đọc' }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+})

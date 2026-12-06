@@ -80,11 +80,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('Legacy hub routing', () => {
-  it('replaces the approval alias and preserves its selected order', () => {
+  it('replaces the approval alias and preserves its selected order', async () => {
     window.history.replaceState(null, '', '/#/admin/duyet/AIS-1')
     render(<App />)
     expect(window.location.hash).toBe('#/admin/hop-thu/duyet/AIS-1')
-    expect(screen.getByTestId('Approvals').textContent).toContain('AIS-1')
+    expect(screen.getByText('Đang tải…')).toBeVisible()
+    expect(screen.getByRole('searchbox')).toBeVisible()
+    expect((await screen.findByTestId('Approvals')).textContent).toContain('AIS-1')
     expect(screen.getByRole('link', { name: 'Kiểm tra chất lượng' }).getAttribute('aria-current')).toBe('page')
   })
   it('renders NoAccess for an explicit tab without permission', () => {
@@ -101,16 +103,16 @@ describe('Legacy hub routing', () => {
     state.db.orders = [{ code: 'AIS-1' }] as never
     window.history.replaceState(null, '', '/#/admin/viec/AIS-1')
     render(<App />)
-    expect(screen.getByTestId('JobDetail').textContent).toContain('AIS-1')
+    expect((await screen.findByTestId('JobDetail')).textContent).toContain('AIS-1')
     state.db.orders = orders
     window.location.hash = '/admin/khach-hang/customer'
     fireEvent(window, new HashChangeEvent('hashchange'))
-    await waitFor(() => expect(screen.getByTestId('Customers').textContent).toContain('customer'))
+    expect((await screen.findByTestId('Customers')).textContent).toContain('customer')
   })
   it('passes customer detail tabs through the hash route while keeping sidebar links', async () => {
     window.history.replaceState(null, '', '/#/admin/khach-hang/customer/credit')
     render(<App />)
-    expect(screen.getByTestId('Customers').textContent).toContain('"tab":"credit"')
+    expect((await screen.findByTestId('Customers')).textContent).toContain('"tab":"credit"')
     expect(screen.getByTestId('Customers').textContent).toContain('"selected":"customer"')
     expect(document.querySelector('a[href="#/admin/viec"]')).toBeTruthy()
     window.location.hash = '/admin/khach-hang/customer/thuong-hieu'
@@ -122,7 +124,7 @@ describe('Legacy hub routing', () => {
     window.history.replaceState(null, '', '/#/admin/viec')
     render(<App />)
     await waitFor(() => expect(window.location.hash).toBe('#/admin/viec/don-hang'))
-    expect(screen.getByTestId('AdminOrders')).toBeTruthy()
+    expect(await screen.findByTestId('AdminOrders')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Bảng việc' })).toBeNull()
   })
   it('clears search text when the route changes', async () => {
@@ -138,7 +140,7 @@ describe('Legacy hub routing', () => {
     state.db.session.admin = false
     window.history.replaceState(null, '', '/#/app/dat-viec')
     render(<App />)
-    expect(screen.getByTestId('NewWork')).toBeTruthy()
+    expect(await screen.findByTestId('NewWork')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Đặt việc mới' }).getAttribute('href')).toBe('#/app/dat-viec')
     window.location.hash = '/app/tai-khoan/goi-thang'
     fireEvent(window, new HashChangeEvent('hashchange'))
@@ -162,11 +164,11 @@ describe('B22 portal entry points', () => {
     expect(screen.queryByTestId('ModuleShopStaff')).toBeNull()
     expect(screen.queryByTestId('ModulePartners')).toBeNull()
   })
-  it('mounts the staff portal for a signed-in customer so the server can check membership', () => {
+  it('mounts the staff portal for a signed-in customer so the server can check membership', async () => {
     state.db.session.admin = false
     window.history.replaceState(null, '', '/#/nv')
     render(<App />)
-    expect(screen.getByTestId('ModuleShopStaff')).toBeTruthy()
+    expect(await screen.findByTestId('ModuleShopStaff')).toBeTruthy()
     expect(screen.queryByTestId('Login')).toBeNull()
   })
   it('opens registration with order intent from the landing CTA', () => {
@@ -177,11 +179,11 @@ describe('B22 portal entry points', () => {
     expect(screen.getByTestId('Login').textContent).toContain('"initialMode":"register"')
     expect(screen.getByTestId('Login').textContent).toContain('"orderIntent":true')
   })
-  it('keeps explicit onboarding even when the new account already has a name', () => {
+  it('keeps explicit onboarding even when the new account already has a name', async () => {
     state.db.session.admin = false
     window.history.replaceState(null, '', '/#/app/bat-dau/dat-viec')
     render(<App />)
-    expect(screen.getByTestId('Onboarding').textContent).toContain('"orderIntent":true')
+    expect((await screen.findByTestId('Onboarding')).textContent).toContain('"orderIntent":true')
     expect(screen.queryByTestId('Packages')).toBeNull()
   })
 })
@@ -208,24 +210,24 @@ describe('B25 public routes and customer order counts', () => {
     render(<App />)
     expect(screen.getByTestId('ResetPassword')).toBeTruthy()
   })
-  it('labels the account security tab "Bảo mật" and counts quotes on the matching hub tab', () => {
+  it('labels the account security tab "Bảo mật" and counts quotes on the matching hub tab', async () => {
     state.db.session.admin = false
     const quotes = state.db.quotes
     state.db.quotes = [{ code: 'BG-1', customer: 'customer', status: 'sent' }] as never
     window.history.replaceState(null, '', '/#/app/don-hang/don')
     render(<App />)
-    const tabs = screen.getByRole('navigation', { name: 'Các mục trong trang' })
+    const tabs = await screen.findByRole('navigation', { name: 'Các mục trong trang' }, { timeout: 15000 })
     expect(tabs.querySelector('a[href="#/app/don-hang/bao-gia"]')!.textContent).toContain('1')
     expect(tabs.querySelector('a[href="#/app/don-hang/don"]')!.textContent).toBe('Đơn')
     state.db.quotes = quotes
     cleanup()
     window.history.replaceState(null, '', '/#/app/tai-khoan/bao-mat')
     render(<App />)
-    const current = screen.getByRole('navigation', { name: 'Các mục trong trang' }).querySelector('a[aria-current="page"]')!
+    const current = (await screen.findByRole('navigation', { name: 'Các mục trong trang' }, { timeout: 15000 })).querySelector('a[aria-current="page"]')!
     expect(current.textContent).toBe('Bảo mật')
     expect(current.getAttribute('href')).toBe('#/ho-so/bao-mat')
-    expect(screen.getByTestId('PasswordPage')).toBeTruthy()
-  })
+    expect(await screen.findByTestId('PasswordPage')).toBeTruthy()
+  }, 30_000)
 })
 
 describe('B26 admin quotes, search and bell', () => {
@@ -246,7 +248,7 @@ describe('B26 admin quotes, search and bell', () => {
     window.history.replaceState(null, '', '/#/admin/san-xuat/viec')
     render(<App />)
     await waitFor(() => expect(window.location.hash).toBe('#/admin/viec/bang-viec'))
-    expect(screen.getByTestId('Jobs')).toBeTruthy()
+    expect(await screen.findByTestId('Jobs')).toBeTruthy()
   })
   it('shows derived admin notifications, marks them read and closes on Esc and navigation', async () => {
     render(<App />)

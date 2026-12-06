@@ -15,3 +15,11 @@ it('provides horizontal and vertical read-only SVG sequences with accessible ful
   expect(screen.getByRole('list').querySelectorAll('li')).toHaveLength(steps.length)
   expect(screen.queryByRole('button')).toBeNull()
 })
+
+it('contains the wide SVG in a keyboard-scrollable region with a visible hint', () => {
+  render(<WorkflowDiagram steps={defaultWorkflow().steps} />)
+  const region = screen.getByRole('region', { name: 'Sơ đồ cuộn ngang' })
+  expect(region).toHaveAttribute('tabindex', '0')
+  expect(region).toHaveClass('min-w-0', 'overflow-x-auto')
+  expect(screen.getByText('Bạn cuộn ngang để xem toàn bộ luồng.')).toBeInTheDocument()
+})

@@ -1,3 +1,4 @@
+import { ReplyAttachment } from './ReplyAttachment'
 import type { ReviewAttachment } from '@/workos/lib/review-attachment'
 import { DiscussionSurface } from './DiscussionSurface'
 import { useEffect, useRef, useState } from 'react'
@@ -11,18 +12,23 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
   threads: DiscussionThread[]; active?: number | null; onSelect: (id: number) => void
   onReply?: (id: number, text: string, mentions?: string[], attachmentId?: string) => Promise<void>; onStatus?: (id: number, status: 'open' | 'resolved') => Promise<void>
   onUpload?: (file: File) => Promise<ReviewAttachment>
-  onAttachment?: (thread: number, id: string) => Promise<{ url: string }>
+  onAttachment?: (thread: number, id: string) => Promise<{ url: string; size?: number }>
   onRead?: (id: number, count: number) => Promise<void>
   onWorkflowStatus?: (id: number, status: 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved') => Promise<void>
   participants?: { id: string; name: string }[]; busy?: boolean; children?: React.ReactNode
 }) {
   const [attachment, setAttachment] = useState<ReviewAttachment | null>(null)
-  const [preview, setPreview] = useState('')
+  const [surfaceVisible, setSurfaceVisible] = useState(false)
+  const readAction = useRef(onRead)
+  readAction.current = onRead
+  const lastRead = useRef('')
+  const [readRetry, setReadRetry] = useState(0)
   const [filter, setFilter] = useState<'all' | 'open' | 'resolved'>('all')
   const [reply, setReply] = useState('')
   const [mentioned, setMentioned] = useState<string[]>([])
   const [mention, setMention] = useState('')
   const [error, setError] = useState('')
+  const [readError, setReadError] = useState('')
   const [saving, setSaving] = useState(false)
   const [open, setOpen] = useState(true)
   const seen = useRef(new Map(threads.map(t => [t.id, t.replies?.length ?? 0])))
@@ -30,28 +36,38 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
   const unread = threads.reduce((n, t) => n + (t.unread ?? Math.max(0, (t.replies?.length ?? 0) - (seen.current.get(t.id) ?? 0))), 0)
   const selected = threads.find(t => t.id === active)
   const visible = threads.filter(t => matchesThreadFilter(t.status, filter))
-  useEffect(() => { setReply(''); setAttachment(null); setMentioned([]); setError('') }, [active])
-  useEffect(() => { if (selected && open) { seen.current.set(selected.id, selected.replies?.length ?? 0); setSeenVersion(n => n + 1) } }, [active, selected?.replies?.length, open])
-  async function selectThread(t: DiscussionThread) {
-    onSelect(t.id)
-    seen.current.set(t.id, t.replies?.length ?? 0); setSeenVersion(n => n + 1)
-    if (onRead) await perform(() => onRead(t.id, (t.replies ?? []).filter(r => r.from !== 'ai').length))
-  }
+  useEffect(() => { setReply(''); setAttachment(null); setMentioned([]); setError(''); setReadError(''); if (active != null) { setOpen(true); setFilter('all') } }, [active])
+  const displayed = (selected?.replies ?? []).filter(r => r.from !== 'ai').length
+  useEffect(() => {
+    if (!selected || !matchesThreadFilter(selected.status, filter) || !open || !surfaceVisible) return
+    const marker = `${selected.id}:${displayed}`
+    if (lastRead.current === marker) return
+    lastRead.current = marker
+    seen.current.set(selected.id, selected.replies?.length ?? 0); setSeenVersion(n => n + 1)
+    let current = true
+    void readAction.current?.(selected.id, displayed).then(() => { if (current) setReadError('') }).catch(e => {
+      if (!current) return
+      lastRead.current = ''
+      setReadError(e instanceof Error ? e.message : 'Không lưu được trạng thái đã đọc.')
+    })
+    return () => { current = false; if (lastRead.current === marker) lastRead.current = '' }
+  }, [active, displayed, open, surfaceVisible, readRetry, filter])
+  function selectThread(t: DiscussionThread) { onSelect(t.id); setReadRetry(n => n + 1) }
   async function perform(action: () => Promise<void>) {
     setSaving(true); setError('')
     try { await action() } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được. Bạn thử lại.') } finally { setSaving(false) }
   }
-  return <DiscussionSurface><section className="min-w-0 border border-line rounded-r2 bg-white" aria-label="Trao đổi">
+  return <DiscussionSurface revealKey={active} onVisibilityChange={setSurfaceVisible}><section className="min-w-0 border border-line rounded-r2 bg-white" aria-label="Trao đổi">
     <button type="button" className={`${control} w-full flex items-center justify-between border-0`} aria-expanded={open} onClick={() => setOpen(v => !v)}><span>Trao đổi · {threads.length} ghi chú</span><span aria-live="polite">{unread > 0 ? `${unread} trả lời chưa đọc` : ''}{open ? ' ▾' : ' ▴'}</span></button>
     {open && <div className="grid gap-3 p-3 max-md:max-h-[65dvh] max-md:overflow-auto max-md:overscroll-contain">
       <div role="group" aria-label="Lọc trao đổi" className="flex flex-wrap gap-2">{(['all', 'open', 'resolved'] as const).map(f => <button type="button" key={f} className={control} aria-pressed={filter === f} onClick={() => setFilter(f)}>{{ all: 'Tất cả', open: 'Đang mở', resolved: 'Đã xử lý' }[f]}</button>)}</div>
       {!visible.length && <p className="text-sm text-ink-3">Chưa có ghi chú trong bộ lọc này.</p>}
       <ol className="grid gap-2">{visible.map(t => <li key={t.id} className={`border rounded-r p-3 grid gap-2 break-words ${t.id === active ? 'border-accent' : 'border-line'}`}>
         <button type="button" className={`${control} text-left flex flex-wrap gap-2 items-center`} onClick={() => void selectThread(t)} aria-pressed={active === t.id}>#{threads.indexOf(t) + 1}{t.unread ? ` · ${t.unread} chưa đọc` : ''} · {t.assetLabel ?? 'Bản nháp'} <span className="ml-auto text-xs">{({ open: 'Mới', in_progress: 'Đang xử lý', fixed: 'Đã sửa', confirming: 'Chờ xác nhận', resolved: 'Đã xử lý' } as Record<string, string>)[t.status ?? 'open']}</span></button>
-        <p className="text-sm whitespace-pre-wrap">{t.text}</p>
+        <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{t.text}</p>
         {t.proof?.pageUrl && <p className="text-xs break-all">{t.proof.pageUrl} · {t.proof.preset} · cuộn {t.proof.scrollY}px</p>}
         {t.proof?.attachment && <a href={t.proof.attachment} target="_blank" rel="noreferrer" className={control}>Xem ảnh đính kèm</a>}
-        <ol aria-live="polite" aria-relevant="additions text" className="grid gap-2 pl-3 border-l border-line">{t.replies?.map(r => <li key={r.id} className="text-sm whitespace-pre-wrap"><b>{r.from === 'ai' ? 'AI · Chỉ nhân sự xem' : r.from === 'owner' ? 'Studio' : 'Bạn / người duyệt'}</b><p>{r.text}</p>{r.attachment && onAttachment && <button type="button" className={control} onClick={() => void perform(async () => { const result = await onAttachment(t.id, r.attachment!.id); setPreview(result.url) })}>Xem tệp: {r.attachment.name}</button>}</li>)}</ol>
+        <ol aria-live="polite" aria-relevant="additions text" className="grid gap-2 pl-3 border-l border-line">{t.replies?.map(r => <li key={r.id} className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"><b>{r.from === 'ai' ? 'AI · Chỉ nhân sự xem' : r.from === 'owner' ? 'Studio' : 'Bạn / người duyệt'}</b><p>{r.text}</p>{r.attachment && onAttachment && <ReplyAttachment attachment={r.attachment} load={() => onAttachment(t.id, r.attachment!.id)} />}</li>)}</ol>
         {onWorkflowStatus && <label className="grid gap-1 text-sm">Trạng thái<select className={control} disabled={saving || busy} value={t.status ?? 'open'} onChange={e => { const status = e.target.value as 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'; void perform(() => onWorkflowStatus(t.id, status)) }}>{Object.entries({ open: 'Mới', in_progress: 'Đang xử lý', fixed: 'Đã sửa', confirming: 'Chờ xác nhận', resolved: 'Đã xử lý' }).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
         {onStatus && <button type="button" className={control} disabled={saving || busy} onClick={() => void perform(() => onStatus(t.id, t.status === 'resolved' ? 'open' : 'resolved'))}>{t.status === 'resolved' ? 'Mở lại' : 'Đã xử lý'}</button>}
       </li>)}</ol>
@@ -62,7 +78,7 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
         {attachment && <button type="button" className={control} onClick={() => setAttachment(null)}>Bỏ tệp: {attachment.name}</button>}
         <button type="submit" className={control} disabled={saving || busy || !reply.trim()}>{saving ? 'Đang gửi…' : 'Gửi trả lời'}</button>
       </form>}
-      {preview && <a href={preview} target="_blank" rel="noreferrer" className={control}>Mở tệp đã kiểm quyền (link 5 phút)</a>}{children}{error && <p role="alert" className="text-sm text-warn">{error}</p>}
+      {children}{error && <p role="alert" className="text-sm text-warn">{error}</p>}{readError && <div role="alert" className="text-sm text-warn">{readError}<button type="button" className={control} onClick={() => { setReadError(''); setReadRetry(n => n + 1) }}>Thử lại trạng thái đã đọc</button></div>}
     </div>}
   </section></DiscussionSurface>
 }

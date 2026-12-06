@@ -1,9 +1,4 @@
-import Pipeline from './screens/admin/Pipeline'
-import { KnowledgeLibrary } from './components/KnowledgeLibrary'
-import Workflows from './screens/admin/Workflows'
-import Profile from './screens/Profile'
 import ProfileMenu from './components/ProfileMenu'
-import PublicReview from './screens/PublicReview'
 import { Toaster } from 'sonner'
 import { SettingsLayout } from './components/SettingsLayout'
 import { MobileMoreSheet } from './components/MobileMoreSheet'
@@ -12,55 +7,68 @@ import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE
 import { findService } from './lib/catalog'
 import { getResourceStorefront } from '@/workos/actions/resources'
 import { getModules } from '@/workos/actions/modules'
-import NewWork from './screens/client/NewWork'
 import PendingWork, { usePendingWork } from './components/PendingWork'
-import BrandKits from './screens/client/BrandKits'
-import ModuleShopStaff from './screens/ModuleShopStaff'
-import ModuleAgentConsole from './screens/ModuleAgentConsole'
-import ShopInvoices from './screens/ShopInvoices'
 import { logoutAppUser } from '@/workos/actions/appAuth'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { navigate, useRoute } from './router'
 import { canStaff, StoreProvider, useMine, useStore } from './store'
 import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
 import { Btn, Page, HubPage, CountBadge, Icon, when } from './ui'
 import Landing from './screens/Landing'
 import Legal from './screens/Legal'
-import Dashboard from './screens/client/Dashboard'
-import Chat from './screens/client/Chat'
-import Quotes from './screens/client/Quotes'
-import QuoteDetail from './screens/client/QuoteDetail'
-import Payment from './screens/client/Payment'
-import Orders from './screens/client/Orders'
-import OrderDetail from './screens/client/OrderDetail'
-import AdminDashboard from './screens/admin/AdminDashboard'
-import Approvals from './screens/admin/Approvals'
-import Jobs from './screens/admin/Jobs'
-import JobDetail from './screens/admin/JobDetail'
-import { WorkRequests } from './components/WorkRequests'
-import Inbox from './screens/admin/Inbox'
-import AdminOrders from './screens/admin/AdminOrders'
-import AdminQuotes from './screens/admin/AdminQuotes'
 import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead, ADMIN_NOTIFICATION_HINT, notificationBellLabel } from './lib/admin-notifs'
 import { quoteSearchText, quoteStatusLabel } from './lib/quote-status'
-import Customers from './screens/admin/Customers'
-import Finance from './screens/admin/Finance'
-import Services from './screens/admin/Services'
-import ResourceProducts from './screens/admin/ResourceProducts'
-import Settings from './screens/admin/Settings'
 import Login from './screens/Login'
 import ResetPassword, { isPasswordRecoveryUrl } from './screens/ResetPassword'
-import Onboarding from './screens/client/Onboarding'
-import Plans from './screens/client/Plans'
-import Account from './screens/client/Account'
-import SpecialistHome from './screens/admin/SpecialistHome'
-import Team from './screens/admin/Team'
-import Reports from './screens/admin/Reports'
-import Resources from './screens/Resources'
-import ModuleAgents from './screens/admin/ModuleAgents'
-import ModuleSales from './screens/ModuleSales'
-import ModulePartners from './screens/ModulePartners'
-import ModuleWidget from './screens/ModuleWidget'
+
+const Pipeline = lazy(() => import('./screens/admin/Pipeline'))
+const Workflows = lazy(() => import('./screens/admin/Workflows'))
+const Profile = lazy(() => import('./screens/Profile'))
+const PublicReview = lazy(() => import('./screens/PublicReview'))
+const NewWork = lazy(() => import('./screens/client/NewWork'))
+const BrandKits = lazy(() => import('./screens/client/BrandKits'))
+const ModuleShopStaff = lazy(() => import('./screens/ModuleShopStaff'))
+const ModuleAgentConsole = lazy(() => import('./screens/ModuleAgentConsole'))
+const ShopInvoices = lazy(() => import('./screens/ShopInvoices'))
+const Dashboard = lazy(() => import('./screens/client/Dashboard'))
+const Chat = lazy(() => import('./screens/client/Chat'))
+const Quotes = lazy(() => import('./screens/client/Quotes'))
+const QuoteDetail = lazy(() => import('./screens/client/QuoteDetail'))
+const Payment = lazy(() => import('./screens/client/Payment'))
+const Orders = lazy(() => import('./screens/client/Orders'))
+const OrderDetail = lazy(() => import('./screens/client/OrderDetail'))
+const AdminDashboard = lazy(() => import('./screens/admin/AdminDashboard'))
+const Approvals = lazy(() => import('./screens/admin/Approvals'))
+const Jobs = lazy(() => import('./screens/admin/Jobs'))
+const JobDetail = lazy(() => import('./screens/admin/JobDetail'))
+const Inbox = lazy(() => import('./screens/admin/Inbox'))
+const AdminOrders = lazy(() => import('./screens/admin/AdminOrders'))
+const AdminQuotes = lazy(() => import('./screens/admin/AdminQuotes'))
+const Customers = lazy(() => import('./screens/admin/Customers'))
+const Finance = lazy(() => import('./screens/admin/Finance'))
+const Services = lazy(() => import('./screens/admin/Services'))
+const ResourceProducts = lazy(() => import('./screens/admin/ResourceProducts'))
+const Settings = lazy(() => import('./screens/admin/Settings'))
+const Onboarding = lazy(() => import('./screens/client/Onboarding'))
+const Plans = lazy(() => import('./screens/client/Plans'))
+const Account = lazy(() => import('./screens/client/Account'))
+const SpecialistHome = lazy(() => import('./screens/admin/SpecialistHome'))
+const Team = lazy(() => import('./screens/admin/Team'))
+const Reports = lazy(() => import('./screens/admin/Reports'))
+const Resources = lazy(() => import('./screens/Resources'))
+const ModuleAgents = lazy(() => import('./screens/admin/ModuleAgents'))
+const ModuleSales = lazy(() => import('./screens/ModuleSales'))
+const ModulePartners = lazy(() => import('./screens/ModulePartners'))
+const ModuleWidget = lazy(() => import('./screens/ModuleWidget'))
+const KnowledgeLibrary = lazy(() => import('./components/KnowledgeLibrary').then(module => ({ default: module.KnowledgeLibrary })))
+const WorkRequests = lazy(() => import('./components/WorkRequests').then(module => ({ default: module.WorkRequests })))
+
+function ScreenFallback() {
+  return <div role="status" className="grid gap-3 p-6 text-sm text-ink-3">
+    Đang tải…
+    <div aria-hidden="true" className="h-16 w-full rounded-r bg-line motion-safe:animate-pulse" />
+  </div>
+}
 
 const staffOf = (db: { staff: { id: string; name: string; role: keyof typeof ROLE_LABELS }[]; session: { member?: string; staff: keyof typeof ROLE_LABELS } }) => {
   const m = db.staff.find((x) => x.id === db.session.member) ?? db.staff.find((x) => x.role === db.session.staff)
@@ -89,6 +97,10 @@ function PublicNotFound() {
 }
 
 export function Router() {
+  return <Suspense fallback={<ScreenFallback />}><RouteContent /></Suspense>
+}
+
+function RouteContent() {
   const r = useRoute()
   const { db } = useStore()
   useEffect(() => { document.documentElement.lang = 'vi' }, [])
@@ -291,7 +303,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
             <Bell admin={admin} />
           </div>
         </header>
-        <main className={`flex-1 ${flush ? '' : 'max-md:pb-24'}`}>{children}</main>
+        <main className={`flex-1 ${flush ? '' : 'max-md:pb-24'}`}><Suspense fallback={<ScreenFallback />}>{children}</Suspense></main>
       </div>
 
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 grid bg-white border-t border-line px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]" aria-label="Điều hướng chính" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>

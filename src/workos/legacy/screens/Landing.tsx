@@ -241,7 +241,7 @@ export default function Landing() {
           <span className="grid size-8 place-items-center rounded-full bg-studio-lime text-studio-dark">
             <Icon name="spark" size={17} />
           </span>
-          <span>AI Studio</span>
+          <span className="whitespace-nowrap">AI Studio</span>
         </a>
         <nav aria-label={language === 'vi' ? 'Mục trang' : 'Page sections'} className="ml-8 flex gap-7 text-xs text-studio-muted max-lg:hidden">
           {navItems.map(([id, label]) => (
@@ -252,9 +252,9 @@ export default function Landing() {
           {hasResources && <a href="#/tai-nguyen" className="transition-colors hover:text-studio-paper">{t.resources}</a>}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex rounded-full border border-white/15 p-0.5 text-[11px]" role="group" aria-label="Language">
+          <div className="flex rounded-full border border-white/15 p-0.5 text-[11px]" role="group" aria-label={language === 'vi' ? 'Ngôn ngữ' : 'Language'}>
             {(['vi', 'en'] as const).map((item) => (
-              <button key={item} type="button" onClick={() => setLanguage(item)} aria-pressed={language === item} className={`min-h-8 rounded-full px-2.5 uppercase transition-colors ${language === item ? 'bg-studio-paper text-studio-dark' : 'text-studio-muted hover:text-white'}`}>
+              <button key={item} type="button" onClick={() => setLanguage(item)} aria-pressed={language === item} className={`min-h-11 min-w-11 rounded-full px-2.5 uppercase transition-colors ${language === item ? 'bg-studio-paper text-studio-dark' : 'text-studio-muted hover:text-white'}`}>
                 {item}
               </button>
             ))}

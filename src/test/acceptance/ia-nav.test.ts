@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DB, Mine } from '@/workos/legacy/store'
 import type { StaffRole } from '@/workos/lib/staffPermissions'
@@ -54,6 +54,7 @@ async function visit(hash: string) {
   cleanup()
   window.history.replaceState(null, '', '/' + hash)
   await act(async () => { render(createElement(Router)) })
+  await waitFor(() => expect(document.querySelector('[role="status"].p-6 > .animate-pulse, [role="status"] > [class*="animate-pulse"]')).toBeNull(), { timeout: 15000 })
   expect(screen.queryByText('Không tìm thấy trang'), hash).toBeNull()
   expect(screen.queryByText('Bạn chưa được cấp quyền'), hash).toBeNull()
   expect(screen.getAllByRole('heading', { level: 1 }), hash).toHaveLength(1)
@@ -71,7 +72,7 @@ describe('IA navigation acceptance with real screens', () => {
     }
     const destinations = new Set([...menuFor(db), ...mobileTabsFor(db)].flatMap(item => [item.href, ...item.tabs.map(tab => `${item.href}/${tab.slug}`)]))
     for (const hash of destinations) await visit(hash)
-  })
+  }, 120_000)
 
   it('keeps unauthorized direct admin tabs blocked', async () => {
     fixture('finance')

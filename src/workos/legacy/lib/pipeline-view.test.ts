@@ -19,3 +19,9 @@ it('exports only supplied visible cards, quotes CSV and neutralizes spreadsheet 
   expect(csv).toContain('Yêu cầu mới')
   expect(csv.split('\n')).toHaveLength(2)
 })
+
+it.each(['=1', '+1', '-1', '@formula', ' \t=1', '\r@formula'])('neutralizes formula prefix %j in pipeline exports', value => {
+  const row = { ...card('a', null), code: value, brand: value, serviceName: value, groupLabel: value, assigneeName: value }
+  const csv = pipelineCsv([row])
+  expect(csv.split(`'${value}`)).toHaveLength(6)
+})

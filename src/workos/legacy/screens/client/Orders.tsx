@@ -26,9 +26,9 @@ export default function Orders() {
           <div className="flex-1 min-w-0">
             <Tabs value={f} onChange={setF} items={([['all', 'Tất cả'], ['action', 'Cần bạn'], ['running', 'Đang làm'], ['done', 'Hoàn tất'], ['canceled', 'Đã hủy']] as [F, string][]).map(([id, label]) => ({ id, label: <>{label} <span className="text-ink-3 font-normal">{db.orders.filter(match[id]).length}</span></> }))} />
           </div>
-          {db.orders.length > 10 && <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm theo mã đơn" aria-label="Tìm theo mã đơn" className="h-8 max-md:h-11 px-2.5 border border-line rounded-r text-[13px] outline-none focus:border-[#d4d4d4] w-56 max-sm:w-full mb-1.5" />}
+          {db.orders.length > 10 && <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm theo mã đơn" aria-label="Tìm theo mã đơn" className="h-8 max-md:h-11 px-2.5 border border-line rounded-r text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent w-56 max-sm:w-full mb-1.5" />}
         </div>
-        {list.length === 0 ? <Empty text={db.orders.length ? 'Không có đơn nào khớp bộ lọc.' : 'Chưa có đơn nào — chat với trợ lý để nhận báo giá trong 3 phút.'} cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở Trợ lý</a>} /> : <OrderTable orders={list} />}
+        {list.length === 0 ? <Empty text={db.orders.length ? 'Không có đơn nào khớp bộ lọc.' : 'Bạn chưa có đơn hàng. Hãy gửi yêu cầu cho trợ lý để nhận báo giá.'} cta={<a className="inline-flex items-center min-h-11 text-accent" href="#/app/chat">Mở trợ lý</a>} /> : <OrderTable orders={list} />}
       </div>
     </Page>
   )

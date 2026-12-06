@@ -51,3 +51,11 @@ it('rejects stale transitions before any dispatch or write', async () => {
   expect(m.runAgent).not.toHaveBeenCalled()
   expect(m.write).not.toHaveBeenCalled()
 })
+
+it('does not auto-start for an approver with agents.read but without work.manage', async () => {
+  m.currentUser.mockResolvedValue({ id: 'u', collection: 'users', role: 'specialist', permissions: ['work.read', 'approvals.manage', 'agents.read'] })
+  await commandOrderWorkflow({ code: 'AIS-1', command: 'advance', revision: 1 })
+  expect(m.runAgent).not.toHaveBeenCalled()
+  expect(run.currentStep).toBe('step-2')
+  expect(run.stepRuns.find(s => s.stepId === 'step-2')?.status).toBe('pending')
+})

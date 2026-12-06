@@ -220,9 +220,9 @@ export default function Login({ admin = false, portal, initialMode = 'login', or
                 : { kind: 'error', text: result.error })).catch(() => setResetState({ kind: 'error', text: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại sau ít phút.' }))
             }}>
               <p className="text-sm text-ink-2">Nhập email đăng nhập, Studio sẽ gửi liên kết để bạn tạo mật khẩu mới.</p>
-              <label htmlFor="reset-email" className="sr-only">Email đặt lại mật khẩu</label>
-              <input id="reset-email" type="email" inputMode="email" autoComplete="email" value={resetEmail} onChange={(e) => { setResetEmail(e.target.value); if (resetState.kind === 'error') setResetState({ kind: 'idle' }) }} placeholder="ban@example.com" className={field(resetState.kind === 'error')} />
-              {resetState.kind === 'error' && <p role="alert" className="text-[13px] text-red-600">{resetState.text}</p>}
+              <label htmlFor="reset-email" className="text-sm font-medium">Email đặt lại mật khẩu</label>
+              <input id="reset-email" type="email" inputMode="email" autoComplete="email" value={resetEmail} onChange={(e) => { setResetEmail(e.target.value); if (resetState.kind === 'error') setResetState({ kind: 'idle' }) }} placeholder="ban@example.com" aria-invalid={resetState.kind === 'error'} aria-describedby={resetState.kind === 'error' ? 'reset-email-error' : undefined} className={field(resetState.kind === 'error')} />
+              {resetState.kind === 'error' && <p id="reset-email-error" role="alert" className="text-[13px] text-red-700">{resetState.text}</p>}
               <Btn type="submit" kind="primary" disabled={resetState.kind === 'sending'}>{resetState.kind === 'sending' && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}{resetState.kind === 'sending' ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}</Btn>
             </form>}
             {support && <div className="grid gap-1 border-t border-line pt-3"><p className="text-[13px] text-ink-3">Cần hỗ trợ ngay? Liên hệ Studio:</p><p className="text-sm whitespace-pre-wrap">{support}</p></div>}

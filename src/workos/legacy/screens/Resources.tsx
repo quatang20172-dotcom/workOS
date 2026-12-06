@@ -16,7 +16,7 @@ const typeCopy: Record<StorefrontProduct['type'], string> = {
 function Cover({ product }: { product: Pick<StorefrontProduct, 'name' | 'type' | 'cover'> }) {
   return product.cover ? (
     <div className="relative aspect-[3/2] overflow-hidden bg-soft">
-      <img src={product.cover.url} alt={product.cover.alt} className="absolute inset-0 h-full w-full object-cover" />
+      <img src={product.cover.url} alt={product.cover.alt} width={product.cover.width} height={product.cover.height} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     </div>
   ) : (
     <div className="aspect-[3/2] grid place-items-center bg-soft text-ink-3">

@@ -42,6 +42,7 @@ describe('Vietnamese customer copy', () => {
   const paths = [
     ...files(join(root, 'screens/client')), ...files(join(root, 'components')),
     ...['Resources', 'Login', 'ModuleSales', 'ModuleWidget'].map(name => join(root, `screens/${name}.tsx`)),
+    ...['Landing', 'Legal', 'Profile', 'ModuleShopStaff', 'admin/Settings', 'admin/Team'].map(name => join(root, `screens/${name}.tsx`)),
     join(root, 'App.tsx'), join(root, 'lib/catalog.ts'), join(root, 'lib/intake.ts'),
   ]
   it.each(paths)('does not expose banned copy in %s', path => {

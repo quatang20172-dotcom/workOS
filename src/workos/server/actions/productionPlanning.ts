@@ -21,12 +21,14 @@ export async function getProductionPlanning(code?: string): Promise<ProductionPl
   const payload = await getPayloadClient()
   const rows = async (collection: string): Promise<PlanningRow[]> =>
     (await payload.find({ collection, overrideAccess: true, depth: 0, limit: 0 })).docs
-  const global = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })
+  const [global, services, people, orders, payments] = await Promise.all([
+    payload.findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 }),
+    rows('services'),
+    rows('users'),
+    canRead ? rows('orders') : [],
+    canRead ? rows('payments') : [],
+  ])
   const settings = productionSettings(global.productionPlanning)
-  const services = await rows('services')
-  const people = canRead || canConfigure ? await rows('users') : []
-  const orders = canRead ? await rows('orders') : []
-  const payments = canRead ? await rows('payments') : []
   const now = Date.now()
   const staff = calculateLoads(people, orders, services, settings, now)
   const selected = code ? orders.find(o => o.code === code) : undefined

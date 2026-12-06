@@ -1,3 +1,5 @@
+import { useChatViewport } from '../../lib/useChatViewport'
+import { ChatQuickReplies } from '../../components/ChatQuickReplies'
 import { ReviewUnread } from '../../components/ReviewUnread'
 import { MessageDay } from '../../components/MessageDay'
 import { Fragment } from 'react'
@@ -27,6 +29,10 @@ export default function Inbox({ selected, selectedWork }: { selected?: string; s
 
 function ConversationInbox({ selected, selectedWork }: { selected?: string; selectedWork?: string }) {
   const { db, hydrateInbox, ownerSend, setTakeover, readThread } = useStore()
+  const viewportStyle = useChatViewport()
+  const [reload, setReload] = useState(0)
+  const [sendError, setSendError] = useState('')
+  const [sending, setSending] = useState(false)
   const [f, setF] = useState<F>('all')
   const [draft, setDraft] = useState('')
   const [quoting, setQuoting] = useState(false)
@@ -56,20 +62,27 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
     void refresh()
     const timer = setInterval(refresh, 10_000)
     return () => { active = false; clearInterval(timer) }
-  }, [])
+  }, [reload])
 
   const lastClient = th && [...th.messages].reverse().find((m) => m.from === 'me')
   const suggestion = !lastClient ? '' : /lịch|google|tích hợp/i.test(lastClient.text) ? 'Studio hỗ trợ bạn. Form đặt lịch có thể đồng bộ Google Calendar, Studio thêm vào phạm vi mà không tính phí.'
     : /hộp|bao bì/i.test(lastClient.text) ? 'Dạ có ạ, em đã nhắn Mai làm thêm bản áp lên hộp bánh trong bộ nhận diện.'
     : 'Studio đã nhận, Studio sẽ kiểm tra và phản hồi bạn.'
-  const send = () => { if (!th || !draft.trim()) return; if (!th.takeover) setTakeover(th.id, true); ownerSend(th.id, draft.trim()); setDraft('') }
+  const send = async () => {
+    if (!th || !draft.trim() || sending) return
+    setSending(true); setSendError('')
+    const text = draft
+    try { await ownerSend(th.id, text.trim()); setDraft(current => current === text ? '' : current) }
+    catch (e) { setSendError(e instanceof Error ? e.message : 'Không gửi được tin nhắn. Bạn thử lại.') }
+    finally { setSending(false) }
+  }
 
   return (
-    <div className={`grid ${th ? 'grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1'} max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
+    <div style={viewportStyle} className={`grid ${th ? 'grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1'} max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
       <aside className={`border-r border-line flex flex-col min-h-0 ${th ? 'max-md:hidden' : ''}`}>
         <div className="px-4 pt-4 pb-2 grid gap-2.5">
           <ReviewUnread /><h2 className="text-sm">Hội thoại{(() => { const unread = db.threads.reduce((n, t) => n + t.unread, 0); return unread ? <span className="text-xs text-ink-3 font-normal">{` · ${unread} chưa đọc`}</span> : null })()}</h2>
-          {syncError && <p role="alert" className="text-xs text-warn">{syncError}</p>}
+          {syncError && <div role="alert" className="text-xs text-warn">{syncError}<button type="button" className="min-h-11 px-3 underline" onClick={() => setReload(n => n + 1)}>Thử tải lại</button></div>}
           <div className="flex gap-1 flex-wrap">
             {([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên trả lời'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (
               <button key={id} type="button" aria-pressed={f === id} onClick={() => setF(id)} className={`min-h-11 px-2.5 rounded-r text-xs ${f === id ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l}</button>
@@ -117,12 +130,15 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
             <div ref={end} />
           </div>
           <div className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-white p-4 pb-[max(16px,env(safe-area-inset-bottom))] grid gap-2">
+            <ChatQuickReplies onChoose={setDraft} />
+            {sendError && <div role="alert" className="text-sm text-warn">{sendError}<button type="button" className="min-h-11 px-3 underline" disabled={sending} onClick={() => void send()}>Thử gửi lại</button></div>}
+            {!th.messages.length && <p className="text-sm text-ink-3">Chưa có tin nhắn. Bạn có thể bắt đầu trao đổi bên dưới.</p>}
             {suggestion && lastClient && last(th).from === 'me' && (
               <button type="button" onClick={() => setDraft(suggestion)} className="text-left text-[13px] border border-dashed border-line rounded-r2 px-3 py-2 hover:bg-side flex gap-2"><Icon name="spark" size={14} className="text-accent mt-0.5" /><span><span className="text-xs text-ink-3 block">Gợi ý trả lời (AI soạn, bạn sửa trước khi gửi)</span>{suggestion}</span></button>
             )}
             <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
               <textarea aria-label="Tin nhắn trả lời khách" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
-              <Btn kind="primary" type="submit" disabled={!draft.trim()}><Icon name="send" size={14} /> Gửi</Btn>
+              <Btn kind="primary" type="submit" disabled={!draft.trim() || sending}><Icon name="send" size={14} /> Gửi</Btn>
             </form>
           </div>
         </section>

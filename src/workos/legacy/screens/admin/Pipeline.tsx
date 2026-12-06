@@ -122,12 +122,13 @@ export default function Pipeline({ production = false }: { production?: boolean 
     {mode === 'list' && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visible.map(renderCard)}</div>}
     {mode === 'calendar' && <section aria-label="Lịch theo hạn, giờ Việt Nam" className="grid gap-4">{pipelineCalendar(visible).map(([day, list]) => <section key={day} className="grid gap-2"><h2 className="text-sm">{day}</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.map(renderCard)}</div></section>)}</section>}
     {mode === 'board' && <>
-    <div aria-label="Chọn giai đoạn" className="flex gap-2 overflow-x-auto pb-2 md:hidden">
+    <p className="text-xs text-ink-3 md:hidden">Bạn vuốt ngang để xem các giai đoạn.</p>
+    <div aria-label="Chọn giai đoạn" tabIndex={0} className="min-w-0 flex gap-2 overflow-x-auto pb-2 md:hidden">
       <Btn aria-pressed={!filters.stage} onClick={() => filter({ stage: '' })}>Tất cả</Btn>
       {groups.map(group => <Btn key={group.id} className="shrink-0" aria-pressed={filters.stage === group.id} onClick={() => filter({ stage: group.id })}>{group.label} ({cards.filter(card => groupOf(card) === group.id).length}) · {vnd(cards.filter(card => groupOf(card) === group.id).reduce((sum, card) => sum + card.value, 0))}</Btn>)}
     </div>
     <div className="grid gap-3 md:hidden">{cards.filter(card => !filters.stage || groupOf(card) === filters.stage).map(renderCard)}</div>
-    <div className="hidden md:grid md:grid-flow-col md:auto-cols-[minmax(250px,1fr)] gap-3 overflow-x-auto pb-3 items-start">
+    <div aria-label="Bảng giai đoạn" tabIndex={0} className="min-w-0 hidden md:grid md:grid-flow-col md:auto-cols-[minmax(250px,1fr)] gap-3 overflow-x-auto pb-3 items-start">
       {groups.filter(g => !filters.stage || g.id === filters.stage).map(group => {
         const list = cards.filter(card => groupOf(card) === group.id)
         return <section key={group.id} className="grid gap-2 p-2 border border-line bg-side rounded-r min-w-0"><h2 className="text-sm px-1 break-words">{group.label} · {list.length}</h2><p className="text-xs px-1 tabular-nums">{vnd(list.reduce((sum, card) => sum + card.value, 0))}</p>{list.map(renderCard)}{!list.length && <p className="text-xs text-ink-3 p-3">Chưa có mục ở giai đoạn này.</p>}</section>
@@ -143,7 +144,7 @@ export default function Pipeline({ production = false }: { production?: boolean 
       {selection.command === 'retry' && <p className="text-sm">Thao tác đưa bước về chờ. Bạn bấm Bắt đầu để chạy lại.</p>}
       {selection.command === 'reject' && <label className="grid gap-1 text-sm mt-3">Lý do sửa<textarea className={control} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} /></label>}
       {error && <p role="alert" className="text-warn">{error}</p>}
-      <div className="flex gap-2 justify-end mt-4"><Btn disabled={busy} onClick={() => setSelection(null)}>Giữ nguyên</Btn><Btn kind="primary" disabled={busy || selection.command === 'reject' && !reason.trim()} onClick={() => void perform()}>{busy ? 'Đang xử lý…' : `Xác nhận ${commandLabels[selection.command].toLocaleLowerCase('vi')}`}</Btn></div>
+      <div className="flex flex-wrap gap-2 justify-end mt-4"><Btn disabled={busy} onClick={() => setSelection(null)}>Giữ nguyên</Btn><Btn kind="primary" disabled={busy || selection.command === 'reject' && !reason.trim()} onClick={() => void perform()}>{busy ? 'Đang xử lý…' : `Xác nhận ${commandLabels[selection.command].toLocaleLowerCase('vi')}`}</Btn></div>
     </Modal>}
   </Page>
 }

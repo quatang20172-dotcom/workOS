@@ -14,3 +14,11 @@ it('escapes customer text and exports only supplied filtered rows with numeric a
   expect(csv).not.toContain('AIS-2')
   expect(ordersCsv([], () => '', () => '', () => '').split('\r\n')).toHaveLength(1)
 })
+
+it.each(['=1+1', '+SUM(A1)', '-1+1', '@SUM(A1)', ' \t=1', '\r@formula', '\n+1'])('neutralizes formula prefix %j in every text column', value => {
+  const order = { code: value, customer: 'c', price: { total: 10 }, paid: 0, createdAt: 0 } as unknown as Order
+  const csv = ordersCsv([order], () => value, () => value, () => value)
+  expect(csv).toContain(`"'${value}"`)
+  expect(csv.split(`"'${value}"`)).toHaveLength(5)
+  expect(csv).toContain(',10,0,')
+})

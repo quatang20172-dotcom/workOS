@@ -77,3 +77,12 @@ it('shows business support fields and no specification codes or duplicate menu',
   expect(screen.queryByText('Quản lý & kết nối')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Đăng xuất' })).toBeNull()
 })
+
+it('describes the deposit field with its validation error', async () => {
+  render(<Settings section="bao-gia" />)
+  const deposit = await screen.findByRole('spinbutton', { name: 'Tỷ lệ cọc (%)' })
+  fireEvent.change(deposit, { target: { value: '10' } })
+  expect(deposit).toHaveAttribute('aria-invalid', 'true')
+  expect(deposit).toHaveAccessibleDescription(/Giá trị chưa hợp lệ/)
+  expect(screen.getByRole('button', { name: 'Lưu mục này' })).toBeDisabled()
+})

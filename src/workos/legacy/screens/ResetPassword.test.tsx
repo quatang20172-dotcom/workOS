@@ -75,3 +75,30 @@ it('shows a clear missing-link message when session lookup fails and no callback
   expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
   expect(auth.updateUser).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['/?reset=1#error_code=access_denied', 'không hợp lệ'],
+  ['/?reset=1&error_code=otp_expired#/dat-lai-mat-khau', 'hết hạn'],
+])('blocks invalid recovery URL %s even with an existing session', (url, message) => {
+  history.replaceState(null, '', url)
+  render(<ResetPassword />)
+  expect(screen.getByRole('alert')).toHaveTextContent(message)
+  expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull()
+  expect(auth.getSession).not.toHaveBeenCalled()
+  expect(auth.onAuthStateChange).not.toHaveBeenCalled()
+  expect(auth.updateUser).not.toHaveBeenCalled()
+})
+
+it('keeps the password visibility control named, pressed and touch sized', async () => {
+  render(<ResetPassword />)
+  const input = await screen.findByLabelText('Mật khẩu mới')
+  expect(input).toHaveClass('min-w-0', 'h-11')
+  const toggle = screen.getByRole('button', { name: 'Hiện mật khẩu' })
+  expect(toggle).toHaveClass('min-w-11', 'inset-y-0')
+  expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(toggle)
+  expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' })).toHaveAttribute('aria-pressed', 'true')
+  expect(input).toHaveAttribute('type', 'text')
+  expect(screen.getByLabelText('Nhập lại mật khẩu mới')).toHaveAttribute('type', 'text')
+  expect(auth.updateUser).not.toHaveBeenCalled()
+})

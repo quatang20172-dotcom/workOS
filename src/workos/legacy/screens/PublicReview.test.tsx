@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ getPublicReview: vi.fn(), decidePublicReview: vi.fn() }))
+const m = vi.hoisted(() => ({ getPublicReview: vi.fn(), decidePublicReview: vi.fn(), markPublicReviewThreadRead: vi.fn(), getPublicReviewReplyMediaUrl: vi.fn(), updatePublicReviewThread: vi.fn() }))
 vi.mock('@/workos/actions/reviewLinks', () => m)
 import PublicReview from './PublicReview'
 beforeEach(() => {
   sessionStorage.clear()
   vi.resetAllMocks()
   m.getPublicReview.mockResolvedValue({ expiresAt: Date.now() + 86400000, version: 1, remainingRevisions: 2, assets: [{ id: 'v1', label: 'Bản video', mimeType: 'video/mp4', url: '/preview', durationSec: 10 }] })
+  m.markPublicReviewThreadRead.mockResolvedValue({ ok: true })
   m.decidePublicReview.mockResolvedValue({ ok: true })
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -68,4 +69,35 @@ it('keeps decision actions after the inputs in normal flow while editing', async
   expect(footer.classList.contains('sticky')).toBe(false)
   expect(note.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Duyệt' })).toBeTruthy()
+})
+
+it('restores a guest draft and queued annotations after unmount/reload in the same tab', async () => {
+  const first = render(<PublicReview token="draft-reload" />)
+  await screen.findByLabelText('Tên người duyệt')
+  fireEvent.change(screen.getByLabelText('Tên người duyệt'), { target: { value: 'Long' } })
+  fireEvent.change(screen.getByLabelText('Ghi chú chung'), { target: { value: 'Giữ ghi chú chung' } })
+  fireEvent.change(screen.getByLabelText('Góp ý tại vị trí này'), { target: { value: 'Sửa phần cuối' } })
+  fireEvent.click(screen.getByRole('button', { name: /Thêm góp ý/ }))
+  first.unmount()
+  render(<PublicReview token="draft-reload" />)
+  expect(await screen.findByLabelText('Tên người duyệt')).toHaveValue('Long')
+  expect(screen.getByLabelText('Ghi chú chung')).toHaveValue('Giữ ghi chú chung')
+  expect(screen.getByText(/Sửa phần cuối/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }))
+  await screen.findByText(/Đã gửi quyết định/)
+  expect(sessionStorage.getItem('ais-public-review-draft:draft-reload')).toBeNull()
+})
+it('syncs the guest read position on selecting a thread and restores its badge from the server', async () => {
+  m.getPublicReview.mockResolvedValue({ expiresAt: Date.now() + 86400000, version: 1, remainingRevisions: 2, assets: [], threads: [{ id: 7, text: 'Ghi chú', assetId: '', unread: 1, replies: [{ id: 'r', from: 'owner', text: 'Đã sửa', t: 1 }] }] })
+  render(<PublicReview token="guest-read" />)
+  fireEvent.click(await screen.findByRole('button', { name: /#1.*1 chưa đọc/ }))
+  await waitFor(() => expect(m.markPublicReviewThreadRead).toHaveBeenCalledWith('guest-read', 7, 1))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /#1.*chưa đọc/ })).toBeNull())
+})
+
+it('marks a guest thread read when its pin is selected directly on the canvas', async () => {
+  m.getPublicReview.mockResolvedValue({ expiresAt: Date.now() + 86400000, version: 1, remainingRevisions: 2, assets: [{ id: 'img', label: 'Ảnh nháp', mimeType: 'image/png', url: '/image' }], threads: [{ id: 7, x: 50, y: 50, kind: 'pin', text: 'Đổi logo', assetId: 'img', unread: 1, replies: [{ id: 'r', from: 'owner', text: 'Đã sửa', t: 1 }] }] })
+  render(<PublicReview token="canvas-read" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Ghim 1: Đổi logo' }))
+  await waitFor(() => expect(m.markPublicReviewThreadRead).toHaveBeenCalledWith('canvas-read', 7, 1))
 })

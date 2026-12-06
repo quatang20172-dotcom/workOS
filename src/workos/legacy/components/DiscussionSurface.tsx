@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /** Native modal dialog provides inert background and keyboard focus containment. */
-export function DiscussionSurface({ children }: { children: ReactNode }) {
-  const [mobile, setMobile] = useState(false)
+export function DiscussionSurface({ children, onVisibilityChange, revealKey }: { children: ReactNode; onVisibilityChange?: (visible: boolean) => void; revealKey?: number | null }) {
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches)
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -35,6 +35,8 @@ export function DiscussionSurface({ children }: { children: ReactNode }) {
       trigger.current?.focus()
     }
   }, [mobile, open])
+  useEffect(() => { if (mobile && revealKey != null) setOpen(true) }, [mobile, revealKey])
+  useEffect(() => { onVisibilityChange?.(!mobile || open) }, [mobile, open, onVisibilityChange])
   if (!mobile) return <>{children}</>
   return <>
     <button ref={trigger} type="button" className="min-h-11 w-full border border-line rounded-r hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setOpen(true)}>Mở Trao đổi</button>
