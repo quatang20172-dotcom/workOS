@@ -109,7 +109,7 @@ export default function CreateBriefQuote({ onClose, serviceCode, onCreated, init
           const result = await persistQuote({ code: quoteCode, serviceCode: code, brand, ...(initialDraft && brandKit ? { brandKit } : {}), brief: form ? 'Brief theo dịch vụ' : legacy, ...(form ? { briefAnswers: cleanBriefAnswers(form, answers), briefFormVersion: form.version } : {}), options: [], rush: false })
           if (!result.ok) { setError(result.error); setReview(false); return }
           try { localStorage.removeItem(storageKey) } catch { /* Submission succeeded even if storage is unavailable. */ }
-          setDraft(false); await syncApp(); if (onCreated) onCreated(quoteCode); else { navigate(`/app/bao-gia/${quoteCode}`); onClose() }
+          setDraft(false); void syncApp().catch(() => undefined); if (onCreated) onCreated(quoteCode); else { navigate(`/app/bao-gia/${quoteCode}`); onClose() }
         } catch (e) { setError(e instanceof Error ? e.message : 'Không thể gửi yêu cầu.'); setReview(false) }
         finally { setBusy(false) }
       }}>{busy ? 'Đang gửi…' : review ? 'Gửi yêu cầu báo giá' : 'Xem lại'}</Btn>

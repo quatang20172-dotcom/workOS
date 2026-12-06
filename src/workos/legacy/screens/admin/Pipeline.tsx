@@ -107,7 +107,7 @@ export default function Pipeline({ production = false }: { production?: boolean 
   }
   return <Page max={1600}>
     <PageHead title={production ? 'Bảng theo dõi sản xuất' : 'Bảng theo dõi bán hàng'} sub={production ? 'Theo bước quy trình đang chạy; đơn chưa có quy trình dùng trạng thái công việc.' : 'Từ báo giá đến bàn giao. Báo giá đã tạo đơn chỉ tính một lần.'} end={<Btn disabled={loading || busy} onClick={() => setRefresh(n => n + 1)}>Làm mới</Btn>} />
-    <div role="status" className="text-sm">{notice || (loading && !data ? 'Đang tải bảng theo dõi…' : `${visible.length} mục`)}</div>
+    <div role="status" className="text-sm">{notice || (loading && !data ? 'Đang tải bảng theo dõi…' : !data ? '' : `${visible.length} mục`)}</div>
     {error && <p role="alert" className="text-warn">{error} <Btn onClick={() => setRefresh(n => n + 1)}>Tải lại</Btn></p>}
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
       <label className="grid gap-1 text-sm">Tìm kiếm<input name="pipeline-search" type="search" autoComplete="off" className={control} placeholder="Mã đơn, thương hiệu…" value={filters.search} onChange={e => filter({ search: e.target.value })} /></label>
@@ -136,7 +136,7 @@ export default function Pipeline({ production = false }: { production?: boolean 
       })}
     </div>
     </>}
-    {!loading && !visible.length && <p className="text-sm">Chưa có mục phù hợp. Bạn hãy bỏ bộ lọc hoặc mở báo giá để bắt đầu.</p>}
+    {!loading && data && !visible.length && <p className="text-sm">Chưa có mục phù hợp. Bạn có thể bỏ bộ lọc hoặc <a className="underline" href={production ? "#/admin/viec/bang-viec" : "#/admin/viec/bao-gia"}>{production ? 'mở bảng việc' : 'mở báo giá'}</a>.</p>}
     {!production && <p className="text-xs text-ink-3">Yêu cầu mới gồm công việc qua chat đang chờ tiếp nhận (cần quyền hội thoại và agent). Bản nháp yêu cầu chỉ hiện khi khách chủ động chia sẻ với Studio; bản nháp riêng vẫn nằm trên thiết bị của khách. Dấu ≈ là tuổi ước tính khi thiếu lịch sử chuyển giai đoạn.</p>}
     {draftCard && <Modal title="Bản nháp yêu cầu đã chia sẻ" onClose={() => setDraftCard(null)}><h2>{draftCard.brand} · {draftCard.serviceName}</h2><p className="text-sm text-ink-3">Yêu cầu chưa hoàn tất; chưa có báo giá hay cam kết sản xuất.</p><p className="text-sm whitespace-pre-wrap break-words">{draftCard.draftBrief}</p><Btn onClick={() => setDraftCard(null)}>Đóng bản nháp</Btn></Modal>}
     {selection && data && <Modal title={`Chuyển bước · ${selection.card.code}`} onClose={() => { if (!busy) setSelection(null) }}>

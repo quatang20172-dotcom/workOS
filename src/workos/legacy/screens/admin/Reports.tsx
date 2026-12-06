@@ -3,7 +3,7 @@ import FeedbackReport from '../../components/FeedbackReport'
 import { OperationsReport } from '../../components/OperationsReport'
 import { useState } from 'react'
 import { reportsCsv } from '../../lib/finance-report'
-import { CATALOG } from '../../lib/catalog'
+import { CATALOG, findService } from '../../lib/catalog'
 import { useStore } from '../../store'
 import { Btn, Icon, Page, PageHead, vnd } from '../../ui'
 
@@ -12,10 +12,14 @@ const COST_PCT: Record<string, number> = { logo: 0.08, post: 0.07, video: 0.16, 
 
 /** Service performance and operational reporting, without duplicate sales metrics. */
 export default function Reports() {
-  const { db } = useStore()
+  const { db, syncApp, appLoading, appLoadError } = useStore()
   const [period, setPeriod] = useState<7 | 30 | 90 | 0>(30)
   const since = period ? Date.now() - period * 86_400_000 : 0
-  const rows = CATALOG.map((s) => {
+  if (appLoadError) return <Page><PageHead title="Báo cáo" /><p role="alert">{appLoadError}</p><Btn onClick={() => void syncApp().catch(() => undefined)}>Thử tải lại</Btn></Page>
+  if (appLoading && !db.orders.length && !db.payments.length) return <Page><PageHead title="Báo cáo" /><p role="status">Đang tải báo cáo…</p></Page>
+  const serviceCodes = new Set([...CATALOG.map(service => service.code), ...db.orders.map(order => order.service)])
+  const rows = [...serviceCodes].map(code => {
+    const s = findService(code)
     const os = db.orders.filter((o) => o.service === s.code && o.createdAt >= since && o.status !== 'canceled' && o.status !== 'awaiting_deposit')
     const done = os.filter((o) => o.job === 'completed' || o.job === 'accepted')
     const dated = done.filter(o => o.completedAt !== undefined)

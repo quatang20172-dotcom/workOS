@@ -12,19 +12,19 @@ beforeEach(() => {
   m.test.mockResolvedValue({ processed: 1 }); m.save.mockResolvedValue({ ok: true }); m.retry.mockResolvedValue({ processed: 0 })
 })
 afterEach(cleanup)
-it('renders Vietnamese defaults and sends a test with no client-controlled recipient', async () => {
+it('renders defaults without offering a send on an unconfigured channel', async () => {
   render(<NotificationOutboxPanel />)
   const event = await screen.findByRole('group', { name: 'Báo giá đã gửi' })
   expect(within(event).getByRole('checkbox', { name: 'Zalo ZNS' })).not.toBeChecked()
   expect(screen.getByText(/Email: Chưa cấu hình/)).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi thử' }))
-  await waitFor(() => expect(m.test).toHaveBeenCalledWith({ event: 'quote_sent', channel: 'email' }))
+  expect(screen.queryByRole('button', { name: 'Gửi thử' })).toBeNull()
+  expect(m.test).not.toHaveBeenCalled()
 })
 it('saves the event/channel matrix with expected baseline', async () => {
   render(<NotificationOutboxPanel />)
   const group = await screen.findByRole('group', { name: 'Nhắc cọc (24 giờ)' })
   fireEvent.click(within(group).getByRole('checkbox', { name: 'Email' }))
-  expect(screen.getByRole('button', { name: 'Gửi thử' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Lưu kênh thông báo' })).toBeEnabled()
   fireEvent.click(screen.getByRole('button', { name: 'Lưu kênh thông báo' }))
   await waitFor(() => expect(m.save).toHaveBeenCalled())
   expect(m.save.mock.calls[0][0].settings.deposit_reminder.email).toBe(false)

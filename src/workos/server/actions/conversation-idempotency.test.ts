@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), create: vi.fn(), update: vi.fn(), notify: vi.fn() }))
+const mocks = vi.hoisted(() => ({ local: vi.fn(), rpc: vi.fn(), currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), create: vi.fn(), update: vi.fn(), notify: vi.fn() }))
+vi.mock('../local-backend.server', () => ({ isLocalBackendMode: mocks.local, getBackendAdmin: async () => ({ rpc: mocks.rpc }) }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: mocks.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => mocks }))
-vi.mock('@/workos/actions/resources', () => ({ recommendResourcesForChat: async () => [] }))
+vi.mock('./resources', () => ({ recommendResourcesForChat: async () => [] }))
 vi.mock('../notification-action-hooks.server', () => ({ recordNotificationEvents: mocks.notify }))
 import { APIError } from '../payload-lite'
 import { persistConversationTurn, persistStaffMessage } from './conversation'
@@ -14,6 +15,7 @@ let lostResponseFor: string | undefined
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mocks.local.mockReturnValue(true)
   Object.assign(rows, { conversations: [{ id: 'conversation', customer: 'customer' }], messages: [], quotes: [], services: [{ id: 'logo' }] })
   lostResponseFor = undefined
   mocks.currentUser.mockResolvedValue({ id: 'customer', collection: 'users', role: 'customer' })
@@ -76,4 +78,42 @@ it('returns the saved staff message after a response is lost', async () => {
   await expect(send()).resolves.toMatchObject({ ok: true, message: { id: rows.messages[0].id } })
   expect(rows.messages).toHaveLength(1)
   expect(mocks.update).toHaveBeenCalledTimes(1)
+})
+
+it('delegates Supabase writes to a single scoped RPC and returns the committed reply', async () => {
+  mocks.local.mockReturnValue(false)
+  const result = { ok: true, message: { id: 'saved', text: 'Original' }, assistantId: 'reply' }
+  mocks.rpc.mockResolvedValue({ data: result })
+  const turn = { clientText: 'Retry', assistantText: 'Response', clientMessageId: 'db-draft' }
+  await expect(persistConversationTurn(turn)).resolves.toEqual(result)
+  await expect(persistConversationTurn(turn)).resolves.toEqual(result)
+  expect(mocks.rpc).toHaveBeenCalledTimes(2)
+  const expected = { p_customer: 'customer', p_actor: 'customer', p_sender: 'client', p_send: expect.objectContaining({ draftId: 'db-draft', assistantText: 'Response', messageId: expect.stringMatching(/^[a-f0-9]{64}$/) }) }
+  expect(mocks.rpc).toHaveBeenCalledWith('workos_atomic_chat_send', expected)
+  expect(mocks.rpc.mock.calls[0]).toEqual(mocks.rpc.mock.calls[1])
+  expect(mocks.create).not.toHaveBeenCalled()
+  expect(mocks.update).not.toHaveBeenCalled()
+  expect(mocks.notify).not.toHaveBeenCalled()
+})
+
+it('does not fall back to separate writes when the Supabase transaction fails', async () => {
+  mocks.local.mockReturnValue(false)
+  mocks.rpc.mockResolvedValue({ error: { message: 'rollback' } })
+  await expect(persistConversationTurn({ clientText: 'Hello', clientMessageId: 'db-failure' })).rejects.toThrow('rollback')
+  expect(mocks.create).not.toHaveBeenCalled()
+  expect(mocks.update).not.toHaveBeenCalled()
+})
+
+it('prepares the trusted quote and its outbox rows without writing either before the RPC', async () => {
+  mocks.local.mockReturnValue(false)
+  mocks.findGlobal.mockResolvedValue({ smallOrder: 100, depositPct: 50, quoteTtlH: 24 })
+  rows.services = [{ id: 'logo', code: 'custom', active: true, basePrice: 1000, rushSurcharge: 150, includedRevisions: 2, options: [{ code: 'extra', label: 'Extra', price: 300 }] }]
+  mocks.rpc.mockResolvedValue({ data: { ok: true } })
+  await expect(persistConversationTurn({ clientText: 'Quote', clientMessageId: 'quote', quote: { serviceCode: 'custom', brand: 'Studio', brief: 'Design', options: ['extra'], rush: true } })).resolves.toEqual({ ok: true })
+  expect(mocks.rpc).toHaveBeenCalledWith('workos_atomic_chat_send', expect.objectContaining({ p_send: expect.objectContaining({
+    quote: expect.objectContaining({ customer: 'customer', total: 1450, depositAmount: 725, status: 'sent' }),
+    outbox: expect.arrayContaining([expect.objectContaining({ recipient: 'customer', event: 'quote_sent', channel: 'email' })]),
+  }) }))
+  expect(mocks.create).not.toHaveBeenCalled()
+  expect(mocks.notify).not.toHaveBeenCalled()
 })

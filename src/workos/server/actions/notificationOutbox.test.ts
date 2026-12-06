@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { notificationEvents, outboxSettingsSchema } from '@/workos/lib/notification-outbox'
-const m = vi.hoisted(() => ({ user: vi.fn(), find: vi.fn(), findByID: vi.fn(), updateGlobal: vi.fn(), enqueue: vi.fn(), settings: vi.fn(), process: vi.fn(), replace: vi.fn(), tick: vi.fn() }))
+const m = vi.hoisted(() => ({ user: vi.fn(), find: vi.fn(), findByID: vi.fn(), readSettings: vi.fn(), writeSettings: vi.fn(), enqueue: vi.fn(), settings: vi.fn(), process: vi.fn(), replace: vi.fn(), tick: vi.fn() }))
+vi.mock('../collections/settings-cas.server', () => ({ readStudioSettingsRaw: m.readSettings, writeStudioSettings: m.writeSettings }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.user } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 vi.mock('../notification-outbox.server', () => ({ enqueueCandidate: m.enqueue, outboxSettings: m.settings, processOutbox: m.process, replaceOutbox: m.replace, tickOutbox: m.tick, serializeOutbox: (work: () => Promise<unknown>) => work() }))
@@ -8,6 +9,7 @@ import { getNotificationOutbox, runNotificationOutbox, saveNotificationOutbox, r
 beforeEach(() => {
   vi.clearAllMocks(); m.user.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin', active: true })
   m.find.mockResolvedValue({ docs: [] })
+  m.readSettings.mockResolvedValue({})
   m.settings.mockResolvedValue(outboxSettingsSchema.parse({})); m.replace.mockResolvedValue(true)
 })
 it('rejects guests, customers, staff and inactive admins before work', async () => {
@@ -26,8 +28,8 @@ it('derives the test recipient from the authenticated admin', async () => {
 it('saves only parsed settings and rejects a stale baseline', async () => {
   const expected = outboxSettingsSchema.parse({}), settings = outboxSettingsSchema.parse({ quote_sent: { email: false } })
   await saveNotificationOutbox({ settings, expected })
-  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: false, data: { notificationOutbox: settings }, user: { id: 'admin', collection: 'users', role: 'admin', active: true } }))
-  m.settings.mockResolvedValue(settings)
+  expect(m.writeSettings).toHaveBeenCalledWith([{ section: 'notificationOutbox', expected: { notificationOutbox: null }, patch: { notificationOutbox: settings } }])
+  m.readSettings.mockResolvedValue({ notificationOutbox: settings })
   await expect(saveNotificationOutbox({ settings, expected })).rejects.toThrow('đã thay đổi')
 })
 it('preserves attempts and backoff on manual retry, rejects sent/uncertain/exhausted rows', async () => {

@@ -11,7 +11,7 @@ import { matches } from '../payload-lite'
 import { Quotes } from '../collections/Quotes'
 import { Orders } from '../collections/Orders'
 import { brandKitInput } from '@/workos/lib/brand-kit'
-import { persistQuote, acceptManagedQuote, persistStaffQuote, requoteManagedQuote } from './commerce'
+import { persistQuote, acceptManagedQuote, persistStaffQuote, rejectManagedQuote, requoteManagedQuote } from './commerce'
 import { runAgent, getModules, postPartnerOffer } from './modules'
 import { runWorkRequest } from './workforce'
 import { brandAgentInput } from '../collections/brand-execution.server'
@@ -119,4 +119,15 @@ it('links partner offers to readable orders and exposes guidance only after assi
 })
 it('preserves plain inputs for legacy orders with no brand', () => {
   expect(brandAgentInput('Legacy brief')).toBe('Legacy brief')
+})
+
+it('does not create an order or reject a sent quote past its deadline and can requote it', async () => {
+  await persistQuote(quoteInput)
+  docs.quotes[0].expiresAt = new Date(Date.now() - 1000).toISOString()
+  expect(await acceptManagedQuote(quoteInput.code)).toMatchObject({ ok: false })
+  expect(docs.orders).toBeUndefined()
+  expect(await rejectManagedQuote(quoteInput.code, 'No')).toMatchObject({ ok: false })
+  expect(docs.quotes[0].status).toBe('sent')
+  expect(await requoteManagedQuote(quoteInput.code)).toMatchObject({ ok: true })
+  expect(docs.quotes[1]).toMatchObject({ status: 'sent', briefAnswers: docs.quotes[0].briefAnswers })
 })

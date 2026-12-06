@@ -1,3 +1,5 @@
+import { readStudioSettingsRaw, writeStudioSettings } from './settings-cas.server'
+import { settingsFieldMutation } from './settings-cas'
 import { z } from 'zod'
 import { getPayloadClient } from '@/workos/lib/payload'
 import type { ProfileView } from '@/workos/lib/profile'
@@ -38,10 +40,10 @@ export async function saveOwnCapacity(value: number) {
   const actor = await profileActor()
   if (!['admin', 'manager', 'finance', 'specialist'].includes(actor.role)) throw new APIError('Chỉ nhân sự được cập nhật sức chứa.', 403)
   const capacity = z.number().int().min(1).max(100).parse(value)
-  const payload = await getPayloadClient()
-  const settings = productionSettings((await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })).productionPlanning)
+  const raw = await readStudioSettingsRaw()
+  const settings = productionSettings(raw.productionPlanning)
   settings.capacities[actor.id] = capacity
-  await payload.updateGlobal({ slug: 'studio-settings', data: { productionPlanning: settings }, overrideAccess: true, depth: 0 })
+  await writeStudioSettings([settingsFieldMutation(raw, 'productionPlanning', settings)])
   return { ok: true as const }
 }
 export async function uploadOwnAvatar(input: unknown) {

@@ -1,4 +1,5 @@
-import { chatQuoteId } from '../collections/chat-send'
+import { chatQuoteInput, type QuoteInput } from '../collections/chat-quote'
+import { effectiveQuoteStatus } from '../collections/quote-lifecycle'
 import { smePackage } from '@/workos/lib/sme-packages'
 
 
@@ -6,18 +7,6 @@ import type { User } from '@/workos/server/types'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
-
-type QuoteInput = {
-  code: string
-  serviceCode: string
-  brand: string
-  brandKit?: string
-  brief: string
-  briefAnswers?: Record<string, unknown>
-  briefFormVersion?: number
-  options: string[]
-  rush: boolean
-}
 
 const currentCustomer = async () => {
   const user = await appAuth.currentUser() as User | null
@@ -27,49 +16,13 @@ const currentCustomer = async () => {
 export async function persistQuote(input: QuoteInput): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentCustomer()
   if (!user) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
-  if (!input.code || !input.brand.trim() || input.brand.length > 160 || (!input.brief.trim() && !input.briefAnswers) || input.brief.length > 4000) {
-    return { ok: false, error: 'Thông tin báo giá không hợp lệ.' }
-  }
   const payload = await getPayloadClient()
-  const existing = await payload.find({
-    collection: 'quotes',
-    where: { code: { equals: input.code } },
-    limit: 1,
-    depth: 0,
-    user,
-    overrideAccess: false,
-  })
-  if (existing.docs[0]) return { ok: true }
-  const services = await payload.find({
-    collection: 'services',
-    where: { code: { equals: input.serviceCode }, active: { equals: true } },
-    limit: 1,
-    depth: 0,
-    overrideAccess: false,
-  })
-  const service = services.docs[0]
-  if (!service) return { ok: false, error: 'Dịch vụ không còn hoạt động.' }
+  const prepared = await chatQuoteInput(payload, user, input)
+  if (!prepared.ok) return prepared
+  if ('existing' in prepared) return { ok: true }
   await payload.create({
     collection: 'quotes',
-    data: {
-      id: chatQuoteId(user.id, input.code),
-      code: input.code,
-      customer: user.id,
-      service: service.id,
-      brand: input.brand.trim(),
-      brandKit: input.brandKit,
-      brief: input.brief.trim() || 'Brief theo dịch vụ',
-      briefAnswers: input.briefAnswers,
-      briefFormVersion: input.briefFormVersion,
-      options: input.options.map((code) => ({ code, label: '', price: 0 })),
-      rush: input.rush,
-      subtotal: 0,
-      total: 0,
-      depositAmount: 0,
-      includedRevisions: 0,
-      status: 'sent',
-      expiresAt: new Date().toISOString(),
-    },
+    data: prepared.data,
     context: { trustedQuoteCode: input.code },
     user,
     overrideAccess: false,
@@ -91,6 +44,7 @@ export async function rejectManagedQuote(code: string, reason: string): Promise<
   })
   const quote = result.docs[0]
   if (!quote) return { ok: false, error: 'Không tìm thấy báo giá.' }
+  if (effectiveQuoteStatus(quote) !== 'sent') return { ok: false, error: 'Báo giá không còn chờ phản hồi.' }
   await payload.update({
     collection: 'quotes',
     id: quote.id,
@@ -114,7 +68,7 @@ export async function requoteManagedQuote(code: string): Promise<{ ok: true; cod
     overrideAccess: false,
   })
   const previous = result.docs[0]
-  if (!previous || previous.status !== 'expired') return { ok: false, error: 'Chỉ báo giá hết hạn mới có thể tạo lại.' }
+  if (!previous || effectiveQuoteStatus(previous) !== 'expired') return { ok: false, error: 'Chỉ báo giá hết hạn mới có thể tạo lại.' }
   const nextCode = `BG-${Date.now().toString(36).toUpperCase()}`
   const quote = await payload.create({
     collection: 'quotes',
@@ -199,6 +153,7 @@ export async function acceptManagedQuote(code: string): Promise<{ ok: true; orde
   })
   let order = linked.docs[0]
   if (!order) {
+    if (effectiveQuoteStatus(quote) === 'expired') return { ok: false, error: 'Báo giá đã hết hạn. Bạn có thể yêu cầu báo giá lại.' }
     const serviceID = typeof quote.service === 'object' ? quote.service.id : quote.service
     const service = await payload.findByID({ collection: 'services', id: serviceID, depth: 0, overrideAccess: false })
     if (smePackage(service.code) && !service.active) return { ok: false, error: 'Gói dịch vụ đã tắt.' }

@@ -21,7 +21,7 @@ vi.mock('@/workos/legacy/components/ModuleWorkspace', () => ({ moduleField: '' }
 vi.mock('@/workos/legacy/components/AgentCostReport', () => ({ AgentCostReport: () => null }))
 vi.mock('@/workos/legacy/store', () => {
   const payment = { id: 'private-payment', kind: 'deposit', status: 'pending', method: 'qr', amount: 500000, customer: 'private-customer', orderCode: 'private-order', ref: 'PRIVATE-REF', expiresAt: Date.now() + 600000 }
-  const db = { payments: [payment], orders: [{ code: 'private-order', service: 'logo' }], credit: 500000, customers: [], settings: { gateway: 'payOS', modelBudgetPct: 12 } }
+  const db = { payments: [payment], orders: [{ code: 'private-order', service: 'logo', status: 'awaiting_deposit' }], credit: 500000, customers: [], settings: { gateway: 'payOS', modelBudgetPct: 12 } }
   return { useMine: () => db, useStore: () => ({ db, syncApp: mocks.sync, markPaid: mocks.markPaid }), canStaff: () => true, customerName: () => 'Private customer' }
 })
 vi.mock('@/workos/legacy/ui', () => ({

@@ -2,8 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { defaultProductionSettings } from '../collections/production-planning-policy'
 
 const m = vi.hoisted(() => ({
-  currentUser: vi.fn(), find: vi.fn(), findGlobal: vi.fn(), findByID: vi.fn(), update: vi.fn(), updateGlobal: vi.fn(),
+  currentUser: vi.fn(), find: vi.fn(), findGlobal: vi.fn(), findByID: vi.fn(), update: vi.fn(), writeSettings: vi.fn(),
 }))
+vi.mock('../collections/settings-cas.server', () => ({ readStudioSettingsRaw: m.findGlobal, writeStudioSettings: m.writeSettings }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 import { assignProductionOrder, getProductionPlanning, saveProductionSettings } from './productionPlanning'
@@ -21,7 +22,7 @@ beforeEach(() => {
   m.find.mockImplementation(async ({ collection }) => ({ docs: db[collection] ?? [] }))
   m.findGlobal.mockResolvedValue({})
   m.findByID.mockResolvedValue(db.users[0])
-  m.updateGlobal.mockResolvedValue({})
+  m.writeSettings.mockResolvedValue({})
   m.update.mockResolvedValue({})
 })
 it('returns only planning projections, default config and suggestions excluding the current job', async () => {
@@ -62,7 +63,7 @@ it('allows read-only staff to see planning but not assign or configure', async (
   await expect(assignProductionOrder('AIS-1', 's')).rejects.toThrow('quyền')
   await expect(saveProductionSettings(defaultProductionSettings())).rejects.toThrow('quyền')
   expect(m.update).not.toHaveBeenCalled()
-  expect(m.updateGlobal).not.toHaveBeenCalled()
+  expect(m.writeSettings).not.toHaveBeenCalled()
 })
 it('settings-only users never read orders or payment evidence', async () => {
   m.currentUser.mockResolvedValue({ id: 's', collection: 'users', role: 'specialist', permissions: ['settings.manage'] })
@@ -73,12 +74,10 @@ it('settings-only users never read orders or payment evidence', async () => {
 it('writes only the validated planning JSON to the existing global', async () => {
   const settings = { ...defaultProductionSettings(), capacities: { s: 7 }, serviceSizes: { logo: 'L' as const } }
   await saveProductionSettings(settings)
-  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({
-    slug: 'studio-settings', data: { productionPlanning: settings }, overrideAccess: false,
-  }))
-  m.updateGlobal.mockClear()
+  expect(m.writeSettings).toHaveBeenCalledWith([{ section: 'productionPlanning', expected: { productionPlanning: null }, patch: { productionPlanning: settings } }])
+  m.writeSettings.mockClear()
   await expect(saveProductionSettings({ ...settings, defaultCapacity: NaN })).rejects.toThrow('chưa hợp lệ')
-  expect(m.updateGlobal).not.toHaveBeenCalled()
+  expect(m.writeSettings).not.toHaveBeenCalled()
 })
 it('assigns only an active specialist to an open order with collection access enabled', async () => {
   await assignProductionOrder('AIS-1', 's')

@@ -27,19 +27,24 @@ export async function outboxSettings(): Promise<OutboxSettings> {
   const global = await (await getPayloadClient()).findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })
   return outboxSettingsSchema.parse(global.notificationOutbox ?? {})
 }
+export function planOutboxEntry(candidate: NotificationCandidate, settings: OutboxSettings, preferences: Parameters<typeof preferenceAllows>[1], channel: OutboxEntry['channel'], test = false): OutboxEntry {
+  const id = outboxKey(candidate.event, candidate.job, candidate.recipient, channel)
+  const rule = settings[candidate.event]
+  const enabled = rule[channel] && preferenceAllows(candidate.event, preferences)
+  const now = new Date().toISOString()
+  const row: OutboxEntry = { id, ...candidate, channel, test, status: enabled ? 'pending' : 'disabled', attempts: 0, lastError: enabled ? '' : 'Sự kiện hoặc kênh đã tắt.', nextAttemptAt: now, createdAt: now, updatedAt: now }
+  const missing = enabled && channelConfiguration(row, settings)
+  if (missing) { row.status = 'unconfigured'; row.lastError = missing }
+  return row
+}
 export async function enqueueCandidate(candidate: NotificationCandidate, settings: OutboxSettings, test = false, onlyChannel?: OutboxEntry['channel']) {
   const payload = await getPayloadClient()
   const profile = await payload.findByID({ collection: 'users', id: candidate.recipient, overrideAccess: true, depth: 0 }).catch(error => { if (error?.status === 404) return null; throw error })
   if (!profile || profile.active === false) return
   const db = await getBackendAdmin()
   for (const channel of onlyChannel ? [onlyChannel] : notificationChannels) {
-    const id = outboxKey(candidate.event, candidate.job, candidate.recipient, channel)
-    const rule = settings[candidate.event]
-    const enabled = rule[channel] && preferenceAllows(candidate.event, profile.notificationPreferences)
-    const now = new Date().toISOString()
-    const row: OutboxEntry = { id, ...candidate, channel, test, status: enabled ? 'pending' : 'disabled', attempts: 0, lastError: enabled ? '' : 'Sự kiện hoặc kênh đã tắt.', nextAttemptAt: now, createdAt: now, updatedAt: now }
-    const missing = enabled && channelConfiguration(row, settings)
-    if (missing) { row.status = 'unconfigured'; row.lastError = missing }
+    const row = planOutboxEntry(candidate, settings, profile.notificationPreferences, channel, test)
+    const { id, updatedAt: now } = row
     // INSERT, never upsert: replay must not reset attempts or overwrite a sent record.
     const { error } = await db.from('app_docs').insert({ collection, id, data: row, updated_at: now })
     if (error) {

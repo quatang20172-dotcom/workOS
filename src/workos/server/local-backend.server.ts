@@ -1,3 +1,6 @@
+import { planGuestReview } from './collections/guest-review-transaction'
+import { planSettingsCas } from './collections/settings-cas'
+import { creditOrderStage } from './collections/pipeline-policy'
 import { planReviewTransaction, type ReviewCommand, type ReviewDocument } from './collections/review-transaction'
 import type { ReviewRound } from './collections/review-round-policy'
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
@@ -434,14 +437,24 @@ const COMPARE_WHITELIST = new Set([
   'review-rounds',
 ])
 
+function publishLocalTransaction(store: LocalStoreData, changes: Partial<Pick<LocalStoreData, 'docs' | 'globals'>>) {
+  mkdirSync(DATA_DIR, { recursive: true })
+  const temporary = `${DB_FILE}.${randomUUID()}.tmp`
+  writeFileSync(temporary, JSON.stringify({ ...store, ...changes }, null, 2), 'utf8')
+  renameSync(temporary, DB_FILE)
+  Object.assign(store, changes)
+  cachedMtime = statSync(DB_FILE).mtimeMs
+}
+
 async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{ data: any; error: any }> {
   const store = loadStore()
   const stamp = new Date().toISOString()
+  let workingDocs = store.docs
   const getDoc = (col: string, id: string) => store.docs.find((r) => r.collection === col && r.id === id)
   const putDoc = (col: string, id: string, data: Record<string, unknown>) => {
-    const idx = store.docs.findIndex((r) => r.collection === col && r.id === id)
-    if (idx >= 0) store.docs[idx] = { ...store.docs[idx], data: stripId(data), updated_at: stamp }
-    else store.docs.push({ collection: col, id, data: stripId(data), created_at: stamp, updated_at: stamp })
+    const idx = workingDocs.findIndex((r) => r.collection === col && r.id === id)
+    if (idx >= 0) workingDocs[idx] = { ...workingDocs[idx], data: stripId(data), updated_at: stamp }
+    else workingDocs.push({ collection: col, id, data: stripId(data), created_at: stamp, updated_at: stamp })
   }
   const creditBalance = (customer: string) =>
     store.docs
@@ -449,7 +462,16 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
       .reduce((sum, r) => sum + Number(r.data.amount ?? 0), 0)
 
   try {
-    if (['workos_open_review_round', 'workos_decide_review_round', 'workos_set_review_due', 'workos_accept_review_changes'].includes(fn)) {
+    if (fn === 'workos_settings_cas') {
+      const current = store.globals.find(row => row.slug === 'studio-settings')?.data ?? {}
+      const next = planSettingsCas(current, args.p_changes, (left, right) => stableJson(left) === stableJson(right))
+      if (next !== current) {
+        const globals = [...store.globals.filter(row => row.slug !== 'studio-settings'), { slug: 'studio-settings', data: next, updated_at: stamp }]
+        publishLocalTransaction(store, { globals })
+      }
+      return { data: next, error: null }
+    }
+    if (['workos_open_review_round', 'workos_decide_review_round', 'workos_decide_guest_review', 'workos_set_review_due', 'workos_accept_review_changes'].includes(fn)) {
       const roundRow = getDoc('review-rounds', String(args.p_round))
       const orderId = fn === 'workos_open_review_round' ? String(args.p_order) : String(roundRow?.data.order)
       const orderRow = getDoc('orders', orderId)
@@ -457,30 +479,35 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
       const round = roundRow ? { ...roundRow.data, id: roundRow.id } as ReviewRound : undefined
       const rounds = store.docs.filter(r => r.collection === 'review-rounds' && r.data.order === orderId).map(r => ({ ...r.data, id: r.id }) as ReviewRound)
       if (fn === 'workos_open_review_round' && args.p_submit && !getDoc('review-rounds', `review-${orderId}-${args.p_version}-${args.p_stage}`) && !store.docs.some(r => r.collection === 'order-assets' && r.data.order === orderId && r.data.kind === 'preview' && r.data.version === args.p_version)) throw new Error('Tải bản nháp lên trước khi gửi duyệt.')
-      if (fn === 'workos_decide_review_round' && round?.status === 'pending' && stableJson(roundRow!.data) !== stableJson(stripId(args.p_expected))) throw new Error('Dữ liệu vừa thay đổi. Tải lại trước khi tiếp tục.')
+      if (['workos_decide_review_round', 'workos_decide_guest_review'].includes(fn) && round?.status === 'pending' && stableJson(roundRow!.data) !== stableJson(stripId(args.p_expected))) throw new Error('Dữ liệu vừa thay đổi. Tải lại trước khi tiếp tục.')
       const command: ReviewCommand = fn === 'workos_open_review_round'
         ? { operation: 'open', actor: String(args.p_actor), version: Number(args.p_version), stage: args.p_stage, submit: Boolean(args.p_submit) }
         : fn === 'workos_decide_review_round'
           ? { operation: 'decide', actor: String(args.p_actor), expected: args.p_expected as ReviewDocument, decision: args.p_decision, note: args.p_note, acceptance: args.p_acceptance, qrTtlMin: Number(store.globals.find(g => g.slug === 'studio-settings')?.data.qrTtlMin ?? 30) }
           : fn === 'workos_accept_review_changes' ? { operation: 'minor', actor: String(args.p_actor) } : { operation: 'due', actor: String(args.p_actor), dueAt: args.p_due }
-      const result = planReviewTransaction({ ...orderRow.data, id: orderId }, rounds, round, command, stamp)
+      const order = { ...orderRow.data, id: orderId }
+      const guest = fn === 'workos_decide_guest_review'
+      const result = guest
+        ? planGuestReview(order, round, { claims: args.p_claims, name: args.p_name, decision: args.p_decision, note: args.p_note, annotations: args.p_annotations,
+          expected: args.p_expected, qrTtlMin: Number(store.globals.find(g => g.slug === 'studio-settings')?.data.qrTtlMin ?? 30) }, stamp, id => {
+          const row = getDoc('order-assets', id)
+          return row ? { ...row.data, id } as unknown as NonNullable<ReturnType<Parameters<typeof planGuestReview>[4]>> : undefined
+        })
+        : planReviewTransaction(order, rounds, round, command, stamp)
       if (result.writes.length) {
         // Stage without mutating the live cache; atomic rename publishes the complete transaction.
         const nextDocs = store.docs.slice()
         for (const write of result.writes) {
           if (write.collection === 'orders' && write.data.status === 'completed' && !write.data.deliveredAt && store.docs.some(r => r.collection === 'order-assets' && r.data.order === orderId && r.data.kind === 'original')) write.data.deliveredAt = stamp
           const idx = nextDocs.findIndex(r => r.collection === write.collection && r.id === write.id)
+          if (guest && write.collection === 'review-comments' && idx >= 0) throw new Error('Góp ý đã tồn tại.')
           const previous = idx < 0 ? undefined : nextDocs[idx]
           const next = { collection: write.collection, id: write.id, data: stripId(write.data), created_at: previous?.created_at ?? stamp, updated_at: stamp }
           if (idx < 0) nextDocs.push(next)
           else nextDocs[idx] = next
         }
-        mkdirSync(DATA_DIR, { recursive: true })
-        const temporary = `${DB_FILE}.${randomUUID()}.tmp`
-        writeFileSync(temporary, JSON.stringify({ ...store, docs: nextDocs }, null, 2), 'utf8')
-        renameSync(temporary, DB_FILE)
-        store.docs = nextDocs
-        cachedMtime = statSync(DB_FILE).mtimeMs
+        if (guest && Number(args.p_claims.expires) <= Date.now()) throw new Error('Link duyệt đã hết hạn.')
+        publishLocalTransaction(store, { docs: nextDocs })
       }
       return { data: result.round, error: null }
     }
@@ -509,6 +536,7 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
       if (amountDue <= 0 || creditBalance(customer) < amountDue) {
         throw new Error('Số dư credit không đủ hoặc đơn đã thanh toán đủ.')
       }
+      workingDocs = store.docs.slice()
       putDoc('payments', paymentId, {
         reference: `CREDIT-${orderId}`,
         customer,
@@ -522,11 +550,8 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
         createdAt: stamp,
         updatedAt: stamp,
       })
-      for (const p of store.docs) {
-        if (p.collection === 'payments' && String(p.data.order) === orderId && p.data.kind === 'final' && p.data.status === 'pending') {
-          p.data = { ...p.data, status: 'expired', updatedAt: stamp }
-        }
-      }
+      workingDocs = workingDocs.map(row => row.collection === 'payments' && String(row.data.order) === orderId && row.data.kind === 'final' && row.data.status === 'pending'
+        ? { ...row, updated_at: stamp, data: { ...row.data, status: 'expired', updatedAt: stamp } } : row)
       putDoc('credit-transactions', paymentId, {
         customer,
         order: orderId,
@@ -536,14 +561,13 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
         createdAt: stamp,
         updatedAt: stamp,
       })
-      putDoc('orders', orderId, {
-        ...orderRow.data,
+      putDoc('orders', orderId, creditOrderStage(orderRow.data, {
         paid: Number(orderRow.data.total ?? 0),
         status: 'completed',
         jobState: 'completed',
         updatedAt: stamp,
-      })
-      persistStore()
+      }, stamp))
+      publishLocalTransaction(store, { docs: workingDocs })
       return { data: { ok: true, paymentId }, error: null }
     }
 
@@ -561,6 +585,7 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
       if (!pending) throw new Error('Chưa có yêu cầu đặt cọc; mở lại báo giá.')
       const amountDue = Number(pending.data.amount ?? 0)
       if (amountDue <= 0 || creditBalance(customer) < amountDue) throw new Error('Số dư credit không đủ.')
+      workingDocs = store.docs.slice()
       putDoc('payments', pending.id, {
         ...pending.data,
         status: 'paid',
@@ -578,13 +603,12 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
         createdAt: stamp,
         updatedAt: stamp,
       })
-      putDoc('orders', orderId, {
-        ...orderRow.data,
+      putDoc('orders', orderId, creditOrderStage(orderRow.data, {
         paid: Math.min(Number(orderRow.data.total ?? 0), Number(orderRow.data.paid ?? 0) + amountDue),
         status: 'active',
         updatedAt: stamp,
-      })
-      persistStore()
+      }, stamp))
+      publishLocalTransaction(store, { docs: workingDocs })
       return { data: { ok: true, paymentId: pending.id }, error: null }
     }
 

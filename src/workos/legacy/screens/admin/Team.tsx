@@ -17,22 +17,24 @@ export default function Team() {
   const [collapsed, setCollapsed] = useState<string[]>(PERMISSION_GROUPS.map(group => group.label))
   const [edit, setEdit] = useState<Member | null>(null)
   const [syncError, setSyncError] = useState('')
+  const [attempt, retry] = useState(0)
   const [syncing, startSync] = useTransition()
   const load = (m: Member) => db.orders.filter((o) => o.status === 'active' && o.job === 'pending_approval' && m.skills.includes(o.service)).length
   useEffect(() => {
     if (!allowed) return
+    setSyncError('')
     startSync(async () => {
       try {
         const result = await listManagedStaff()
         if (!result.ok) { setSyncError(result.error); return }
         hydrateStaff(result.staff.map((member) => ({ ...member, createdAt: new Date(member.createdAt).getTime() })))
-      } catch { setSyncError('Không tải được danh sách nhân sự. Bạn hãy tải lại trang.') }
+      } catch { setSyncError('Không tải được danh sách nhân sự. Bạn có thể thử tải lại.') }
     })
-  }, [allowed])
+  }, [allowed, attempt])
   return (
     <Page max={1080}>
       <PageHead title="Nhân sự và phân quyền" sub="Quyền theo vai trò, có thể tinh chỉnh riêng từng thành viên. Quản trị viên luôn có toàn quyền." end={allowed ? <Btn kind="primary" onClick={() => setInvite('choose')}><Icon name="plus" size={14} />Mời</Btn> : undefined} />
-      {(syncing || syncError) && <p role={syncError ? 'alert' : 'status'} className={`text-xs rounded-r px-3 py-2 ${syncError ? 'bg-warn/10 text-warn' : 'bg-soft text-ink-3'}`}>{syncError || 'Đang đồng bộ danh sách nhân sự từ hệ thống…'}</p>}
+      {(syncing || syncError) && <p role={syncError ? 'alert' : 'status'} className={`text-xs rounded-r px-3 py-2 ${syncError ? 'bg-warn/10 text-warn' : 'bg-soft text-ink-3'}`}>{syncError || 'Đang đồng bộ danh sách nhân sự từ hệ thống…'}{syncError && <Btn disabled={syncing} onClick={() => retry(value => value + 1)}>Thử tải lại</Btn>}</p>}
       <dl className="grid grid-cols-4 max-md:grid-cols-2 border border-line rounded-r2 divide-x divide-line max-md:divide-x-0 max-md:[&>div:nth-child(odd)]:border-r max-md:[&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
         {STAFF_ROLES.map((role) => <div key={role} className="p-3.5"><dt className="text-xs text-ink-3">{ROLE_LABELS[role]}</dt><dd className="text-xl font-medium tabular-nums">{db.staff.filter((member) => member.role === role && member.active).length}</dd><dd className="text-xs text-ink-3">{ROLE_PERMISSIONS[role].length}/{ALL_PERMISSIONS.length} quyền mặc định</dd></div>)}
       </dl>

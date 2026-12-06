@@ -53,3 +53,12 @@ it('exports CSV from the service table with BOM and the selected period in the f
   expect(filename).toBe('bao-cao-ai-studio-7-ngay.csv')
   await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:report'))
 })
+
+it('does not export a zero report when the snapshot failed', () => {
+  const syncApp = vi.fn().mockResolvedValue(undefined)
+  m.store.mockReturnValue({ appLoadError: 'Không tải được dữ liệu.', syncApp, db: { orders: [], payments: [] } })
+  render(<Reports />)
+  expect(screen.queryByRole('button', { name: 'Xuất CSV' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
+  expect(syncApp).toHaveBeenCalledTimes(1)
+})

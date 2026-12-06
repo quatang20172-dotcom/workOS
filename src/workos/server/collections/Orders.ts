@@ -1,3 +1,4 @@
+import { effectiveQuoteStatus } from './quote-lifecycle'
 import { recordCommercialStage } from './pipeline-policy'
 import { orderAiCap } from './brand-assistant-policy'
 import { feedbackInput } from './post-completion-policy'
@@ -37,7 +38,7 @@ export const Orders: CollectionConfig = {
             const quoteID = typeof data.quote === 'object' ? data.quote?.id : data.quote
             if (!quoteID) throw new APIError('Đơn hàng phải được tạo từ báo giá hợp lệ.', 400)
             const quote = await req.payload.findByID({ collection: 'quotes', id: quoteID, user: req.user, overrideAccess: false, depth: 0 })
-            if (quote.status !== 'sent' && quote.status !== 'accepted') throw new APIError('Báo giá không còn hiệu lực.', 400)
+            if (effectiveQuoteStatus(quote) !== 'sent' && quote.status !== 'accepted') throw new APIError('Báo giá không còn hiệu lực.', 400)
             const serviceID = typeof quote.service === 'object' ? quote.service.id : quote.service
             const service = await req.payload.findByID({ collection: 'services', id: serviceID, overrideAccess: false, depth: 0 })
             data.code = req.context?.trustedOrderCode || `AIS-${Date.now().toString(36).toUpperCase()}`

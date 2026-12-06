@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ProfileInput } from '@/workos/lib/profile'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), find: vi.fn(), update: vi.fn(), updateGlobal: vi.fn(), create: vi.fn(), signedUrl: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), find: vi.fn(), update: vi.fn(), writeSettings: vi.fn(), create: vi.fn(), signedUrl: vi.fn() }))
+vi.mock('../collections/settings-cas.server', () => ({ readStudioSettingsRaw: m.findGlobal, writeStudioSettings: m.writeSettings }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 import { getOwnProfile, saveOwnProfile, saveOwnCapacity, uploadOwnAvatar } from './profile'
@@ -68,12 +69,12 @@ it('writes capacity into the B31 source preserving other people and schedules', 
   m.findGlobal.mockResolvedValue({ productionPlanning: planning })
   expect(await getOwnProfile()).toMatchObject({ capacity: 5, workingHours: expect.stringContaining('9:00–18:00') })
   await saveOwnCapacity(7)
-  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ data: { productionPlanning: { ...planning, capacities: { other: 8, me: 7 } } } }))
-  m.updateGlobal.mockClear()
+  expect(m.writeSettings).toHaveBeenCalledWith([{ section: 'productionPlanning', expected: { productionPlanning: planning }, patch: { productionPlanning: { ...planning, capacities: { other: 8, me: 7 } } } }])
+  m.writeSettings.mockClear()
   for (const value of [0, 101, NaN, 1.5]) await expect(saveOwnCapacity(value)).rejects.toThrow()
   m.currentUser.mockResolvedValue({ id: 'me', collection: 'users', role: 'customer' })
   await expect(saveOwnCapacity(7)).rejects.toThrow()
-  expect(m.updateGlobal).not.toHaveBeenCalled()
+  expect(m.writeSettings).not.toHaveBeenCalled()
 })
 it('uploads avatar through the existing private media storage and saves only own pointer', async () => {
   await uploadOwnAvatar({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=' })

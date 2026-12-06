@@ -1,3 +1,5 @@
+import { readStudioSettingsRaw, writeStudioSettings } from '../collections/settings-cas.server'
+import { settingsFieldMutation } from '../collections/settings-cas'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
@@ -52,8 +54,8 @@ export async function saveProductionSettings(input: ProductionSettings): Promise
   if (!hasStaffPermission(user, 'settings.manage')) throw new APIError('Bạn không có quyền cập nhật cài đặt.', 403)
   const result = productionSettingsSchema.safeParse(input)
   if (!result.success) throw new APIError('Sức chứa hoặc giờ làm việc chưa hợp lệ.', 400)
-  const payload = await getPayloadClient()
-  await payload.updateGlobal({ slug: 'studio-settings', data: { productionPlanning: result.data }, user, overrideAccess: false })
+  const raw = await readStudioSettingsRaw()
+  await writeStudioSettings([settingsFieldMutation(raw, 'productionPlanning', result.data)])
 }
 export async function assignProductionOrder(code: string, specialistId: string): Promise<void> {
   const user = await identity()

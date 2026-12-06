@@ -1,4 +1,6 @@
 import { aiBudgetSchema, type AiBudgetSettings } from '@/workos/lib/ai-budget'
+import { readStudioSettingsRaw, writeStudioSettings } from '../collections/settings-cas.server'
+import { sectionMutation } from '../collections/settings-cas'
 import { settingsChange } from '../collections/admin-settings-policy'
 import { sectionValues, type SettingsSection } from '@/workos/lib/admin-settings'
 import { SME_PACKAGES, packageBriefForm, smePackage } from '@/workos/lib/sme-packages'
@@ -386,17 +388,17 @@ export async function updateManagedSettings(
     !['payOS', 'SePay'].includes(settings.gateway) ||
     !settings.bankName || !settings.bankAccount || !settings.accountName || !settings.businessName || !settings.hours
   ) return { ok: false, error: 'Cài đặt chưa hợp lệ.' }
-  const payload = await getPayloadClient()
-  const current = await payload.findGlobal({ slug: 'studio-settings', user: actor as never, overrideAccess: false, depth: 0 })
+  const current = await readStudioSettingsRaw()
   const sections: SettingsSection[] = ['doanh-nghiep', 'bao-gia', 'thanh-toan', 'hoa-don', 'ai-chi-phi', 'thong-bao']
-  const changes = sections.map(section => settingsChange(section, current, sectionValues(section, { ...current, ...settings }), sectionValues(section, current), actor.id)).filter(Boolean)
-  const updated = await payload.updateGlobal({
-    slug: 'studio-settings',
-    data: { ...settings, settingsAudit: [...(current.settingsAudit ?? []), ...changes].slice(-200) },
-    depth: 0,
-    user: actor as never,
-    overrideAccess: false,
+  const changes = sections.flatMap(section => {
+    const before = sectionValues(section, current)
+    const change = settingsChange(section, current, sectionValues(section, { ...current, ...settings }), before, actor.id)
+    if (!change) return []
+    const patch = Object.fromEntries(Object.keys(before).filter(key => Object.hasOwn(settings, key)).map(key => [key, change.after[key]]))
+    return [sectionMutation(current, change, patch)]
   })
+  const saved = changes.length ? await writeStudioSettings(changes) : current
+  const updated = Object.assign({}, ...sections.map(section => sectionValues(section, saved)))
   return {
     ok: true,
     settings: {

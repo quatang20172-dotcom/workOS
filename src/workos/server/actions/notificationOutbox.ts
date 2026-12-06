@@ -1,3 +1,5 @@
+import { readStudioSettingsRaw, writeStudioSettings } from '../collections/settings-cas.server'
+import { settingsFieldMutation } from '../collections/settings-cas'
 import { z } from 'zod'
 import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
@@ -19,12 +21,13 @@ export async function getNotificationOutbox() {
   return { emailPreviews, settings: await outboxSettings(), rows: (await payload.find({ collection: 'notification-outbox', overrideAccess: true, depth: 0, limit: 0, sort: '-createdAt' })).docs as OutboxEntry[], configured: { email: process.env.NOTIFICATION_EMAIL_PROVIDER === 'resend' && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.NOTIFICATION_EMAIL_FROM?.trim() && notificationAppUrl()), zns: process.env.ZBS_OA_APPROVED === 'true' && Boolean(process.env.ZBS_ACCESS_TOKEN?.trim()) } }
 }
 export async function saveNotificationOutbox(input: unknown) {
-  const user = await admin()
+  await admin()
   const value = z.object({ settings: outboxSettingsSchema, expected: outboxSettingsSchema }).parse(input)
   return serializeOutbox(async () => {
-    const current = await outboxSettings()
+    const raw = await readStudioSettingsRaw()
+    const current = outboxSettingsSchema.parse(raw.notificationOutbox ?? {})
     if (JSON.stringify(current) !== JSON.stringify(value.expected)) throw new APIError('Cài đặt đã thay đổi. Hãy tải lại.', 409)
-    await (await getPayloadClient()).updateGlobal({ slug: 'studio-settings', user, overrideAccess: false, data: { notificationOutbox: value.settings }, depth: 0 })
+    await writeStudioSettings([settingsFieldMutation(raw, 'notificationOutbox', value.settings)])
     return { ok: true }
   })
 }

@@ -2,6 +2,8 @@ import { aiBudgetSchema } from '@/workos/lib/ai-budget'
 import { aiSpend } from '@/workos/lib/agent-costs'
 import { periodOf } from '@/workos/lib/billing'
 import { enforceStudioAiBudget, studioSpend } from '../collections/ai-spend-policy'
+import { readStudioSettingsRaw, writeStudioSettings } from '../collections/settings-cas.server'
+import { agentDefaultMutation } from '../collections/settings-cas'
 import { citedKnowledgeIds, knowledgeContext, retrieveKnowledge } from '@/workos/lib/knowledge'
 import { jsonKnowledgeRetriever, knowledgeSources, legacySalesSources } from '../collections/knowledge-service.server'
 import { agentDollarCap } from '../collections/agent-settings-policy'
@@ -644,13 +646,10 @@ export async function setDefaultAgent(input: unknown) {
   const data = z.object({ agent: z.string(), service: z.string().trim().min(1).max(160), stage: z.enum(['production', 'quality']) }).parse(input)
   const agents = await records<AgentConfig>('agent-configs')
   if (data.agent && !agents.some(a => a.id === data.agent && a.enabled)) throw new APIError('Chọn trợ lý đang bật.', 400)
-  const payload = await getPayloadClient()
   const services = await records<{ id: string; code?: string }>('services')
   if (data.service !== '*' && !services.some(s => s.id === data.service || s.code === data.service)) throw new APIError('Dịch vụ không tồn tại.', 400)
-  const current = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true, depth: 0 })
-  const agentDefaults = { ...(current.agentDefaults ?? {}), [`${data.service}:${data.stage}`]: data.agent }
-  await payload.updateGlobal({ slug: 'studio-settings', data: { agentDefaults }, overrideAccess: true, depth: 0 })
-  await audit(user, `Đặt trợ lý mặc định ${data.service}/${data.stage}: ${data.agent || 'Tự chọn'}`)
+  const current = await readStudioSettingsRaw()
+  await writeStudioSettings([agentDefaultMutation(current, `${data.service}:${data.stage}`, data.agent, user.id)])
   return { ok: true }
 }
 

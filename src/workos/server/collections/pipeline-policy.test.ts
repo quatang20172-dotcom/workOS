@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commercialStage, agingDays, buildPipeline, pipelineTotals } from './pipeline-policy'
+import { commercialStage, commercialHistory, creditOrderStage, agingDays, buildPipeline, pipelineTotals } from './pipeline-policy'
 import { createWorkflowRun, transitionWorkflow } from './workflow-policy'
 import { defaultWorkflow } from '@/workos/lib/workflow'
 
@@ -58,4 +58,14 @@ it('projects verified AgentRun failure without advancing a workflow during reads
   expect(cards[0].workflow).toMatchObject({ status: 'running', agentState: 'failed' })
   expect(JSON.stringify(cards)).not.toContain('private-')
   expect(JSON.stringify(run)).toBe(before)
+})
+
+it('records deposit and final credit stages without removing business events', () => {
+  const stamp = '2026-12-06T17:04:00.000Z'
+  const business = { id: 'payment', kind: 'payment' }
+  const production = creditOrderStage({ status: 'awaiting_deposit', events: [business] }, { status: 'active', paid: 50 }, stamp)
+  const delivered = creditOrderStage({ ...production, status: 'awaiting_final' }, { status: 'completed', paid: 100 }, stamp)
+  expect(commercialHistory(delivered)).toEqual([{ stage: 'production', enteredAt: stamp }, { stage: 'delivered', enteredAt: stamp }])
+  expect(delivered.events).toContainEqual(business)
+  expect(creditOrderStage(delivered, { updatedAt: stamp }, stamp).events).toEqual(delivered.events)
 })

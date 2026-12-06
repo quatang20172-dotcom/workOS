@@ -64,6 +64,34 @@
       "when": 1796385840000,
       "tag": "0008_review_round_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796576700009,
+      "tag": "0009_stage_history_in_rpcs",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796576700010,
+      "tag": "0010_atomic_chat_send",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796576700011,
+      "tag": "0011_settings_cas",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796576700012,
+      "tag": "0012_guest_review_annotations",
+      "breakpoints": true
     }
   ]
 }

@@ -41,3 +41,10 @@ it('keeps draft after a failed save', async () => {
   await screen.findByText('Lưu thất bại')
   expect(screen.getByLabelText('Tên trên hóa đơn')).toHaveValue('Studio New')
 })
+
+it('keeps bank details editable but hides the selector without gateway keys', async () => {
+  render(<Settings section="thanh-toan" />)
+  await screen.findByLabelText('Số tài khoản')
+  expect(screen.queryByLabelText('Cổng thanh toán')).toBeNull()
+  expect(screen.getByText(/Chuyển khoản đang ẩn với khách/)).toBeVisible()
+})

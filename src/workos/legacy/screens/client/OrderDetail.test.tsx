@@ -58,3 +58,15 @@ it('does not render an order absent from the customer-scoped snapshot', () => {
   expect(screen.getByText('Không tìm thấy đơn')).toBeTruthy()
   expect(m.assets).not.toHaveBeenCalled()
 })
+
+it('offers a retry instead of not found when the snapshot is unavailable', () => {
+  m.mine.mockReturnValue({ orders: [], payments: [] })
+  const retry = vi.fn().mockResolvedValue(undefined)
+  m.store.mockReturnValue({ appLoading: true, syncApp: retry })
+  const view = render(<OrderDetail code="AIS-1" />)
+  expect(screen.getByRole('status')).toHaveTextContent('Đang tải đơn')
+  m.store.mockReturnValue({ appLoadError: 'Không tải được dữ liệu.', syncApp: retry })
+  view.rerender(<OrderDetail code="AIS-1" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+  expect(retry).toHaveBeenCalledTimes(1)
+})

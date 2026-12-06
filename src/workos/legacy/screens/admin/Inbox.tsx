@@ -40,6 +40,9 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   const [draft, setDraft] = useState('')
   const [quoting, setQuoting] = useState(false)
   const [syncError, setSyncError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [switching, setSwitching] = useState(false)
+  const [switchError, setSwitchError] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const name = (t: Thread) => db.customers.find((c) => c.id === t.customer)?.name || 'Khách mới'
   const last = (t: Thread) => t.messages[t.messages.length - 1]
@@ -53,6 +56,7 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [th?.id, th?.messages.length])
   useEffect(() => {
     let active = true
+    setLoading(true); setSyncError('')
     const refresh = async () => {
       try {
         const result = await getStaffInbox()
@@ -61,16 +65,20 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
         setSyncError('')
         hydrateInbox(result.snapshot)
       } catch { if (active) setSyncError('Không tải được hội thoại. Hệ thống sẽ thử lại sau ít giây.') }
+      finally { if (active) setLoading(false) }
     }
     void refresh()
     const timer = setInterval(refresh, 10_000)
     return () => { active = false; clearInterval(timer) }
   }, [reload])
 
-  const lastClient = th && [...th.messages].reverse().find((m) => m.from === 'me')
-  const suggestion = !lastClient ? '' : /lịch|google|tích hợp/i.test(lastClient.text) ? 'Studio hỗ trợ bạn. Form đặt lịch có thể đồng bộ Google Calendar, Studio thêm vào phạm vi mà không tính phí.'
-    : /hộp|bao bì/i.test(lastClient.text) ? 'Dạ có ạ, em đã nhắn Mai làm thêm bản áp lên hộp bánh trong bộ nhận diện.'
-    : 'Studio đã nhận, Studio sẽ kiểm tra và phản hồi bạn.'
+  const changeTakeover = async () => {
+    if (!th || switching) return
+    setSwitching(true); setSwitchError('')
+    try { await setTakeover(th.id, !th.takeover) }
+    catch { setSwitchError('Không xác nhận được trạng thái hội thoại. Bạn có thể kiểm tra và thử lại.'); setReload(count => count + 1) }
+    finally { setSwitching(false) }
+  }
   const send = async () => {
     if (!th || !draft.trim() || inFlight.current) return
     inFlight.current = true
@@ -96,7 +104,8 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
           </div>
         </div>
         <ul className="overflow-auto flex-1 px-2 pb-2">
-          {threads.length === 0 && <Empty text="Không có cuộc trò chuyện nào." hint="Hội thoại xuất hiện khi khách gửi tin nhắn; thử đổi bộ lọc." />}
+          {loading && threads.length === 0 && <li role="status">Đang tải hội thoại…</li>}
+          {!loading && !syncError && threads.length === 0 && <Empty text="Không có cuộc trò chuyện nào." hint="Hội thoại xuất hiện khi khách gửi tin nhắn; thử đổi bộ lọc." />}
           {threads.map((t) => (
             <li key={t.id}><a href={`#/admin/hop-thu/${t.id}`} aria-current={t === th ? 'true' : undefined} className={`flex gap-2.5 p-2.5 rounded-r ${t === th ? 'bg-hover' : 'hover:bg-soft'}`}>
               <span className="size-8 rounded-full bg-soft grid place-items-center text-xs font-medium text-ink-2 flex-none">{name(t).split(' ').slice(-2).map((w) => w[0]).join('')}</span>
@@ -117,9 +126,10 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
             <div className="min-w-0"><h2 className="text-sm">{c?.name || 'Khách mới'}</h2><p className="text-xs text-ink-3">{th.takeover ? 'Bạn đang trả lời trực tiếp — AI tạm dừng' : th.handoff ? 'Khách yêu cầu gặp người' : 'Trợ lý AI đang xử lý'}</p></div>
             <div className="ml-auto flex gap-2">
               <Btn size="s" onClick={() => setQuoting(true)}><Icon name="file" size={14} /> Gửi báo giá</Btn>
-              {th.takeover ? <Btn size="s" onClick={() => setTakeover(th.id, false)}>Trả lại AI</Btn> : <Btn size="s" kind="primary" onClick={() => setTakeover(th.id, true)}>Tiếp quản</Btn>}
+              <Btn size="s" kind={th.takeover ? undefined : "primary"} disabled={switching} onClick={() => void changeTakeover()}>{switching ? 'Đang cập nhật…' : th.takeover ? 'Trả lại AI' : 'Tiếp quản'}</Btn>
             </div>
           </header>
+          {switchError && <p role="alert" className="px-5 py-2 text-xs text-warn">{switchError}</p>}
           {th.takeover && <p className="px-5 py-2 text-xs bg-accent/5 text-accent border-b border-line">AI đã tạm dừng trong cuộc trò chuyện này.</p>}
           <WorkRequests key={th.customer} customer={th.customer} staff selectedId={selectedWork} />
           <div className="flex-1 min-h-0 overscroll-contain overflow-auto px-5 py-5 flex flex-col gap-4">
@@ -139,9 +149,6 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
             <ChatQuickReplies onChoose={setDraft} />
             {sendError && <div role="alert" className="text-sm text-warn">{sendError}<button type="button" className="min-h-11 px-3 underline" disabled={sending} onClick={() => void send()}>Thử gửi lại</button></div>}
             {!th.messages.length && <p className="text-sm text-ink-3">Chưa có tin nhắn. Bạn có thể bắt đầu trao đổi bên dưới.</p>}
-            {suggestion && lastClient && last(th).from === 'me' && (
-              <button type="button" onClick={() => setDraft(suggestion)} className="text-left text-[13px] border border-dashed border-line rounded-r2 px-3 py-2 hover:bg-side flex gap-2"><Icon name="spark" size={14} className="text-accent mt-0.5" /><span><span className="text-xs text-ink-3 block">Gợi ý trả lời (AI soạn, bạn sửa trước khi gửi)</span>{suggestion}</span></button>
-            )}
             <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
               <textarea aria-label="Tin nhắn trả lời khách" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder={th.takeover ? 'Trả lời khách…' : 'Gửi tin sẽ tự tiếp quản cuộc trò chuyện…'} className="min-w-0 flex-1 border border-line rounded-r2 px-3 py-2 text-[13px] outline-none focus:border-[#d4d4d4] resize-none" />
               <Btn kind="primary" type="submit" className="min-h-11 shrink-0" disabled={!draft.trim() || inFlight.current}><Icon name="send" size={14} /> Gửi</Btn>
@@ -192,7 +199,7 @@ function CustomerNote({ customer, initial }: { customer: string; initial: string
 }
 
 function QuoteComposer({ threadId, onClose }: { threadId: string; onClose: () => void }) {
-  const { db, ownerQuote, setTakeover } = useStore()
+  const { db, ownerQuote } = useStore()
   const svcs = activeServices(db)
   const [code, setCode] = useState<ServiceCode>(svcs[0].code)
   const [opts, setOpts] = useState<string[]>([])
@@ -233,7 +240,7 @@ function QuoteComposer({ threadId, onClose }: { threadId: string; onClose: () =>
         try {
           const result = await ownerQuote(threadId, code, opts, rush, style.trim() || 'Brief theo dịch vụ', svc.briefForm ? cleanBriefAnswers(svc.briefForm, answers) : undefined, svc.briefForm?.version)
           if (!result.ok) { setError(result.error); return }
-          setTakeover(threadId, true); onClose()
+          onClose()
         } catch (e) { setError(e instanceof Error ? e.message : 'Không gửi được báo giá.') }
         finally { setBusy(false) }
       }}>{busy ? 'Đang gửi…' : 'Gửi báo giá'}</Btn></div>

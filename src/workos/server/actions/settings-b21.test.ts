@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), findGlobal: vi.fn(), updateGlobal: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), findGlobal: vi.fn(), writeSettings: vi.fn() }))
+vi.mock('../collections/settings-cas.server', () => ({ readStudioSettingsRaw: m.findGlobal, writeStudioSettings: m.writeSettings }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 import { updateManagedSettings } from './staff'
@@ -13,11 +14,11 @@ beforeEach(() => {
   vi.resetAllMocks()
   m.currentUser.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin' })
   m.findGlobal.mockResolvedValue({})
-  m.updateGlobal.mockImplementation(async ({ data }) => data)
+  m.writeSettings.mockImplementation(async changes => Object.assign({}, ...changes.map((change: { patch: object }) => change.patch)))
 })
 it('preserves the existing settings action payload and global access checks', async () => {
   expect(await updateManagedSettings(input)).toMatchObject({ ok: true, settings: input })
-  expect(m.updateGlobal).toHaveBeenCalledWith(expect.objectContaining({ slug: 'studio-settings', data: expect.objectContaining(input), overrideAccess: false }))
+  expect(m.writeSettings).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ section: 'bao-gia', patch: { depositPct: 60, smallOrder: 500000, extraRevision: 200000, quoteTtlH: 24 } })]))
 })
 it('persists business support and notification defaults through the same global', async () => {
   const extra = { taxId: ' 0123456789 ', supportContact: ' support@example.com ', notificationDefaults: { draft: false, payment: true, marketing: false } }
@@ -26,7 +27,7 @@ it('persists business support and notification defaults through the same global'
 it('denies unprivileged specialists before writing', async () => {
   m.currentUser.mockResolvedValue({ id: 's', collection: 'users', role: 'specialist' })
   expect(await updateManagedSettings(input)).toMatchObject({ ok: false })
-  expect(m.updateGlobal).not.toHaveBeenCalled()
+  expect(m.writeSettings).not.toHaveBeenCalled()
 })
 
 it('validates and returns the Studio budget and exchange-rate boundaries', async () => {
@@ -44,5 +45,5 @@ it.each([
   { aiHardStop: 'true' } as unknown as { aiHardStop: boolean },
 ])('rejects an invalid AI setting before writing: %o', async extra => {
   expect(await updateManagedSettings({ ...input, ...extra })).toMatchObject({ ok: false, error: expect.stringMatching(/[À-ỹ]/u) })
-  expect(m.updateGlobal).not.toHaveBeenCalled()
+  expect(m.writeSettings).not.toHaveBeenCalled()
 })

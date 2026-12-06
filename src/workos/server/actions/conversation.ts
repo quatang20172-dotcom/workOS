@@ -9,7 +9,21 @@ import { APIError } from '../payload-lite'
 import { chatMessageIdentity, chatRecordId, serializeChatSend } from '../collections/chat-send'
 import { persistQuote } from './commerce'
 import { recordNotificationEvents } from '../notification-action-hooks.server'
-import { recommendResourcesForChat } from '@/workos/actions/resources'
+import { recommendResourcesForChat } from './resources'
+
+import { randomUUID } from 'node:crypto'
+import { getBackendAdmin, isLocalBackendMode } from '../local-backend.server'
+import { chatQuoteInput } from '../collections/chat-quote'
+import { prepareQuoteChange } from '../collections/Quotes'
+import { notificationChannels, notificationContent } from '@/workos/lib/notification-outbox'
+import { outboxSettings, planOutboxEntry } from '../notification-outbox.server'
+
+async function atomicChatSend(customer: string, actor: string, sender: 'client' | 'owner', send: Record<string, unknown>) {
+  const db = await getBackendAdmin()
+  const { data, error } = await db.rpc('workos_atomic_chat_send', { p_customer: customer, p_actor: actor, p_sender: sender, p_send: send })
+  if (error) throw new APIError(error.message)
+  return data
+}
 
 type ConversationTurn = {
   clientText: string
@@ -28,6 +42,36 @@ export async function persistConversationTurn(input: ConversationTurn): Promise<
   if (!clientText) return { ok: false }
   const payload = await getPayloadClient()
   const identity = chatMessageIdentity(input.clientMessageId, user.id, user.id, 'client')
+  if (!isLocalBackendMode()) {
+    const existing = await existingChatMessage(payload, user, identity)
+    if (existing) return atomicChatSend(user.id, user.id, 'client', { draftId: input.clientMessageId, messageId: existing.id })
+    const messageId = identity.id ?? chatRecordId('chat', user.id, randomUUID())
+    const assistantId = assistantText ? chatMessageIdentity(input.clientMessageId, user.id, user.id, 'assistant').id ?? chatRecordId('assistant', messageId) : undefined
+    const quoteCode = input.quote ? `BG-CHAT-${messageId.slice(0, 24).toUpperCase()}` : input.quoteCode
+    let quote, outbox, resources
+    if (input.quote) {
+      const prepared = await chatQuoteInput(payload, user, { ...input.quote, code: quoteCode })
+      if (!prepared.ok) return prepared
+      if (!prepared.existing) {
+        quote = await prepareQuoteChange({ data: prepared.data, operation: 'create', req: { payload, user, context: { trustedQuoteCode: quoteCode } } })
+      }
+      const source = quote ?? prepared.existing
+      if (source.status === 'sent') {
+        const settings = await outboxSettings()
+        const candidate = { event: 'quote_sent' as const, job: `quote:${source.id}`, recipient: user.id, payload: notificationContent('quote_sent', quoteCode, true) }
+        outbox = notificationChannels.map(channel => planOutboxEntry(candidate, settings, user.notificationPreferences, channel))
+      }
+    }
+    if (assistantText) {
+      const recommendations = await recommendResourcesForChat(clientText)
+      if (recommendations.length) {
+        const products = await payload.find({ collection: 'digital-products', where: { slug: { in: recommendations.map(item => item.slug) } }, limit: 3, depth: 0, user, overrideAccess: false })
+        resources = products.docs.map(product => String(product.id))
+      }
+    }
+    return atomicChatSend(user.id, user.id, 'client', { draftId: input.clientMessageId, messageId, assistantId, assistantText, text: clientText,
+      quoteCode, quote, outbox, resources, conversationId: chatRecordId('conversation', user.id), handoff: Boolean(input.handoff) })
+  }
   return serializeChatSend(String(user.id), async () => {
     const quoteCode = input.quote && identity.id ? `BG-CHAT-${identity.id.slice(0, 24).toUpperCase()}` : input.quoteCode
     const assistantIdentity = chatMessageIdentity(input.clientMessageId, user.id, user.id, 'assistant')
@@ -135,15 +179,26 @@ export async function getStaffInbox(): Promise<{ ok: true; snapshot: StaffInboxS
   if (!user) return { ok: false, error: 'Bạn không có quyền truy cập hộp thư.' }
   const payload = await getPayloadClient()
   const [conversations, messages, quotes, customers] = await Promise.all([
-    payload.find({ collection: 'conversations', limit: 100, sort: '-lastMessageAt', depth: 0, user, overrideAccess: false }),
+    payload.find({ collection: 'conversations', limit: 100, sort: '-lastMessageAt,id', depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'messages', limit: 500, sort: 'createdAt', depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'quotes', limit: 200, depth: 0, user, overrideAccess: false }),
     hasStaffPermission(user, 'customers.read')
       ? payload.find({ collection: 'users', where: { role: { equals: 'customer' } }, limit: 200, depth: 0, user, overrideAccess: false })
       : Promise.resolve({ docs: [] }),
   ])
-  const customerByID = new Map(customers.docs.map((customer) => [String(customer.id), customer]))
   const quoteCodeByID = new Map(quotes.docs.map((quote) => [String(quote.id), quote.code]))
+  const canonicalThreads = new Map<string, typeof conversations.docs[number]>()
+  for (const conversation of conversations.docs) {
+    const customerID = relationID(conversation.customer)
+    if (!canonicalThreads.has(customerID)) canonicalThreads.set(customerID, conversation)
+  }
+  const messagesByCustomer = new Map<string, typeof messages.docs>()
+  for (const message of messages.docs) {
+    const customerID = relationID(message.customer)
+    const rows = messagesByCustomer.get(customerID)
+    if (rows) rows.push(message)
+    else messagesByCustomer.set(customerID, [message])
+  }
   return {
     ok: true,
     snapshot: {
@@ -160,10 +215,9 @@ export async function getStaffInbox(): Promise<{ ok: true; snapshot: StaffInboxS
         tags: Array.isArray(customer.tags) ? customer.tags : [],
         note: typeof customer.note === 'string' ? customer.note : '',
       })),
-      threads: conversations.docs.map((conversation) => {
+      threads: [...canonicalThreads.values()].map((conversation) => {
         const customerID = relationID(conversation.customer)
-        const customer = customerByID.get(customerID)
-        const rows = messages.docs.filter((message) => relationID(message.conversation) === String(conversation.id))
+        const rows = messagesByCustomer.get(customerID) ?? []
         return {
           id: customerID,
           customer: customerID,
@@ -189,6 +243,7 @@ const conversationForCustomer = async (payload: Awaited<ReturnType<typeof getPay
     collection: 'conversations',
     where: { customer: { equals: customerID } },
     limit: 1,
+    sort: '-lastMessageAt,id',
     depth: 0,
     user,
     overrideAccess: false,
@@ -214,6 +269,9 @@ export async function persistStaffMessage(customerID: string, text: string, quot
   if (!body || body.length > 4000) return { ok: false, error: 'Nội dung tin nhắn không hợp lệ.' }
   const payload = await getPayloadClient()
   const identity = chatMessageIdentity(clientMessageId, customerID, user.id, 'owner')
+  if (!isLocalBackendMode()) {
+    return atomicChatSend(customerID, user.id, 'owner', { draftId: clientMessageId, messageId: identity.id ?? chatRecordId('staff-chat', customerID, user.id, randomUUID()), text: body, quoteCode })
+  }
   return serializeChatSend(customerID, async () => {
     const existing = await existingChatMessage(payload, user, identity)
     if (existing) return { ok: true, message: { id: existing.id, text: existing.text } }
@@ -287,7 +345,7 @@ export async function markStaffConversationRead(customerID: string): Promise<{ o
   if (!conversation) return { ok: false }
   const unread = await payload.find({
     collection: 'messages',
-    where: { and: [{ conversation: { equals: conversation.id } }, { sender: { equals: 'client' } }, { or: [{ readAt: { exists: false } }, { readAt: { equals: null } }] }] },
+    where: { and: [{ customer: { equals: customerID } }, { sender: { equals: 'client' } }, { or: [{ readAt: { exists: false } }, { readAt: { equals: null } }] }] },
     limit: 100,
     depth: 0,
     user,

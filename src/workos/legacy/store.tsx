@@ -863,15 +863,19 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
         })
       } finally { staffSending.current.delete(threadId) }
     },
-    setTakeover(threadId: string, on: boolean) {
-      let customerID = threadId
-      commit((d) => {
-        const th = thread(d, threadId)
-        customerID = th.customer
-        th.takeover = on
-        if (!on) { th.handoff = false; th.messages.push({ id: uid(), from: 'ai', t: Date.now(), text: 'Studio tiếp tục hỗ trợ bạn. Bạn cần gì thêm cứ nhắn Studio nhé.' }) }
+    async setTakeover(threadId: string, on: boolean) {
+      const actor = ref.current.session.member
+      const customerID = ref.current.threads.find(item => item.id === threadId)?.customer
+      if (!customerID) throw new Error('Không tìm thấy cuộc trò chuyện.')
+      const result = await updateStaffConversation(customerID, { takeover: on })
+      if (!result.ok) throw new Error(result.error)
+      if (ref.current.session.member !== actor) return
+      commit(d => {
+        const current = d.threads.find(item => item.id === threadId)
+        if (!current) return
+        current.takeover = on
+        if (!on) current.handoff = false
       })
-      void updateStaffConversation(customerID, { takeover: on })
     },
     readThread(threadId: string) { let customerID = threadId; commit((d) => { const th = thread(d, threadId); customerID = th.customer; th.unread = 0 }); void markStaffConversationRead(customerID) },
     saveThreadNote(threadId: string, note: string) { let customerID = threadId; commit((d) => { const th = thread(d, threadId); customerID = th.customer; th.note = note }); void updateStaffConversation(customerID, { note }) },

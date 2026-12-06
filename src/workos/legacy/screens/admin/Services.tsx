@@ -8,12 +8,14 @@ import ServiceDetail from './ServiceDetail'
 import { Btn, Page, PageHead, vnd } from '../../ui'
 
 export default function Services({ packages = false, selected, tab }: { packages?: boolean; selected?: string; tab?: string }) {
-  const { db, syncApp } = useStore()
+  const { db, syncApp, appLoadError, appLoading } = useStore()
   const [creating, setCreating] = useState(false)
   const [initializing, setInitializing] = useState(false)
   const [error, setError] = useState('')
   const section = packages ? 'goi-sme' : 'dich-vu'
   const rows = db.catalog.filter(r => Boolean(smePackage(r.code)) === packages)
+  if (appLoadError) return <Page><p role="alert">{appLoadError}</p><Btn onClick={() => void syncApp().catch(() => undefined)}>Thử tải lại</Btn></Page>
+  if (appLoading && (selected ? !rows.some(row => row.code === selected) : !rows.length)) return <Page><p role="status">Đang tải danh mục…</p></Page>
   if (selected) {
     const row = rows.find(r => r.code === selected)
     return row ? <ServiceDetail key={row.code} row={row} tab={tab} backTab={section} /> : <Page><p>Không tìm thấy dịch vụ.</p><a href={`#/admin/dich-vu/${section}`}>Về danh sách</a></Page>

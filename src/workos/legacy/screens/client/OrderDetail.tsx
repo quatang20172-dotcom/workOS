@@ -21,18 +21,22 @@ type Tab = 'tien-do' | 'duyet' | 'thanh-toan' | 'tep'
 
 export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; tab?: string }) {
   const db = useMine()
-  const { syncApp } = useStore()
+  const { syncApp, appLoading, appLoadError } = useStore()
   const o = db.orders.find((x) => x.code === code)
   const [cancel, setCancel] = useState(false)
   const [canceling, startCanceling] = useTransition()
   const [cancelError, setCancelError] = useState('')
+  if (!o && appLoading) return <Page><p role="status">Đang tải đơn…</p></Page>
+  if (!o && appLoadError) return <Page><p role="alert">{appLoadError}</p><Btn onClick={() => void syncApp().catch(() => undefined)}>Thử lại</Btn></Page>
   if (!o) return <Page><PageHead title="Không tìm thấy đơn" back={() => navigate('/app/don-hang')} /></Page>
   const current = findService(o.service)
   const svc = o.packageSnapshot ? { ...current, name: o.packageSnapshot.name } : current
   const s = orderLabel(o)
   const normalized = ['sua', 'ban-nhap'].includes(tab) ? 'duyet' : tab
   const t = (['tien-do', 'duyet', 'thanh-toan', 'tep'].includes(normalized) ? normalized : 'tien-do') as Tab
-  const pending = db.payments.find((p) => p.orderCode === o.code && p.status === 'pending')
+  const kind = o.status === 'awaiting_deposit' ? 'deposit' : o.status === 'awaiting_final' ? 'final' : o.job === 'client_review' ? 'revision' : undefined
+  const payment = db.payments.filter(p => p.orderCode === o.code && p.kind === kind && p.status !== 'paid').sort((first, second) => second.createdAt - first.createdAt)[0]
+  const pending = payment?.status === 'pending' && payment.expiresAt > Date.now() ? payment : undefined
   const go = (x: Tab) => navigate(`/app/don-hang/${o.code}${x === 'tien-do' ? '' : '/' + x}`)
 
   return (
@@ -55,7 +59,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
         <p>{o.packageSnapshot.includedRevisions} lượt sửa · Mục tiêu {o.packageSnapshot.slaDays} ngày · Cọc {o.packageSnapshot.depositPct}%</p>
         <ul className="list-disc pl-5">{o.packageSnapshot.deliverables.map(d => <li key={d}>{d}</li>)}</ul>
       </section>}
-      <Banner o={o} onPay={() => navigate(pending ? `/app/thanh-toan/${pending.id}` : `/app/don-hang/${o.code}/thanh-toan`)} onCancel={() => setCancel(true)} />
+      <Banner o={o} hasPayment={Boolean(payment)} onPay={() => navigate(payment ? `/app/thanh-toan/${payment.id}` : '/app/chat')} onCancel={() => setCancel(true)} />
 
       <div className="grid gap-6">
         <Tabs<Tab> value={t} onChange={go} items={[
@@ -76,10 +80,12 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
           {cancelError && <p role="alert" className="text-xs text-warn">{cancelError}</p>}
           <div className="flex gap-2 justify-end"><Btn onClick={() => setCancel(false)} disabled={canceling}>Giữ đơn</Btn><Btn kind="primary" disabled={canceling} onClick={() => startCanceling(async () => {
             setCancelError('')
-            const result = await cancelManagedOrder(o.code)
-            if (!result.ok) { setCancelError(result.error); return }
-            await syncApp()
-            setCancel(false)
+            try {
+              const result = await cancelManagedOrder(o.code)
+              if (!result.ok) { setCancelError(result.error); return }
+              void syncApp().catch(() => undefined)
+              setCancel(false)
+            } catch { setCancelError('Chưa xác nhận được việc hủy. Bạn hãy kiểm tra lại trạng thái đơn.') }
           })}>{canceling ? 'Đang hủy…' : 'Hủy đơn'}</Btn></div>
         </Modal>
       )}
@@ -88,10 +94,10 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
   )
 }
 
-function Banner({ o, onPay, onCancel }: { o: Order; onPay: () => void; onCancel: () => void }) {
+function Banner({ o, hasPayment, onPay, onCancel }: { o: Order; hasPayment: boolean; onPay: () => void; onCancel: () => void }) {
   const base = 'flex items-center gap-3 px-4 py-3 rounded-r2 text-[13px] max-sm:flex-wrap'
-  if (o.status === 'awaiting_deposit') return <div className={`${base} bg-warn/10 text-ink`}><Icon name="card" className="text-warn" /><p className="flex-1">Đơn sẽ bắt đầu ngay khi studio nhận cọc <b>{vnd(o.price.depositAmount)}</b>.</p><Btn size="s" onClick={onCancel}>Hủy đơn</Btn><Btn size="s" kind="primary" onClick={onPay}>Thanh toán cọc</Btn></div>
-  if (o.status === 'awaiting_final') return <div className={`${base} bg-warn/10`}><Icon name="card" className="text-warn" /><p className="flex-1">Bạn đã duyệt bản v{o.version}. Thanh toán phần còn lại <b>{vnd(o.price.total - o.paid)}</b> để mở tệp gốc.</p><Btn size="s" kind="primary" onClick={onPay}>Thanh toán</Btn></div>
+  if (o.status === 'awaiting_deposit') return <div className={`${base} bg-warn/10 text-ink`}><Icon name="card" className="text-warn" /><p className="flex-1">Đơn sẽ bắt đầu ngay khi studio nhận cọc <b>{vnd(o.price.depositAmount)}</b>.</p>{o.paid === 0 && <Btn size="s" onClick={onCancel}>Hủy đơn</Btn>}<Btn size="s" kind="primary" onClick={onPay}>{hasPayment ? 'Thanh toán cọc' : 'Nhắn Studio về khoản cọc'}</Btn></div>
+  if (o.status === 'awaiting_final') return <div className={`${base} bg-warn/10`}><Icon name="card" className="text-warn" /><p className="flex-1">Bạn đã duyệt bản v{o.version}. Thanh toán phần còn lại <b>{vnd(o.price.total - o.paid)}</b> để mở tệp gốc.</p><Btn size="s" kind="primary" onClick={onPay}>{hasPayment ? 'Thanh toán' : 'Nhắn Studio về thanh toán'}</Btn></div>
   if (o.job === 'input_required' && o.input) return <AskBox o={o} />
   if (o.job === 'on_hold') return <div className={`${base} bg-soft`}><Icon name="clock" /><p className="flex-1">Studio tạm dừng đơn này. Chuyên viên sẽ liên hệ với bạn.</p></div>
   if (o.status === 'canceled') return <div className={`${base} bg-soft text-ink-2`}><Icon name="x" /><p className="flex-1">Đơn đã hủy — {o.cancelReason}</p></div>

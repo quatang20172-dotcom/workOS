@@ -63,3 +63,14 @@ it('B25: a pre-selected (suggested) package stays editable and "Quay lại" retu
   fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
   expect(await screen.findByRole('button', { name: 'Chọn Logo' })).toBeTruthy()
 })
+
+it('offers the saved quote even if the post-submit refresh fails', async () => {
+  m.syncApp.mockRejectedValueOnce(new Error('Offline'))
+  render(<NewWork code="logo" />)
+  fireEvent.change(screen.getByLabelText('Mục tiêu *'), { target: { value: 'Launch' } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Xem lại' })).not.toBeDisabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Xem lại' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu báo giá' }))
+  expect(await screen.findByRole('link', { name: /Xem chi tiết báo giá/ })).toBeInTheDocument()
+  expect(m.persistQuote).toHaveBeenCalledTimes(1)
+})

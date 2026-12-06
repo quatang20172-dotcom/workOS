@@ -41,6 +41,9 @@ export function recordCommercialStage(original: Row | undefined, data: Row, now:
     history.push({ kind: 'commercial_stage', stage, enteredAt: now, id: `stage:${stage}:${now}`, t: Date.parse(now), actor: 'system', internal: true, text: `Chuyển giai đoạn: ${commercialLabels[stage]}` })
   return [...incoming, ...history]
 }
+export function creditOrderStage(original: Row, changes: Row, stamp: string): Row {
+  return { ...original, ...changes, events: recordCommercialStage(original, changes, stamp) }
+}
 export function pipelineTotals(cards: Pick<PipelineCard, 'stage' | 'value'>[]) {
   return Object.fromEntries(Object.keys(commercialLabels).map(stage => {
     const list = cards.filter(card => card.stage === stage)

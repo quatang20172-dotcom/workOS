@@ -180,9 +180,8 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
       captureAsset,
       captureViewport,
     })
-    setSaving(false)
     if (!persisted.ok) { setConfirm(false); setErr(persisted.error); return }
-    await syncApp()
+    void Promise.resolve(syncApp()).catch(() => undefined)
     autosave.clear()
     navigate(`/app/don-hang/${o.code}/duyet`)
     } catch { setConfirm(false); setErr('Không gửi được yêu cầu. Bạn thử lại; bản nháp vẫn được giữ.') } finally { setSaving(false) }
@@ -325,10 +324,12 @@ function ReviewStudio({ o, extraRevision }: { o: Order; extraRevision: number })
           {paymentError && <p role="alert" className="text-xs text-warn bg-warn/10 rounded-r px-3 py-2">{paymentError}</p>}
           <div className="flex gap-2 justify-end"><Btn onClick={() => setConfirm(false)}>Để sau</Btn><Btn kind="primary" disabled={buying} onClick={() => startBuying(async () => {
             setPaymentError('')
-            const result = await createManagedRevisionPayment(o.code)
-            if (!result.ok || !result.paymentId) { setPaymentError(result.ok ? 'Chưa thể tạo giao dịch.' : result.error); return }
-            await syncApp()
-            navigate(`/app/thanh-toan/${result.paymentId}`)
+            try {
+              const result = await createManagedRevisionPayment(o.code)
+              if (!result.ok || !result.paymentId) { setPaymentError(result.ok ? 'Chưa thể tạo giao dịch.' : result.error); return }
+              void Promise.resolve(syncApp()).catch(() => undefined)
+              navigate(`/app/thanh-toan/${result.paymentId}`)
+            } catch { setPaymentError('Không tạo được giao dịch. Bạn có thể thử lại; góp ý chưa gửi vẫn được giữ.') }
           })}>{buying ? 'Đang tạo…' : 'Mua lượt sửa'}</Btn></div>
         </Modal>
       ) : (

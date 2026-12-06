@@ -1,4 +1,5 @@
 // @ts-nocheck -- ported verbatim from the Figma Make source; types came from generated CMS types.
+import { effectiveQuoteStatus } from '../collections/quote-lifecycle'
 import { aiBudgetSchema, type AiBudgetSettings } from '@/workos/lib/ai-budget'
 
 
@@ -258,7 +259,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         rush: Boolean(quote.rush),
         price: priceOf(quote),
         includedRevisions: quote.includedRevisions,
-        status: quote.status,
+        status: effectiveQuoteStatus(quote),
         createdAt: time(quote.createdAt),
         expiresAt: time(quote.expiresAt),
         orderCode: orderCodeByID.get(relationID(quote.order)),
@@ -362,7 +363,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     payload.find({ collection: 'subscriptions', limit: 1, depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'credit-transactions', limit: 200, sort: '-createdAt', depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'review-comments', limit: 500, sort: 'createdAt', depth: 1, user, overrideAccess: false }),
-    payload.find({ collection: 'conversations', limit: 1, depth: 0, user, overrideAccess: false }),
+    payload.find({ collection: 'conversations', limit: 0, sort: '-lastMessageAt,id', depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'messages', limit: 200, sort: 'createdAt', depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'digital-purchases' as never, limit: 100, depth: 0, user, overrideAccess: false }),
     payload.find({ collection: 'digital-products' as never, limit: 100, depth: 0, user, overrideAccess: false }),
@@ -446,7 +447,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       rush: Boolean(quote.rush),
       price: priceOf(quote),
       includedRevisions: quote.includedRevisions,
-      status: quote.status,
+      status: effectiveQuoteStatus(quote),
       createdAt: time(quote.createdAt),
       expiresAt: time(quote.expiresAt),
       orderCode,
@@ -489,8 +490,9 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
     orderCode: orderCodeByID.get(relationID(entry.order)),
   }))
   const conversation = conversationsResult.docs[0]
+  const conversationIds = new Set(conversationsResult.docs.map(thread => String(thread.id)))
   const messages = messagesResult.docs
-    .filter((message) => !conversation || relationID(message.conversation) === String(conversation.id))
+    .filter((message) => !conversation || conversationIds.has(relationID(message.conversation)))
     .map((message) => ({
       id: String(message.id),
       from: message.sender === 'client' ? 'me' as const : message.sender === 'owner' ? 'owner' as const : 'ai' as const,

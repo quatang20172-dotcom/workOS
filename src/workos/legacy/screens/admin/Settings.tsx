@@ -1,3 +1,4 @@
+import { hasBankTransfer } from '@/workos/lib/bank-transfer'
 import { NotificationOutboxPanel } from '../../components/NotificationOutboxPanel'
 import { useStore, type Settings as LegacySettings } from '../../store'
 import { useEffect, useState } from 'react'
@@ -43,8 +44,10 @@ export default function Settings({ section = 'doanh-nghiep' }: { section?: strin
   return <Page max={880}><PageHead title={config?.label ?? 'Dữ liệu'} sub={config?.description ?? 'Xuất các mục cài đặt và đọc 200 thay đổi gần nhất; không chứa khóa bí mật.'} />
     {error && <p role="alert" className="text-sm text-warn">{error} <Btn onClick={() => void load()}>Thử tải lại</Btn></p>}
     {!data && !error && <p role="status">Đang tải cài đặt…</p>}
+    {key === 'thanh-toan' && data && !hasBankTransfer({ bankName: data.sections[key].bankName, bankAccount: data.sections[key].bankAccount, accountName: data.sections[key].accountName }) && <p role="status">Chuyển khoản đang ẩn với khách. Bạn hãy lưu tài khoản nhận tiền thật của Studio.</p>}
+    {key === 'thanh-toan' && data && !data.configured.payOS && !data.configured.SePay && <p className="text-sm">Chưa có webhook tự động. Bạn có thể đối soát chuyển khoản thủ công sau khi lưu tài khoản nhận tiền.</p>}
     {data && config && <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void save() }}>
-      {Object.entries(draft).map(([name, value]) => {
+      {Object.entries(draft).filter(([name]) => name !== 'gateway' || data.configured.payOS || data.configured.SePay).map(([name, value]) => {
         const fieldIssues = issues.filter(issue => issue.path[0] === name)
         const accessibility = {
           'aria-invalid': fieldIssues.length > 0,
