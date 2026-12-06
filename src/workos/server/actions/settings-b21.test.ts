@@ -28,3 +28,19 @@ it('denies unprivileged specialists before writing', async () => {
   expect(await updateManagedSettings(input)).toMatchObject({ ok: false })
   expect(m.updateGlobal).not.toHaveBeenCalled()
 })
+
+it('validates and returns the Studio budget and exchange-rate boundaries', async () => {
+  const extra = { monthlyAiBudgetUsd: 10_000, aiAlertPcts: [100, 1, 80, 80], aiHardStop: true, usdVndRate: 40_000 }
+  expect(await updateManagedSettings({ ...input, ...extra })).toMatchObject({ ok: true, settings: { ...extra, aiAlertPcts: [1, 80, 100] } })
+  expect(await updateManagedSettings({ ...input, monthlyAiBudgetUsd: 0, usdVndRate: 10_000 })).toMatchObject({ ok: true })
+})
+
+it.each([
+  { monthlyAiBudgetUsd: -1 }, { monthlyAiBudgetUsd: 10_001 }, { monthlyAiBudgetUsd: Infinity },
+  { usdVndRate: 9_999 }, { usdVndRate: 40_001 }, { usdVndRate: 25_500.5 },
+  { aiAlertPcts: [] }, { aiAlertPcts: [0, 101] }, { aiAlertPcts: [12.3] },
+  { aiHardStop: 'true' } as unknown as { aiHardStop: boolean },
+])('rejects an invalid AI setting before writing: %o', async extra => {
+  expect(await updateManagedSettings({ ...input, ...extra })).toMatchObject({ ok: false, error: expect.stringMatching(/[À-ỹ]/u) })
+  expect(m.updateGlobal).not.toHaveBeenCalled()
+})

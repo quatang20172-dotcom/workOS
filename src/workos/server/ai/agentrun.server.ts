@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { runtimeAddress } from '@/workos/lib/runtime-config'
 import { verifyRuntimeHost } from './runtime-network.server'
@@ -51,6 +52,42 @@ export async function agentRunConnection(baseUrl?: string, token?: string) {
     try { return JSON.parse(raw) as unknown } catch { throw new Error('AgentRun trả dữ liệu không hợp lệ.') }
   }
 }
+const usageSchema = z.object({
+  total_usd: z.number().finite().nonnegative(),
+  account: z.object({
+    monthly_cap_usd: z.number().finite().nonnegative().nullable(),
+    month_to_date_usd: z.number().finite().nonnegative(),
+    balance_usd: z.number().finite(),
+    hard_stop: z.boolean(),
+  }).nullable(),
+})
+const usageCache = new Map<string, { expires: number; value: Promise<z.infer<typeof usageSchema>> }>()
+
+export async function agentRunUsage(baseUrl?: string, token?: string) {
+  const base = baseUrl || process.env.AGENTRUN_BASE_URL || 'https://api.agentrun.ai'
+  const key = token || (baseUrl ? '' : process.env.AGENTRUN_API_KEY?.trim())
+  if (!key) throw new Error('Chưa cấu hình khóa AgentRun Cloud.')
+  const cacheKey = createHash('sha256').update(JSON.stringify([base, key])).digest('hex')
+  const cached = usageCache.get(cacheKey)
+  if (cached && cached.expires > Date.now()) return cached.value
+  if (!cached && usageCache.size >= 32) {
+    const oldest = usageCache.keys().next().value
+    if (oldest !== undefined) usageCache.delete(oldest)
+  }
+  const value = (async () => {
+    const send = await agentRunConnection(base, key)
+    const parsed = usageSchema.safeParse(await send('/usage'))
+    if (!parsed.success) throw new Error('AgentRun trả số liệu tài khoản không hợp lệ.')
+    return parsed.data
+  })()
+  const entry = { expires: Date.now() + 5 * 60_000, value }
+  usageCache.set(cacheKey, entry)
+  try { return await value } catch (error) {
+    if (usageCache.get(cacheKey) === entry) usageCache.delete(cacheKey)
+    throw error
+  }
+}
+
 export async function probeAgentRun(base?: string, token?: string, agentId?: string) {
   const send = await agentRunConnection(base, token)
   const body = await send('/agents')

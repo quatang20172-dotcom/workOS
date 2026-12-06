@@ -1,6 +1,7 @@
 import type * as S from '../server/actions/modules'
 import { rpc } from '../rpc.functions'
 export type * from '../lib/modules'
+export const getAgentRunAccount: typeof S.getAgentRunAccount = (...args) => rpc('modules', 'getAgentRunAccount', args)
 export const getModules: typeof S.getModules = (...args) => rpc('modules', 'getModules', args)
 export const saveRuntime: typeof S.saveRuntime = (...args) => rpc('modules', 'saveRuntime', args)
 export const checkRuntime: typeof S.checkRuntime = (...args) => rpc('modules', 'checkRuntime', args)

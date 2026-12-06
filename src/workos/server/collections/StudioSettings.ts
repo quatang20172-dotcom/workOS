@@ -1,3 +1,4 @@
+import { defaultAiBudget } from '@/workos/lib/ai-budget'
 import { legalDefaults } from '@/workos/lib/legal'
 import type { GlobalConfig } from '@/workos/server/payload-lite'
 import { authenticated, permitted } from '@/workos/server/appAccess'
@@ -35,6 +36,10 @@ export const StudioSettings: GlobalConfig = {
     { name: 'extraRevision', type: 'number', required: true, min: 0, max: 5_000_000, defaultValue: 200_000 },
     { name: 'qrTtlMin', type: 'number', required: true, min: 5, max: 60, defaultValue: 15 },
     { name: 'quoteTtlH', type: 'number', required: true, min: 1, max: 168, defaultValue: 24 },
+    { name: 'monthlyAiBudgetUsd', type: 'number', min: 0, max: 10_000, defaultValue: defaultAiBudget.monthlyAiBudgetUsd },
+    { name: 'aiAlertPcts', type: 'json', defaultValue: defaultAiBudget.aiAlertPcts },
+    { name: 'aiHardStop', type: 'checkbox', defaultValue: defaultAiBudget.aiHardStop },
+    { name: 'usdVndRate', type: 'number', min: 10_000, max: 40_000, defaultValue: defaultAiBudget.usdVndRate },
     { name: 'modelBudgetPct', type: 'number', required: true, min: 5, max: 30, defaultValue: 12 },
     {
       name: 'gateway',

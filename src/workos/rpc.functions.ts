@@ -47,6 +47,7 @@ export const workosRpc = createServerFn({ method: 'POST' })
   }) as unknown as (input: RpcInput) => Promise<RpcInput>)
   .handler(async ({ data }) => {
     const request = getRequest()
+    if (data.module === 'reviewRounds' && ['listOrderAcceptances', 'getOrderAcceptance', 'verifyOrderAcceptance'].includes(data.fn)) setResponseHeader('Cache-Control', 'no-store')
     const { rpcRateRoute, takeRequest, RATE_MESSAGE } = await import('./server/request-security.server')
     const route = rpcRateRoute(data.module, data.fn)
     if (route) {
@@ -82,6 +83,10 @@ export const workosRpc = createServerFn({ method: 'POST' })
     } catch (error) {
       const { logRequestError } = await import('@/lib/request-context.server')
       logRequestError('rpc_error')
+      if (data.module === 'modules' && (data.fn === 'runAgent' || data.fn === 'publicSalesChat')) {
+        const { APIError } = await import('./server/payload-lite')
+        if (error instanceof APIError && error.status === 429) setResponseStatus(429)
+      }
       return { ok: false as const, error: error instanceof Error && /[À-ỹ]/u.test(error.message) && !/https?:|token|api.?key|secret|password|authorization|bearer/i.test(error.message) ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại hoặc liên hệ Studio.' }
     }
   })

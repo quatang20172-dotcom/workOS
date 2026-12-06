@@ -11,3 +11,9 @@ export const decideReviewRound: typeof S.decideReviewRound = (...args: unknown[]
 export const setReviewDue: typeof S.setReviewDue = (...args: unknown[]) => rpc('reviewRounds', 'setReviewDue', args) as never
 
 export const acceptReviewMinorChanges: typeof S.acceptReviewMinorChanges = (...args: unknown[]) => rpc('reviewRounds', 'acceptReviewMinorChanges', args) as never
+
+export const listOrderAcceptances = (code: string) => rpc<Awaited<ReturnType<typeof S.listOrderAcceptances>>>('reviewRounds', 'listOrderAcceptances', [code])
+
+export const getOrderAcceptance = (input: { code: string; roundId: string }) => rpc<Awaited<ReturnType<typeof S.getOrderAcceptance>>>('reviewRounds', 'getOrderAcceptance', [input])
+
+export const verifyOrderAcceptance = (hash: string) => rpc<Awaited<ReturnType<typeof S.verifyOrderAcceptance>>>('reviewRounds', 'verifyOrderAcceptance', [hash])

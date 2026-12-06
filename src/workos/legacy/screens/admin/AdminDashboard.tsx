@@ -1,9 +1,11 @@
+import { getModules, type ModuleSnapshot } from '@/workos/actions/modules'
+import { AiSpendStatus } from '../../components/AiSpendStatus'
 import { PipelineSummary } from '../../components/PipelineSummary'
 import { ProductionSummary } from '../../components/ProductionPlanning'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { findService } from '../../lib/catalog'
 import { JOB_STAGE_LABELS, JOB_STATES } from '../../lib/job-machine'
-import { useStore } from '../../store'
+import { canStaff, useStore } from '../../store'
 import { Box, Btn, Empty, Page, PageHead, Section, StatRow, vnd, when } from '../../ui'
 import PendingWork from '../../components/PendingWork'
 import { QUOTE_STATUS_LABEL } from '../../lib/quote-status'
@@ -15,6 +17,15 @@ export default function AdminDashboard() {
   const { db, syncApp } = useStore()
   const [refreshing, setRefreshing] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [spend, setSpend] = useState<ModuleSnapshot['spend']>()
+  const [spendError, setSpendError] = useState(false)
+  const showAiSpend = canStaff(db, 'agents.read')
+  useEffect(() => {
+    if (!showAiSpend) return
+    let current = true
+    void getModules().then(result => { if (current) { setSpend(result.spend); setSpendError(false) } }).catch(() => { if (current) setSpendError(true) })
+    return () => { current = false }
+  }, [showAiSpend, revision])
   const [error, setError] = useState('')
   const date = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
   const today = db.payments.filter(p => p.status === 'paid' && p.paidAt && date(p.paidAt) === date(Date.now())).reduce((n, p) => n + p.amount, 0)
@@ -54,6 +65,7 @@ export default function AdminDashboard() {
       { label: 'Chờ duyệt', value: stageCounts.get('pending_approval') ?? 0 },
       { label: 'Biên lãi ước tính', value: sales ? `${Math.round((sales - cost) / sales * 100)}%` : '—', hint: 'Theo chi phí mô hình AI ước tính' },
     ]} />
+    {showAiSpend && (spendError ? <p role="status" className="text-sm text-warn">Không tải được chi phí AI tháng này.</p> : spend ? <AiSpendStatus spend={spend} compact /> : null)}
     <PipelineSummary key={`pipeline-${revision}`} />
     <PendingWork key={revision} compact />
     <ProductionSummary key={`sla-${revision}`} />

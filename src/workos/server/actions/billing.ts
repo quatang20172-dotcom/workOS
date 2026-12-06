@@ -72,7 +72,7 @@ export async function closeAgentCreditPeriod(input: unknown) {
   const runs = (await rows<AgentRun>('agent-runs')).filter(r => r.status !== 'running' && periodOf(r.createdAt) === p)
   if (runs.length === 0) throw new APIError('Tháng này chưa có lượt chạy agent.', 400)
   const services = serviceCosts(runs)
-  const closing: AgentCreditClosing = { id, period: p, runs: runs.length, tokens: services.reduce((s, g) => s + g.tokens, 0), estimatedCredits: services.reduce((s, g) => s + g.estimatedCredits, 0), confirmedCredits: services.reduce((s, g) => s + g.confirmedCredits, 0), unknownRuns: services.reduce((s, g) => s + g.unknown, 0), services, closedBy: String(u.id), closedAt: new Date().toISOString() }
+  const closing: AgentCreditClosing = { id, period: p, runs: runs.length, tokens: services.reduce((s, g) => s + g.tokens, 0), estimatedCredits: services.reduce((s, g) => s + g.estimatedCredits, 0), confirmedCredits: services.reduce((s, g) => s + g.confirmedCredits, 0), remoteUsd: services.reduce((s, g) => s + g.remoteUsd, 0), unknownRuns: services.reduce((s, g) => s + g.unknown, 0), services, closedBy: String(u.id), closedAt: new Date().toISOString() }
   await (await getPayloadClient()).create({ collection: 'agent-credit-closings', data: closing, overrideAccess: true, depth: 0 })
   return closing
 }

@@ -1,3 +1,4 @@
+import { formatUsd } from './AiSpendStatus'
 import { useCallback, useEffect, useState } from 'react'
 import { closeAgentCreditPeriod, issueSalesInvoice, listAgentCreditClosings, listSalesInvoices, markSalesInvoicePaid, previewSalesBilling } from '@/workos/actions/billing'
 import type { AgentCreditClosing, SalesInvoice } from '@/workos/lib/billing'
@@ -60,7 +61,7 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
       const closing = await closeAgentCreditPeriod(period)
       window.__lovableEvents?.track?.('project.agent_credit_closed', { period: closing.period, runs: closing.runs, estimated_credits: closing.estimatedCredits, confirmed_credits: closing.confirmedCredits, unknown_runs: closing.unknownRuns })
     })}>Chốt {monthLabel(period).toLowerCase()}</Btn>}</div>
-      {closings.length ? <ul className="divide-y divide-line">{closings.map(c => <li key={c.id} className="py-2 grid gap-1 text-[13px]"><div className="flex flex-wrap gap-2"><b>{monthLabel(c.period)}</b><span className="text-ink-3">{c.runs} lượt · {c.tokens.toLocaleString('vi-VN')} token</span><span className="ml-auto tabular-nums">~{c.estimatedCredits.toFixed(2)} credit ước tính{c.confirmedCredits ? ` · ${c.confirmedCredits.toFixed(2)} xác nhận` : ''}</span></div><p className="text-xs text-ink-3">{c.services.map(s => `${s.service}: ${s.runs} lượt`).join(' · ')}{c.unknownRuns ? ` · ${c.unknownRuns} lượt chưa có số credit` : ''} · Chốt {new Date(c.closedAt).toLocaleString('vi-VN')}</p></li>)}</ul> : <p className="text-[13px] text-ink-3">Chưa chốt tháng nào. Số đã chốt không đổi khi có lượt chạy mới.</p>}
+      {closings.length ? <ul className="divide-y divide-line">{closings.map(c => <li key={c.id} className="py-2 grid gap-1 text-[13px]"><div className="flex flex-wrap gap-2"><b>{monthLabel(c.period)}</b><span className="text-ink-3">{c.runs} lượt · {c.tokens.toLocaleString('vi-VN')} token</span><span className="ml-auto tabular-nums">~{c.estimatedCredits.toFixed(2)} credit ước tính{c.confirmedCredits ? ` · ${c.confirmedCredits.toFixed(2)} xác nhận` : ''}</span></div><p className="text-xs text-ink-3">{c.services.map(s => `${s.service}: ${s.runs} lượt`).join(' · ')}{c.remoteUsd !== undefined ? ` · USD ghi nhận: ${formatUsd(c.remoteUsd)}` : ''}{c.unknownRuns ? ` · ${c.unknownRuns} lượt chưa rõ chi phí` : ''} · Chốt {new Date(c.closedAt).toLocaleString('vi-VN')}</p></li>)}</ul> : <p className="text-[13px] text-ink-3">Chưa chốt tháng nào. Số đã chốt không đổi khi có lượt chạy mới.</p>}
     </div>
   </section>
 }

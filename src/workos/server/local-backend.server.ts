@@ -461,7 +461,7 @@ async function executeLocalRpc(fn: string, args: Record<string, any>): Promise<{
       const command: ReviewCommand = fn === 'workos_open_review_round'
         ? { operation: 'open', actor: String(args.p_actor), version: Number(args.p_version), stage: args.p_stage, submit: Boolean(args.p_submit) }
         : fn === 'workos_decide_review_round'
-          ? { operation: 'decide', actor: String(args.p_actor), expected: args.p_expected as ReviewDocument, decision: args.p_decision, note: args.p_note, qrTtlMin: Number(store.globals.find(g => g.slug === 'studio-settings')?.data.qrTtlMin ?? 30) }
+          ? { operation: 'decide', actor: String(args.p_actor), expected: args.p_expected as ReviewDocument, decision: args.p_decision, note: args.p_note, acceptance: args.p_acceptance, qrTtlMin: Number(store.globals.find(g => g.slug === 'studio-settings')?.data.qrTtlMin ?? 30) }
           : fn === 'workos_accept_review_changes' ? { operation: 'minor', actor: String(args.p_actor) } : { operation: 'due', actor: String(args.p_actor), dueAt: args.p_due }
       const result = planReviewTransaction({ ...orderRow.data, id: orderId }, rounds, round, command, stamp)
       if (result.writes.length) {

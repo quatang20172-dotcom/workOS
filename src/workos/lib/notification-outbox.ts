@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const notificationEvents = ['review_mention', 'quote_sent', 'deposit_confirmed', 'revision_requested', 'deposit_reminder', 'draft_pending', 'approval_reminder', 'order_completed', 'final_payment_reminder', 'workflow_waiting', 'workflow_overdue'] as const
+export const notificationEvents = ['review_mention', 'quote_sent', 'deposit_confirmed', 'revision_requested', 'deposit_reminder', 'draft_pending', 'approval_reminder', 'order_completed', 'order_accepted', 'final_payment_reminder', 'workflow_waiting', 'workflow_overdue'] as const
 export const notificationChannels = ['in_app', 'email', 'zns'] as const
 export type NotificationEvent = typeof notificationEvents[number]
 export type NotificationChannel = typeof notificationChannels[number]
@@ -9,6 +9,7 @@ export const eventLabels: Record<NotificationEvent, string> = {
   workflow_waiting: 'Bước quy trình chờ duyệt', workflow_overdue: 'Bước quy trình quá hạn',
   deposit_confirmed: 'Đã xác nhận cọc', revision_requested: 'Đã ghi nhận yêu cầu sửa',
   quote_sent: 'Báo giá đã gửi', deposit_reminder: 'Nhắc cọc (24 giờ)', draft_pending: 'Bản nháp chờ duyệt',
+  order_accepted: 'Đã nghiệm thu',
   approval_reminder: 'Nhắc duyệt (48 giờ)', order_completed: 'Đơn hoàn tất', final_payment_reminder: 'Nhắc thanh toán cuối',
 }
 export const channelLabels: Record<NotificationChannel, string> = { in_app: 'Trong ứng dụng', email: 'Email', zns: 'Zalo ZNS' }
@@ -29,6 +30,7 @@ export function notificationContent(event: NotificationEvent, code: string, quot
     deposit_confirmed: `Đơn ${code} đã được xác nhận thanh toán cọc.`, revision_requested: `Đơn ${code} đã ghi nhận yêu cầu sửa. Studio sẽ xử lý trong vòng sửa tiếp theo.`,
     quote_sent: `Báo giá ${code} đã sẵn sàng.`, deposit_reminder: `Đơn ${code} đang chờ bạn thanh toán cọc.`,
     draft_pending: `Bản nháp đơn ${code} đang chờ bạn duyệt.`, approval_reminder: `Bạn chưa duyệt bản nháp đơn ${code} sau 48 giờ.`,
+    order_accepted: `Đơn ${code} đã nghiệm thu. Bạn có thể mở đơn để lưu biên bản.`,
     order_completed: `Đơn ${code} đã hoàn tất. Cảm ơn bạn!`, final_payment_reminder: `Vui lòng thanh toán phần còn lại của đơn ${code} để nhận tệp gốc.`,
   }
   return { code, text: messages[event], href: `#/app/${quote ? 'bao-gia' : 'don-hang'}/${encodeURIComponent(code)}`, templateData: { order_code: code, message: messages[event] } }

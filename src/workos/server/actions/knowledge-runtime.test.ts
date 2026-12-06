@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), create: vi.fn(), update: vi.fn(), rpc: vi.fn(), execute: vi.fn(), compare: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), create: vi.fn(), update: vi.fn(), rpc: vi.fn(), execute: vi.fn(), compare: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
 vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }) }))
@@ -18,6 +18,7 @@ function source(id: string, customerId?: string): KnowledgeSource {
 }
 beforeEach(() => {
   vi.resetAllMocks()
+  m.findGlobal.mockResolvedValue({})
   m.currentUser.mockResolvedValue({ id: 'admin', role: 'admin', collection: 'users', active: true })
   docs = {
     orders: [{ id: 'order', code: 'ORD', customer: 'a', brandKit: 'brand-a' }],
@@ -53,4 +54,22 @@ it('rejects mixed customer order and work request before admission or dispatch',
   docs['work-requests'] = [{ id: 'work', agent: 'writer', customer: 'b' }]
   await expect(runAgent({ agent: 'writer', input: 'Giá cà phê?', orderCode: 'ORD', workRequest: 'work' })).rejects.toThrow('cùng khách hàng')
   expect(m.rpc).not.toHaveBeenCalled(); expect(m.execute).not.toHaveBeenCalled()
+})
+
+it('rejects an AgentRun reservation that exceeds the agent monthly USD cap before admission', async () => {
+  docs['agent-configs'][0].monthlyCostLimitUsd = 1.25
+  docs['agent-runs'] = [{ id: 'previous', agent: 'writer', status: 'canceled', createdAt: new Date().toISOString(), remoteCostUsd: .5 }]
+  await expect(runAgent({ agent: 'writer', input: 'Create a draft' })).rejects.toMatchObject({ status: 429, message: expect.stringContaining('hạn mức chi phí USD') })
+  expect(m.rpc).not.toHaveBeenCalled()
+  expect(m.execute).not.toHaveBeenCalled()
+})
+
+it('rejects studio overspend using both public chat spend and in-flight workforce reservations', async () => {
+  const at = new Date().toISOString()
+  m.findGlobal.mockResolvedValue({ monthlyAiBudgetUsd: 2, aiHardStop: true })
+  docs['agent-runs'] = [{ id: 'pending', agent: 'other', status: 'running', createdAt: at, reservedCostUsd: 1, remoteCostUsd: .25 }]
+  docs['ai-usage-events'] = [{ id: 'chat', at, source: 'public-chat', costUsd: .5 }]
+  await expect(runAgent({ agent: 'writer', input: 'Create a draft' })).rejects.toMatchObject({ status: 429, message: expect.stringContaining('trần Studio') })
+  expect(m.rpc).not.toHaveBeenCalled()
+  expect(m.execute).not.toHaveBeenCalled()
 })

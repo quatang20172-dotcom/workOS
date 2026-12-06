@@ -7,6 +7,7 @@ import Revise from './Revise'
 import { VersionComparison } from '../../components/VersionComparison'
 import { BriefSummary } from '../../components/BriefFields'
 import { useState, useTransition } from 'react'
+import { OrderAcceptances } from '../../components/OrderAcceptances'
 import { OrderFileList } from '../../components/OrderDelivery'
 import { printOrderReceipt } from '../../lib/receipt'
 import { cancelManagedOrder, answerManagedOrderInput } from '@/workos/actions/commerce'
@@ -46,6 +47,7 @@ export default function OrderDetail({ code, tab = 'tien-do' }: { code: string; t
       </div>
 
       <LifecycleStepper order={o} />
+      <OrderAcceptances key={o.code} code={o.code} />
       {o.status === 'completed' && <PostCompletion key={o.code} code={o.code} />}
 
       {o.packageSnapshot && <section className="border border-line rounded-r2 p-4 mb-4 text-sm grid gap-2" aria-label="Gói đã chốt">

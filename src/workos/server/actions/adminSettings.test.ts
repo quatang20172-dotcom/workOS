@@ -38,3 +38,12 @@ it('does not export arbitrary global fields or secret values', async () => {
   expect(result.sections).not.toHaveProperty('productionPlanning')
   expect((await checkPaymentSettings()).message).toContain('chưa gọi API')
 })
+
+it('persists the editable AI cost section and rejects invalid bounds with a Vietnamese error', async () => {
+  const section = 'ai-chi-phi'
+  const expected = sectionValues(section, {})
+  await expect(saveAdminSettings({ section, expected, values: { ...expected, usdVndRate: 9999 } })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Tỷ giá tối thiểu') })
+  expect(m.updateGlobal).not.toHaveBeenCalled()
+  const values = { ...expected, monthlyAiBudgetUsd: 1.25, aiAlertPcts: [80, 50, 100], aiHardStop: true, usdVndRate: 25_500 }
+  expect((await saveAdminSettings({ section, expected, values })).sections[section]).toMatchObject({ ...values, aiAlertPcts: [50, 80, 100] })
+})
