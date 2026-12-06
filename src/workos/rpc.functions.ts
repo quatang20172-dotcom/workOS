@@ -47,6 +47,7 @@ export const workosRpc = createServerFn({ method: 'POST' })
   }) as unknown as (input: RpcInput) => Promise<RpcInput>)
   .handler(async ({ data }) => {
     const request = getRequest()
+    if (data.module === 'reviewRounds' && ['listOrderAcceptances', 'getOrderAcceptance', 'verifyOrderAcceptance'].includes(data.fn)) setResponseHeader('Cache-Control', 'no-store')
     const { rpcRateRoute, takeRequest, RATE_MESSAGE } = await import('./server/request-security.server')
     const route = rpcRateRoute(data.module, data.fn)
     if (route) {

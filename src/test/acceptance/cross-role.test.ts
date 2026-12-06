@@ -192,6 +192,8 @@ describe('cross-role acceptance on the local backend through the registry', () =
     expect(await as('customer', () => a.review.persistReviewBatch(review))).toEqual({ ok: true })
     expect(await as('customer', () => a.review.persistReviewBatch(review))).toEqual({ ok: true })
     expect(orderRow().data.usedRevisions).toBe(1)
+    expect(rows('review-rounds').find(row => row.id === first.id)?.data).not.toHaveProperty('acceptance')
+    expect(await as('customer', () => a.reviewRounds.listOrderAcceptances(code))).toEqual([])
     const customerSnapshot = await as('customer', () => a.snapshot.getAppSnapshot())
     expect(customerSnapshot).toMatchObject({
       authenticated: true, kind: 'customer',
@@ -207,7 +209,15 @@ describe('cross-role acceptance on the local backend through the registry', () =
     expect(orderRow().data.version).toBe(2)
     const second = await releaseQC(code)
     const decision = { code, roundId: second.id, decision: 'approved_with_changes', note: 'Warm the background slightly' }
-    await as('customer', () => a.reviewRounds.decideReviewRound(decision))
+    const results = await Promise.all([1, 2].map(() => as('customer', () => a.reviewRounds.decideReviewRound(decision))))
+    expect(results.every(result => result.status === 'approved_with_changes' && !('acceptanceHash' in result))).toBe(true)
+    const acceptedRounds = rows('review-rounds').filter(row => typeof row.data.acceptanceHash === 'string')
+    expect(acceptedRounds).toEqual([expect.objectContaining({ id: second.id, data: expect.objectContaining({
+      acceptance: expect.objectContaining({ customer: expect.objectContaining({ name: 'Moc An' }), approver: { source: 'account' } }),
+    }) })])
+    const record = await as('customer', () => a.reviewRounds.getOrderAcceptance({ code, roundId: second.id }))
+    expect(record.hash).toBe(acceptedRounds[0].data.acceptanceHash)
+    expect(await a.reviewRounds.verifyOrderAcceptance(record.hash)).toEqual({ valid: true })
     const afterApproval = snapshot()
     await as('customer', () => a.reviewRounds.decideReviewRound(decision))
     expect(snapshot()).toBe(afterApproval)
@@ -327,6 +337,7 @@ describe('cross-role acceptance on the local backend through the registry', () =
       expect.objectContaining({ status: 'pending' }),
     ])
     expect(rows('review-comments')).toHaveLength(0)
+    expect(await as('customer', () => a.reviewRounds.listOrderAcceptances(code))).toEqual([])
     expect(rows('payments').filter(r => r.data.kind === 'final')).toHaveLength(0)
     disk.failRename = false
     await decide()
@@ -334,6 +345,7 @@ describe('cross-role acceptance on the local backend through the registry', () =
     await decide()
     expect(snapshot()).toBe(published)
     expect(disk.renames).toBe(renames + 1)
+    expect(await as('customer', () => a.reviewRounds.listOrderAcceptances(code))).toEqual([expect.objectContaining({ roundId: round.id })])
     expect(rows('review-comments')).toHaveLength(1)
     expect(rows('payments').filter(r => r.data.kind === 'final')).toHaveLength(1)
   })

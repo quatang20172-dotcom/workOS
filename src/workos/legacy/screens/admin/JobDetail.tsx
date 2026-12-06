@@ -4,6 +4,7 @@ import { ProductionAssignment } from '../../components/ProductionPlanning'
 import { defaultJobAgent, jobAgentLabel, jobRunEstimate, vietnameseRole } from '../../lib/admin-presentation'
 import type { AgentRun } from '@/workos/lib/modules'
 import { useEffect, useState, useTransition } from 'react'
+import { OrderAcceptances } from '../../components/OrderAcceptances'
 import { ReviewRoundPanel } from '../../components/ReviewRoundPanel'
 import { BriefSummary } from '../../components/BriefFields'
 import OrderDelivery, { OrderFileList } from '../../components/OrderDelivery'
@@ -51,6 +52,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
     <Page max={1100}>
       <a href={canReadWork ? "#/admin/viec/bang-viec" : "#/admin/viec/don-hang"} className="text-sm text-accent">← {canReadWork ? "Bảng việc" : "Đơn & thanh toán"}</a>
       <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={`Trạng thái: ${o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}`} />
+      {canReadWork || canStaff(db, 'orders.read') ? <OrderAcceptances key={o.code} code={o.code} staff /> : null}
       <nav aria-label="Chi tiết việc" className="flex gap-2 overflow-x-auto border-b border-line pb-2">
         {tabs.map(t => <a key={t.slug} href={jobHref(o.code, t.slug)} aria-current={current === t.slug ? 'page' : undefined} className={`px-3 py-2 whitespace-nowrap rounded-r text-sm ${current === t.slug ? 'bg-hover font-medium' : 'text-ink-2'}`}>{t.label}</a>)}
       </nav>

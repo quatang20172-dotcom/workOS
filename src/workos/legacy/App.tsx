@@ -25,6 +25,8 @@ const Pipeline = lazy(() => import('./screens/admin/Pipeline'))
 const Workflows = lazy(() => import('./screens/admin/Workflows'))
 const Profile = lazy(() => import('./screens/Profile'))
 const PublicReview = lazy(() => import('./screens/PublicReview'))
+const OrderAcceptancePrint = lazy(() => import('./screens/OrderAcceptancePrint'))
+const VerifyOrderAcceptance = lazy(() => import('./screens/VerifyOrderAcceptance'))
 const NewWork = lazy(() => import('./screens/client/NewWork'))
 const BrandKits = lazy(() => import('./screens/client/BrandKits'))
 const ModuleShopStaff = lazy(() => import('./screens/ModuleShopStaff'))
@@ -120,6 +122,8 @@ function RouteContent() {
     if (db.session.admin || db.session.client.loggedIn && !db.session.provider && !db.session.agent) return <Shell admin={db.session.admin} active="ho-so">{content}</Shell>
     return <><header className="flex items-center justify-between gap-3 p-3 border-b border-line"><a href={db.session.provider ? '#/doi-tac' : db.session.agent ? '#/agent' : '#/nv'}>← Quay lại</a><ProfileMenu /></header>{content}</>
   }
+  if (r[0] === 'xac-minh-nghiem-thu') return <VerifyOrderAcceptance key={r[1] ?? ''} hash={r[1] ?? ''} />
+  if (r[0] === 'bien-ban-nghiem-thu' && r[2] && r[3]) return <OrderAcceptancePrint key={r.join('/')} code={r[2]} roundId={r[3]} staff={r[1] === 'studio'} />
   if (r[0] === 'duyet' && r[1]) return <PublicReview key={r[1]} token={r[1]} />
   if (r[0] === 'dat-lai-mat-khau' || isPasswordRecoveryUrl()) return <ResetPassword />
   if (r[0] === 'doi-mat-khau') return <PasswordPage />

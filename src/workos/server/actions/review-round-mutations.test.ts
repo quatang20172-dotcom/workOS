@@ -1,14 +1,15 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), rpc: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
-vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }) }))
+vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }), isLocalBackendMode: () => true }))
 import { acceptReviewMinorChanges, decideReviewRound, openReviewRound, setReviewDue } from './reviewRounds'
 
 beforeEach(() => {
   vi.resetAllMocks()
   m.currentUser.mockResolvedValue({ id: 'c1', collection: 'users', role: 'customer', active: true })
-  m.find.mockImplementation(async ({ collection }: { collection: string }) => ({ docs: collection === 'orders' ? [{ id: 'o1', customer: 'c1', version: 1, includedRevisions: 1, usedRevisions: 0 }] : [] }))
+  m.find.mockImplementation(async ({ collection }: { collection: string }) => ({ docs: collection === 'orders' ? [{ id: 'o1', code: 'AIS-1', customer: 'c1', version: 1, status: 'active', jobState: 'client_review', includedRevisions: 1, usedRevisions: 0 }] : [] }))
+  m.findGlobal.mockResolvedValue({ studioName: 'Studio A' })
   m.findByID.mockResolvedValue({ id: 'r1', order: 'o1', stage: 'client', version: 1, status: 'pending' })
   m.rpc.mockResolvedValue({ data: { id: 'r1', status: 'approved' }, error: null })
 })
@@ -32,7 +33,8 @@ it('requires a minor-change note before calling the transaction', async () => {
   await expect(decideReviewRound({ code: 'AIS-1', roundId: 'r1', decision: 'approved_with_changes', note: ' ' })).rejects.toThrow('cần có góp ý')
   expect(m.rpc).not.toHaveBeenCalled()
   await decideReviewRound({ code: 'AIS-1', roundId: 'r1', decision: 'approved_with_changes', note: ' Sửa màu ' })
-  expect(m.rpc).toHaveBeenCalledWith('workos_decide_review_round', expect.objectContaining({ p_actor: 'c1', p_note: 'Sửa màu', p_expected: expect.objectContaining({ status: 'pending' }) }))
+  expect(m.rpc).toHaveBeenCalledWith('workos_decide_review_round', expect.objectContaining({ p_actor: 'c1', p_note: 'Sửa màu', p_expected: expect.objectContaining({ status: 'pending' }),
+    p_acceptance: expect.objectContaining({ acceptance: expect.objectContaining({ decision: 'approved_with_changes', note: 'Sửa màu' }) }) }))
 })
 it('sends same-decision replays to SQL without requiring remaining revisions', async () => {
   m.findByID.mockResolvedValue({ id: 'r1', order: 'o1', stage: 'client', status: 'changes_requested', version: 1 })
@@ -61,7 +63,7 @@ it('validates due dates and delegates to one staff transaction', async () => {
   expect(m.rpc).toHaveBeenCalledWith('workos_set_review_due', { p_round: 'r1', p_actor: 's1', p_due: '2026-12-05T12:00:00.000Z' })
 })
 it('enforces revision limits before SQL and propagates transactional conflicts', async () => {
-  m.find.mockImplementation(async ({ collection }: { collection: string }) => ({ docs: collection === 'orders' ? [{ id: 'o1', customer: 'c1', includedRevisions: 1, usedRevisions: 1 }] : [] }))
+  m.find.mockImplementation(async ({ collection }: { collection: string }) => ({ docs: collection === 'orders' ? [{ id: 'o1', code: 'AIS-1', customer: 'c1', version: 1, status: 'active', jobState: 'client_review', includedRevisions: 1, usedRevisions: 1 }] : [] }))
   await expect(decideReviewRound({ code: 'AIS-1', roundId: 'r1', decision: 'changes_requested' })).rejects.toThrow('hết lượt sửa')
   expect(m.rpc).not.toHaveBeenCalled()
   m.rpc.mockResolvedValue({ data: null, error: { message: 'Vòng duyệt đã có quyết định khác.' } })

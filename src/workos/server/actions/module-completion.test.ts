@@ -27,7 +27,7 @@ it('does not issue download access to an unfulfilled resource purchase', async (
 })
 it('enforces the Studio AI-off setting before calling a provider', async () => {
   mocks.findGlobal.mockResolvedValue({ aiEnabled: false })
-  await expect(moduleAI({ instructions: 'test', prompt: 'test' })).rejects.toThrow('AI đang tắt')
+  await expect(moduleAI({ instructions: 'test', prompt: 'test' }, { source: 'other' })).rejects.toThrow('AI đang tắt')
   expect(mocks.find).not.toHaveBeenCalled()
 })
 it('hides a future draft even while the current version is approved', async () => {

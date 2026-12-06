@@ -38,7 +38,9 @@ it('validates and returns the Studio budget and exchange-rate boundaries', async
 it.each([
   { monthlyAiBudgetUsd: -1 }, { monthlyAiBudgetUsd: 10_001 }, { monthlyAiBudgetUsd: Infinity },
   { usdVndRate: 9_999 }, { usdVndRate: 40_001 }, { usdVndRate: 25_500.5 },
-  { aiAlertPcts: [] }, { aiAlertPcts: [0, 101] }, { aiAlertPcts: [12.3] },
+  { aiAlertPcts: [] }, { aiAlertPcts: [0] }, { aiAlertPcts: [101] }, { aiAlertPcts: [12.3] },
+  { aiAlertPcts: Array.from({ length: 101 }, () => 50) },
+  { aiAlertPcts: ['50'] } as unknown as { aiAlertPcts: number[] },
   { aiHardStop: 'true' } as unknown as { aiHardStop: boolean },
 ])('rejects an invalid AI setting before writing: %o', async extra => {
   expect(await updateManagedSettings({ ...input, ...extra })).toMatchObject({ ok: false, error: expect.stringMatching(/[À-ỹ]/u) })

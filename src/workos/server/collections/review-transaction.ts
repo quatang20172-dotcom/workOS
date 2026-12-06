@@ -1,4 +1,5 @@
 import { recordCommercialStage } from './pipeline-policy'
+import { acceptsCurrentRound, finalizedAcceptance } from './review-acceptance-policy'
 import { canOpenClientRound, planReviewDecision, type ReviewRound, type ReviewStage, type ReviewStatus } from './review-round-policy'
 
 export type ReviewDocument = Record<string, unknown> & { id: string }
@@ -14,6 +15,7 @@ export type ReviewCommand = {
   note?: string
   qrTtlMin?: number
   dueAt?: string | null
+  acceptance?: { acceptance?: unknown; acceptanceHash?: unknown }
 }
 
 // Pure transaction planner. The adapter publishes all writes together or none.
@@ -63,7 +65,14 @@ export function planReviewTransaction(order: ReviewDocument, rounds: ReviewRound
   } else {
     if (!command.expected || command.expected.status !== round.status || (command.expected.dueAt ?? null) !== (round.dueAt ?? null)) throw new Error('Dữ liệu vừa thay đổi. Tải lại trước khi tiếp tục.')
     const planned = planReviewDecision({ round, decision: command.decision!, actor: { isCustomerOwner: round.stage === 'client', canApproveQC: round.stage === 'internal_qc' }, note: command.note, remainingRevisions: Number(order.includedRevisions ?? 0) + Number(order.extraRevisions ?? 0) - Number(order.usedRevisions ?? 0) })
+    const accepting = command.acceptance
+    if (accepting && !acceptsCurrentRound({ id: order.id, status: String(order.status), jobState: String(order.jobState), version: Number(order.version) }, round)) throw new Error('Vòng duyệt không còn nhận phản hồi.')
     round = { ...round, status: command.decision!, ...(command.decision === 'approved_with_changes' ? { minorChangesStatus: 'pending_studio' as const } : {}), decidedBy: command.actor, decidedAt: stamp, note: planned.note }
+    if (accepting) {
+      const accepted = finalizedAcceptance({ ...round, acceptance: accepting.acceptance, acceptanceHash: accepting.acceptanceHash })
+      if (!accepted || accepted.snapshot.customer.accountId !== order.customer) throw new Error('Biên bản nghiệm thu không hợp lệ.')
+      round = { ...round, acceptance: accepted.snapshot, acceptanceHash: accepted.hash } as ReviewRound
+    }
     order = { ...order, usedRevisions: Number(order.usedRevisions ?? 0) + planned.revisionDelta,
       jobState: command.decision === 'changes_requested' ? 'revision_requested' : round.stage === 'internal_qc' ? 'pending_approval' : 'accepted',
       ...(round.stage === 'client' && command.decision !== 'changes_requested' ? { status: Number(order.paid) < Number(order.total) ? 'awaiting_final' : 'completed' } : {}) }

@@ -13,6 +13,8 @@ import { planReviewDecision, type ReviewRound } from '../collections/review-roun
 import { validateProofAnnotation } from '../collections/proof-annotation-policy'
 import { canChangeClientThread, type ProofContext } from '@/workos/lib/proof-annotation'
 import { validateReviewTimecode } from '../collections/review-timecode'
+import { commitReviewDecision } from '../collections/review-acceptance.server'
+import { acceptsCurrentRound, isGuestApprovalReplay } from '../collections/review-acceptance-policy'
 
 const roundInput = z.object({ code: z.string().trim().min(1).max(100), roundId: z.string().min(1).max(300) })
 async function managedRound(input: unknown) {
@@ -44,7 +46,7 @@ export async function revokeReviewLink(input: unknown) {
   await compareRound(round, { ...round, reviewLink: null, updatedAt: new Date().toISOString() })
   return { ok: true }
 }
-async function publicContext(token: string) {
+async function publicContext(token: string, allowApprovalReplay = false) {
   const claims = verifyReviewLink(token)
   const payload = await getPayloadClient()
   let round
@@ -52,10 +54,12 @@ async function publicContext(token: string) {
   catch { throw new Error('Link duyệt không còn khả dụng.') }
   assertReviewLinkState(claims, round.reviewLink)
   if (String(round.order) !== claims.order || round.stage !== 'client') throw new Error('Link duyệt không hợp lệ.')
-  if (round.status !== 'pending') throw new Error(round.status === 'changes_requested' ? 'Vòng duyệt đã gửi yêu cầu sửa.' : 'Vòng duyệt đã được duyệt.')
+  const replay = allowApprovalReplay && isGuestApprovalReplay(round, claims.nonce)
+  if (!replay && round.status !== 'pending') throw new Error(round.status === 'changes_requested' ? 'Vòng duyệt đã gửi yêu cầu sửa.' : 'Vòng duyệt đã được duyệt.')
   const order = await payload.findByID({ collection: 'orders', id: claims.order, overrideAccess: true, depth: 0 })
-  if (String(order.id) !== claims.order || round.version !== order.version || order.status !== 'active' || order.jobState !== 'client_review') throw new Error('Vòng duyệt không còn nhận phản hồi.')
-  return { payload, round, order, claims }
+  const acceptsDecision = replay ? String(order.customer) === String(round.decidedBy) : acceptsCurrentRound(order, round)
+  if (String(order.id) !== claims.order || !acceptsDecision) throw new Error('Vòng duyệt không còn nhận phản hồi.')
+  return { payload, round, order, claims, replay }
 }
 export async function getPublicReview(token: string) {
   const { payload, round, order, claims } = await publicContext(token)
@@ -74,7 +78,8 @@ const proofSchema = z.object({ shape: shapeSchema.optional(), pageUrl: z.string(
 const annotation = z.object({ kind: z.enum(['pin', 'region', 'timecode']).optional(), region: z.object({ width: z.number(), height: z.number() }).optional(), proof: proofSchema.optional(), assetId: z.string().min(1).max(300), text: z.string().trim().min(1).max(1200), x: z.number().finite().min(0).max(100), y: z.number().finite().min(0).max(100), timeSec: z.number().finite().min(0).optional(), endSec: z.number().finite().min(0).optional(), page: z.number().int().min(1).max(10000).optional() })
 export async function decidePublicReview(input: unknown) {
   const data = z.object({ token: z.string().max(2048), name: z.string().trim().min(1).max(100), decision: z.enum(['approved', 'changes_requested']), note: z.string().trim().max(1200).default(''), annotations: z.array(annotation).max(20).default([]) }).parse(input)
-  const { payload, round, order } = await publicContext(data.token)
+  const { payload, round, order, claims, replay } = await publicContext(data.token, data.decision === 'approved')
+  if (replay) return { ok: true }
   const assets = await Promise.all(data.annotations.map(async a => {
     const asset = await payload.findByID({ collection: 'order-assets', id: a.assetId, overrideAccess: true, depth: 0 })
     if (String(asset.order) !== String(order.id) || asset.version !== round.version || asset.kind !== 'preview' || !['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'application/pdf'].includes(asset.mimeType)) throw new Error('Tệp không thuộc bản nháp đang duyệt.')
@@ -95,11 +100,11 @@ export async function decidePublicReview(input: unknown) {
     if (existing.docs.some(c => String(c.round) === String(round.id) && c.assetId === a.assetId && c.text === text && c.kind === kind && c.timeSec === a.timeSec && c.endSec === a.endSec && JSON.stringify(c.region ?? null) === JSON.stringify(a.proof ? { ...a.region, proof: a.proof } : a.region ?? null))) continue
     await payload.create({ collection: 'review-comments', overrideAccess: true, context: { trustedReviewRound: true }, data: { order: order.id, customer: order.customer, version: round.version, round: round.id, assetId: a.assetId, assetKey: '0', assetLabel: assets[index].label, viewport: a.proof?.preset ?? 'desktop', kind, x: a.x, y: a.y, timeSec: a.timeSec, endSec: a.endSec, region: a.proof ? { ...a.region, proof: a.proof } : a.region, text, status: 'open', authorRole: 'client' } })
   }
-  // Revalidate link expiry after comment writes; the decision still uses expected-round CAS.
-  verifyReviewLink(data.token)
-  const db = await getBackendAdmin()
-  const { error } = await db.rpc('workos_decide_review_round', { p_round: round.id, p_expected: round, p_actor: order.customer, p_decision: data.decision, p_note: note })
-  if (error) throw new Error(error.message)
+  const approval = data.decision === 'approved'
+    ? { customerName: data.name, approver: { source: 'review_link' as const, nonce: claims.nonce }, decision: data.decision, note: data.note }
+    : undefined
+  const decided = await commitReviewDecision(payload, order, round, { actor: order.customer, decision: data.decision, note, approval, recheck: () => verifyReviewLink(data.token) })
+  if (approval && !isGuestApprovalReplay(decided, claims.nonce)) throw new Error('Vòng duyệt đã được duyệt.')
   return { ok: true }
 }
 

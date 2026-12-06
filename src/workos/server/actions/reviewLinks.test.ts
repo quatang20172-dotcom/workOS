@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), signedUrl: vi.fn(), create: vi.fn(), update: vi.fn(), rpc: vi.fn() }))
+const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), getRequestIP: vi.fn(), signedUrl: vi.fn(), create: vi.fn(), update: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
-vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }) }))
+vi.mock('../local-backend.server', () => ({ getBackendAdmin: async () => ({ rpc: m.rpc }), isLocalBackendMode: () => true }))
+vi.mock('@tanstack/react-start/server', () => ({ getRequestIP: m.getRequestIP }))
+import { finalizedAcceptance } from '../collections/review-acceptance-policy'
 import { createReviewLink, revokeReviewLink, getPublicReview, decidePublicReview } from './reviewLinks'
 import { signReviewLink } from '../collections/review-link-policy'
 import { planReviewTransaction, type ReviewDocument, type ReviewCommand } from '../collections/review-transaction'
@@ -28,6 +30,8 @@ beforeEach(() => {
     if (collection === 'order-assets' && id === asset.id) return { ...asset }
     throw new Error('Missing')
   })
+  m.getRequestIP.mockReturnValue('192.0.2.123')
+  m.findGlobal.mockResolvedValue({ studioName: 'Studio A' })
   m.create.mockResolvedValue({ id: 'comment-a' })
   m.update.mockResolvedValue({ id: 'comment-a' })
   m.signedUrl.mockResolvedValue('https://example.test/signed-preview')
@@ -38,7 +42,7 @@ beforeEach(() => {
       return { data: true }
     }
     if (JSON.stringify(round) !== JSON.stringify(args.p_expected)) return { error: { message: 'Changed' } }
-    const result = planReviewTransaction(order, [round as unknown as ReviewRound], round as unknown as ReviewRound, { operation: 'decide', expected: args.p_expected, actor: args.p_actor, decision: args.p_decision, note: args.p_note } as ReviewCommand, new Date().toISOString())
+    const result = planReviewTransaction(order, [round as unknown as ReviewRound], round as unknown as ReviewRound, { operation: 'decide', expected: args.p_expected, actor: args.p_actor, decision: args.p_decision, note: args.p_note, acceptance: args.p_acceptance } as unknown as ReviewCommand, new Date().toISOString())
     for (const write of result.writes) {
       if (write.collection === 'orders') order = write.data
       if (write.collection === 'review-rounds') round = write.data
@@ -66,8 +70,30 @@ it.each(['approved', 'changes_requested'] as const)('updates the round and revis
   expect(order.jobState).toBe(decision === 'changes_requested' ? 'revision_requested' : 'accepted')
   expect(JSON.stringify(order.events)).toContain('Khách A · qua link duyệt')
   expect(JSON.stringify(order.events)).toContain('0s (25%,30%)')
-  await expect(decidePublicReview({ ...input(), decision })).rejects.toThrow()
-  expect(m.rpc).toHaveBeenCalledTimes(1)
+  const saved = structuredClone(round)
+  if (decision === 'approved') {
+    const record = finalizedAcceptance(round)
+    expect(record?.snapshot).toMatchObject({ schemaVersion: 2, customer: { name: 'Khách A' }, approver: { source: 'review_link' },
+      approvedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/), ipHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      deliverables: [{ filename: 'Video', kind: 'preview', version: 1 }],
+    })
+    expect(JSON.stringify(round)).not.toContain('192.0.2.123')
+    expect(JSON.stringify(round)).not.toContain(token)
+    expect(await decidePublicReview({ ...input(), name: 'Tên khác khi gửi lại', decision })).toEqual({ ok: true })
+    expect(round).toEqual(saved)
+    await expect(getPublicReview(token)).rejects.toThrow('đã được duyệt')
+    m.currentUser.mockResolvedValue({ id: 'admin', collection: 'users', role: 'admin', active: true })
+    await revokeReviewLink({ code: 'AIS-A', roundId: 'round-a' })
+    m.currentUser.mockResolvedValue(null)
+    await expect(decidePublicReview({ ...input(), decision })).rejects.toThrow('thu hồi')
+    expect(round.acceptanceHash).toBe(saved.acceptanceHash)
+  } else {
+    expect(round).not.toHaveProperty('acceptance')
+    expect(round).not.toHaveProperty('acceptanceHash')
+    await expect(decidePublicReview({ ...input(), decision })).rejects.toThrow()
+    expect(round).toEqual(saved)
+  }
+  expect(m.rpc.mock.calls.filter(([fn]) => fn === 'workos_decide_review_round')).toHaveLength(1)
 })
 it('rejects forged/expired tokens before accessing data', async () => {
   const old = signReviewLink('order-a', 'round-a', Date.now() - 8 * 86400000).token

@@ -11,6 +11,8 @@ export const ReviewRounds: CollectionConfig = {
     delete: () => false,
   },
   fields: [
+    { name: 'acceptance', type: 'json', access: { read: () => false, create: () => false, update: () => false } },
+    { name: 'acceptanceHash', type: 'text', access: { read: () => false, create: () => false, update: () => false } },
     { name: 'reviewLink', type: 'json', access: { read: () => false, create: () => false, update: () => false } },
     { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
     { name: 'version', type: 'number', required: true, min: 1 },

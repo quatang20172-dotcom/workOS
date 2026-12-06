@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RuntimeConfig } from '@/workos/lib/modules'
-import { agentRunMaxCost, agentRunText } from './agentrun.server'
+import { agentRunMaxCost, agentRunText, agentRunUsage } from './agentrun.server'
 import { executeExternalRuntime, probeRuntime, stopExternalRuntime } from './external-runtime.server'
 import { moduleAI } from './module-ai.server'
 
-const mocks = vi.hoisted(() => ({ host: vi.fn(), token: vi.fn(), generate: vi.fn(), responses: vi.fn(), findGlobal: vi.fn(), find: vi.fn() }))
+const mocks = vi.hoisted(() => ({ host: vi.fn(), token: vi.fn(), generate: vi.fn(), responses: vi.fn(), findGlobal: vi.fn(), find: vi.fn(), create: vi.fn() }))
 vi.mock('./runtime-network.server', () => ({ verifyRuntimeHost: mocks.host }))
 vi.mock('./runtime-credentials.server', () => ({ storedRuntimeToken: mocks.token }))
-vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => ({ findGlobal: mocks.findGlobal, find: mocks.find }) }))
+vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => ({ findGlobal: mocks.findGlobal, find: mocks.find, create: mocks.create }) }))
 vi.mock('./responses.ts', () => ({ createResponsesCall: mocks.responses }))
 vi.mock('ai', () => ({ generateText: mocks.generate, stepCountIs: vi.fn() }))
 vi.mock('@tanstack/react-start/server', () => ({ getRequest: vi.fn() }))
@@ -27,7 +27,7 @@ beforeEach(() => {
   send = vi.fn()
   vi.stubGlobal('fetch', send)
 })
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 describe('AgentRun Cloud', () => {
   it('probes inventory and confirms agent identity without running inference', async () => {
@@ -144,25 +144,117 @@ describe('AgentRun Cloud', () => {
 describe('Studio text AI provider selection', () => {
   it('selects AgentRun when only AgentRun credentials exist', async () => {
     send.mockResolvedValueOnce(json({ run_id: 'remote-1' })).mockResolvedValueOnce(json({ status: 'completed', result: 'Studio text' }))
-    expect((await moduleAI({ instructions: 'System', prompt: 'User' })).text).toBe('Studio text')
+    expect((await moduleAI({ instructions: 'System', prompt: 'User' }, { source: 'other' })).text).toBe('Studio text')
     expect(mocks.generate).not.toHaveBeenCalled()
     expect(mocks.responses).not.toHaveBeenCalled()
   })
   it('keeps the existing OpenAI path ahead of AgentRun', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'old-provider-fixture')
     mocks.responses.mockReturnValue({ result: { output: Promise.resolve({ text: 'OpenAI' }), response: Promise.resolve({}), totalUsage: Promise.resolve({ totalTokens: 3 }) } })
-    expect((await moduleAI({ instructions: 'System', prompt: 'User' })).text).toBe('OpenAI')
+    expect((await moduleAI({ instructions: 'System', prompt: 'User' }, { source: 'other' })).text).toBe('OpenAI')
     expect(send).not.toHaveBeenCalled()
   })
   it('does not fall back or retry an AgentRun denial', async () => {
     send.mockResolvedValue(json({ message: 'fixture-secret' }, 402))
-    await expect(moduleAI({ instructions: 'System', prompt: 'User' })).rejects.toThrow('không đủ credit')
+    await expect(moduleAI({ instructions: 'System', prompt: 'User' }, { source: 'other' })).rejects.toThrow('không đủ credit')
     expect(send).toHaveBeenCalledTimes(1)
     expect(mocks.responses).not.toHaveBeenCalled()
   })
   it('honors disabled AI before dispatch', async () => {
     mocks.findGlobal.mockResolvedValue({ aiEnabled: false })
-    await expect(moduleAI({ instructions: 'System', prompt: 'User' })).rejects.toThrow('AI đang tắt')
+    await expect(moduleAI({ instructions: 'System', prompt: 'User' }, { source: 'other' })).rejects.toThrow('AI đang tắt')
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+const usage = {
+  total_usd: 3.25,
+  account: { monthly_cap_usd: 10, month_to_date_usd: 3.25, balance_usd: 1.75, hard_stop: true },
+}
+
+describe('AgentRun account usage', () => {
+  it('reads /v2/usage and projects only known fields, including nullable cap and signed balance', async () => {
+    const token = 'usage-projection-fixture'
+    const expected = { ...usage, account: { ...usage.account, monthly_cap_usd: null, balance_usd: -.25 } }
+    send.mockResolvedValue(json({ ...expected, token, account: { ...expected.account, api_key: token } }))
+    const result = await agentRunUsage('https://usage.test', token)
+    expect(result).toEqual(expected)
+    expect(JSON.stringify(result)).not.toContain(token)
+    expect(send).toHaveBeenCalledExactlyOnceWith('https://usage.test/v2/usage', expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: `Bearer ${token}` }), redirect: 'manual',
+    }))
+    expect(send.mock.calls[0][1].method).toBeUndefined()
+  })
+
+  it('preserves account:null without inventing a zero balance', async () => {
+    const expected = { total_usd: 0, account: null }
+    send.mockResolvedValue(json(expected))
+    await expect(agentRunUsage('https://usage.test', 'usage-null-fixture')).resolves.toEqual(expected)
+  })
+
+  it.each([401, 'network', 'malformed'] as const)('does not leak credentials or cache a %s failure', async failure => {
+    const token = `usage-${failure}-fixture`
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map(level => vi.spyOn(console, level).mockImplementation(() => {}))
+    if (failure === 401) send.mockResolvedValueOnce(json({ error: token }, 401))
+    else if (failure === 'network') send.mockRejectedValueOnce(new Error(`Authorization: Bearer ${token}`))
+    else send.mockResolvedValueOnce(json({ total_usd: token, account: null }))
+    const error: unknown = await agentRunUsage('https://usage.test', token).catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toMatch(failure === 401 ? /từ chối kết nối/ : failure === 'network' ? /Không nhận được phản hồi/ : /không hợp lệ/)
+    expect(String((error as Error).stack)).not.toContain(token)
+    expect(JSON.stringify(error)).not.toContain(token)
+    for (const log of logs) expect(log).not.toHaveBeenCalled()
+    send.mockResolvedValueOnce(json(usage))
+    await expect(agentRunUsage('https://usage.test', token)).resolves.toEqual(usage)
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('shares in-flight reads, isolates host and token, and refreshes at five minutes', async () => {
+    vi.useFakeTimers()
+    const startedAt = new Date('2026-12-06T09:00:00Z').getTime()
+    vi.setSystemTime(startedAt)
+    const base = 'https://cached-usage.test'
+    const token = 'usage-cache-fixture'
+    const refreshed = { ...usage, total_usd: 4 }
+    send.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(json({ total_usd: 2, account: null }))
+      .mockResolvedValueOnce(json({ total_usd: 1, account: null })).mockResolvedValueOnce(json(refreshed))
+    await expect(Promise.all([agentRunUsage(base, token), agentRunUsage(base, token)])).resolves.toEqual([usage, usage])
+    vi.setSystemTime(startedAt + 299_999)
+    await expect(agentRunUsage(base, token)).resolves.toEqual(usage)
+    expect(send).toHaveBeenCalledTimes(1)
+    await expect(agentRunUsage(base, 'another-usage-cache-fixture')).resolves.toMatchObject({ total_usd: 2 })
+    await expect(agentRunUsage('https://other-usage.test', token)).resolves.toMatchObject({ total_usd: 1 })
+    vi.setSystemTime(startedAt + 300_000)
+    await expect(agentRunUsage(base, token)).resolves.toEqual(refreshed)
+    expect(send).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('Studio AI usage ledger', () => {
+  const meta = { source: 'public-chat', customer: 'shop-1' } as const
+  const request = { instructions: 'Private instructions', prompt: 'Private buyer text' }
+
+  it.each(['completed', 'failed'] as const)('records one narrow ledger event for a %s run', async status => {
+    send.mockResolvedValueOnce(json({ run_id: 'ledger-run' })).mockResolvedValueOnce(json({ status, result: 'Private answer', cost: { total_cost_usd: .125, token: 'fixture-secret' } }))
+    const result = moduleAI(request, meta)
+    if (status === 'completed') await expect(result).resolves.toMatchObject({ text: 'Private answer', remoteCostUsd: .125 })
+    else await expect(result).rejects.toThrow('AgentRun thực thi thất bại')
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(mocks.create).toHaveBeenCalledWith({ collection: 'ai-usage-events', overrideAccess: true, depth: 0, data: expect.objectContaining({
+      id: expect.any(String), at: expect.any(String), ...meta, provider: 'agentrun', remoteRunId: 'ledger-run', costUsd: .125, ok: status === 'completed',
+    }) })
+    const event = mocks.create.mock.calls[0][0].data
+    expect(event.error).toBe(status === 'failed' ? 'Lời gọi AI không thành công.' : undefined)
+    for (const value of [request.instructions, request.prompt, 'Private answer', 'fixture-secret']) expect(JSON.stringify(event)).not.toContain(value)
+  })
+
+  it.each(['completed', 'failed'] as const)('preserves the %s AI outcome if writing the ledger fails', async status => {
+    mocks.create.mockRejectedValue(new Error('Database unavailable'))
+    send.mockResolvedValueOnce(json({ run_id: 'ledger-run' })).mockResolvedValueOnce(json({ status, result: 'Answer', cost: 0 }))
+    const result = moduleAI(request, meta)
+    if (status === 'completed') await expect(result).resolves.toMatchObject({ text: 'Answer', remoteCostUsd: 0 })
+    else await expect(result).rejects.toThrow('AgentRun thực thi thất bại')
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { acceptanceHash, type AcceptanceSnapshot } from './collections/review-acceptance-policy'
 import type { OutboxEntry } from '@/workos/lib/notification-outbox'
 import { notificationContent, outboxSettingsSchema } from '@/workos/lib/notification-outbox'
 const m = vi.hoisted(() => ({ find: vi.fn(), findByID: vi.fn(), findGlobal: vi.fn(), send: vi.fn(), configuration: vi.fn(), from: vi.fn() }))
@@ -154,4 +155,31 @@ it('checks recipient preferences again after enqueue and before sending', async 
   await processOutbox()
   expect([...rows.values()][0]).toMatchObject({ status: 'disabled', attempts: 0 })
   expect(m.send).not.toHaveBeenCalled()
+})
+
+
+it('enqueues Đã nghiệm thu once per channel, only after the round is approved', async () => {
+  const approvedAt = new Date(now).toISOString()
+  const acceptance: AcceptanceSnapshot = {
+    schemaVersion: 2, nonce: 'd248825c-3057-42d6-b663-d8571ba38842', orderId: 'o', orderCode: 'AIS-1', roundId: 'r', roundNumber: 1,
+    decision: 'approved', approver: { source: 'account' }, customer: { name: 'Private name', accountId: 'c', brand: '' },
+    studio: { name: 'AI Studio', taxId: null }, approvedAt, timeZone: 'Asia/Ho_Chi_Minh', note: '', scope: '', deliverables: [], ipHash: null,
+  }
+  const round = { id: 'r', order: 'o', stage: 'client', version: 1, status: 'pending', decidedBy: 'c', acceptance, acceptanceHash: acceptanceHash(acceptance) }
+  orders = [{ id: 'o', code: 'AIS-1', customer: 'c', status: 'active' }]
+  m.find.mockImplementation(async ({ collection }) => ({ docs: collection === 'orders' ? orders : collection === 'review-rounds' ? [round] : [] }))
+  await reconcileOutbox()
+  expect(rows.size).toBe(0)
+  round.status = 'changes_requested'
+  await reconcileOutbox()
+  expect(rows.size).toBe(0)
+  round.status = 'approved'
+  await reconcileOutbox()
+  const first = [...rows.values()]
+  await Promise.all([reconcileOutbox(), reconcileOutbox()])
+  expect([...rows.values()]).toEqual(first)
+  expect(first.map(row => row.channel).sort()).toEqual(['email', 'in_app', 'zns'])
+  for (const row of first) expect(row).toMatchObject({ event: 'order_accepted', job: 'round:r', recipient: 'c' })
+  expect(JSON.stringify(first)).not.toContain(acceptance.customer.name)
+  expect(JSON.stringify(first)).not.toContain(round.acceptanceHash)
 })

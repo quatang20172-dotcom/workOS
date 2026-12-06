@@ -21,6 +21,7 @@ export const emailTemplates: Record<NotificationEvent, { intro: string; action: 
   deposit_reminder: { intro: 'Đơn hàng đang chờ khoản cọc để bắt đầu. Bạn hãy mở đơn để kiểm tra số tiền và hướng dẫn thanh toán.', action: 'Xem khoản cọc' },
   draft_pending: { intro: 'Bản nháp đã sẵn sàng để bạn xem và phản hồi. Bạn có thể duyệt hoặc ghi rõ điểm cần điều chỉnh.', action: 'Xem và duyệt bản nháp' },
   approval_reminder: { intro: 'Studio vẫn đang chờ bạn phản hồi bản nháp. Phản hồi của bạn giúp công việc tiếp tục đúng tiến độ.', action: 'Phản hồi bản nháp' },
+  order_accepted: { intro: 'Biên bản nghiệm thu đã có trong chi tiết đơn. Bạn có thể mở bản in và lưu PDF.', action: 'Xem biên bản' },
   order_completed: { intro: 'Cảm ơn bạn đã làm việc cùng Studio. Bạn có thể mở đơn để xem kết quả và các tệp được phép tải.', action: 'Xem kết quả' },
   final_payment_reminder: { intro: 'Đơn hàng còn khoản thanh toán cuối. Bạn hãy kiểm tra số dư trong ứng dụng để hoàn tất và nhận tệp gốc.', action: 'Xem thanh toán cuối' },
   workflow_waiting: { intro: 'Công việc vừa có cập nhật tiến độ hoặc có bước đang chờ duyệt. Bạn hãy mở đơn để xem trạng thái hiện tại.', action: 'Xem tiến độ và xử lý' },

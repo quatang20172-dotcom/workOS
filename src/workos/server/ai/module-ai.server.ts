@@ -46,21 +46,22 @@ type ModuleAiInput = { instructions: string; prompt: string; model?: string; too
 type AiPayload = Awaited<ReturnType<typeof getPayloadClient>>
 type AiSettings = Awaited<ReturnType<AiPayload['findGlobal']>>
 
-export async function moduleAI(input: ModuleAiInput, meta?: { source: AiUsageSource; customer?: string }) {
+export async function moduleAI(input: ModuleAiInput, meta: { source: AiUsageSource; customer?: string }) {
   const payload = await getPayloadClient()
   const settings = await payload.findGlobal({ slug: 'studio-settings', overrideAccess: true })
   const config = resolveStudioAiConfig()
   const agentId = config ? undefined : agentRunEnvId()
+  const maxCostUsd = agentId ? agentRunMaxCost() : 0
   const event: AiUsageEvent = {
-    id: crypto.randomUUID(), at: new Date().toISOString(), source: meta?.source ?? 'other', customer: meta?.customer,
+    id: crypto.randomUUID(), at: new Date().toISOString(), source: meta.source, customer: meta.customer,
     provider: config?.isLovable ? 'lovable' : config?.isGemini ? 'gemini' : config ? (process.env.OPENAI_API_KEY?.trim() ? 'openai' : 'other') : agentId ? 'agentrun' : 'other', ok: false,
   }
   try {
-    await enforceStudioAiBudget(payload, settings, agentId ? agentRunMaxCost() : 0, undefined, meta?.source === 'public-chat', event.at.slice(0, 7))
+    await enforceStudioAiBudget(payload, settings, maxCostUsd, meta.source === 'public-chat', event.at.slice(0, 7))
     const result = await generateModuleAi(payload, settings, config, input, agentId, async (runId, cost) => {
       event.remoteRunId = runId
       if (cost !== undefined) event.costUsd = cost
-    })
+    }, maxCostUsd)
     event.ok = true
     event.remoteRunId = result.runId || event.remoteRunId
     event.credits = result.cost?.credits
@@ -83,14 +84,14 @@ export async function workforceAI(input: ModuleAiInput) {
 }
 
 // AI access blocks are persisted; a new process or public chat cannot bypass them.
-async function generateModuleAi(payload: AiPayload, settings: AiSettings, cfg: ReturnType<typeof resolveStudioAiConfig>, input: ModuleAiInput, agentId?: string, onRun?: (runId: string, cost?: number) => Promise<void>) {
+async function generateModuleAi(payload: AiPayload, settings: AiSettings, cfg: ReturnType<typeof resolveStudioAiConfig>, input: ModuleAiInput, agentId?: string, onRun?: (runId: string, cost?: number) => Promise<void>, maxCostUsd?: number) {
   if (settings.aiEnabled === false) throw new Error('AI đang tắt trong Cài đặt Studio.')
   const states = await payload.find({ collection: 'ai-access-state', where: { id: { equals: 'gateway-access' } }, overrideAccess: true, depth: 0, limit: 1 })
   const state = states.docs[0] as { paused?: boolean; message?: string } | undefined
   if (state?.paused) throw new Error(state.message || 'AI đang tạm dừng. Admin cần kiểm tra quyền sử dụng AI.')
   if (!cfg && agentId) {
     if (input.tools && Object.keys(input.tools).length) throw new Error('AgentRun chỉ hỗ trợ văn bản; công cụ Studio cần runtime hỗ trợ tool calling.')
-    return executeAgentRun({ agentId, instructions: input.instructions, prompt: input.prompt, onRun })
+    return executeAgentRun({ agentId, instructions: input.instructions, prompt: input.prompt, onRun, maxCostUsd })
   }
   if (!cfg) throw new Error('Studio chưa cấu hình khóa AI phù hợp với lượt này.')
   const { apiKey, isLovable, baseURL, useChatCompletions } = cfg
