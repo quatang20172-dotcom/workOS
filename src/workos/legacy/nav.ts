@@ -43,11 +43,13 @@ export const ADMIN_NAV: NavItem[] = [
     tab('giao-dich', 'Giao dịch & đối soát', 'FinanceTransactions', 'finance.read'),
     tab('chi-phi-ai', 'Chi phí AI', 'FinanceCosts', 'finance.read'),
     tab('bao-cao', 'Báo cáo', 'Reports', 'reports.read'),
+    tab('chat-luong', 'Chất lượng', 'QualityScorecard', 'reports.read'),
   ]),
   item('agent', 'Studio AI', 'Hệ thống', 'spark', [
     tab('agent', 'Trợ lý AI', 'ModuleAgents', 'agents.read'),
     tab('ket-noi', 'Kết nối', 'ModuleAgentsRuntime', 'agents.read'),
     tab('kien-thuc', 'Kiến thức', 'KnowledgeLibrary', 'agents.read'),
+    tab('chat-luong', 'Chất lượng AI', 'QualityAgents', 'agents.read'),
   ]),
   item('cai-dat', 'Cài đặt', 'Hệ thống', 'shield', [
     tab('doanh-nghiep', 'Studio', 'Settings', 'settings.manage'),

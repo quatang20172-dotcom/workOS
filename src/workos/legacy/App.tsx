@@ -10,7 +10,7 @@ import { getResourceStorefront } from '@/workos/actions/resources'
 import { getModules } from '@/workos/actions/modules'
 import PendingWork, { usePendingWork } from './components/PendingWork'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { navigate, useRoute } from './router'
+import { hashParam, navigate, useRoute } from './router'
 import { canStaff, StoreProvider, useMine, useStore } from './store'
 import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
 import { Btn, Page, HubPage, CountBadge, Icon, when } from './ui'
@@ -58,6 +58,7 @@ const Account = lazy(() => import('./screens/client/Account'))
 const SpecialistHome = lazy(() => import('./screens/admin/SpecialistHome'))
 const Team = lazy(() => import('./screens/admin/Team'))
 const Reports = lazy(() => import('./screens/admin/Reports'))
+const QualityScorecard = lazy(() => import('./screens/admin/QualityScorecard'))
 const Resources = lazy(() => import('./screens/Resources'))
 const ModuleAgents = lazy(() => import('./screens/admin/ModuleAgents'))
 const ModuleSales = lazy(() => import('./screens/ModuleSales'))
@@ -184,6 +185,8 @@ function RouteContent() {
       : key === 'FinanceTransactions' ? <Finance key="transactions" view="transactions" />
       : key === 'FinanceCosts' ? <Finance key="costs" view="costs" />
       : key === 'Reports' ? <Reports />
+      : key === 'QualityScorecard' ? <QualityScorecard key="quality" focus={hashParam('xem') === 'chuyen-vien' ? 'people' : 'agents'} />
+      : key === 'QualityAgents' ? <QualityScorecard key="quality-ai" focus="agents" switchable={false} />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />
       : key === 'KnowledgeLibrary' ? <KnowledgeLibrary />

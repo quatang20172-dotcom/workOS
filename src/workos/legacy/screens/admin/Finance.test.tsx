@@ -40,11 +40,11 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-it('exposes four canonical tabs while filtering reports.read independently', () => {
+it('exposes the canonical tabs while filtering reports.read independently', () => {
   const tabs = ADMIN_NAV.find(n => n.id === 'tai-chinh')!.tabs
-  expect(tabs.map(t => t.slug)).toEqual(['tong-quan', 'giao-dich', 'chi-phi-ai', 'bao-cao'])
+  expect(tabs.map(t => t.slug)).toEqual(['tong-quan', 'giao-dich', 'chi-phi-ai', 'bao-cao', 'chat-luong'])
   expect(menuFor(fixture()).find(n => n.id === 'tai-chinh')!.tabs.map(t => t.slug)).toEqual(['tong-quan', 'giao-dich', 'chi-phi-ai'])
-  expect(menuFor(fixture(['reports.read'])).find(n => n.id === 'tai-chinh')!.tabs.map(t => t.slug)).toEqual(['bao-cao'])
+  expect(menuFor(fixture(['reports.read'])).find(n => n.id === 'tai-chinh')!.tabs.map(t => t.slug)).toEqual(['bao-cao', 'chat-luong'])
 })
 it('renders one hub H1, four stats and sparse daily chart labels without mounting billing', () => {
   const tabs = ADMIN_NAV.find(n => n.id === 'tai-chinh')!.tabs
