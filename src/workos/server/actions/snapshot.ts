@@ -46,6 +46,7 @@ export type CustomerSnapshot = {
     briefAnswers?: import('@/workos/lib/brief-form').BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: import('@/workos/lib/brief-form').BriefForm
     code: string; customer: string; service: string; brand: string; style: string
     options: string[]; rush: boolean; price: SnapshotPrice; includedRevisions: number
+    promos?: { promotion: string; code: string; name: string; amount: number }[]
     status: 'sent' | 'accepted' | 'expired' | 'rejected'; createdAt: number; expiresAt: number
     orderCode?: string; rejectReason?: string
   }[]
@@ -114,6 +115,8 @@ export type AppSnapshot =
 const relationID = (value: unknown) => String(typeof value === 'object' && value && 'id' in value ? (value as { id: string }).id : value ?? '')
 const time = (value: string | null | undefined) => value ? new Date(value).getTime() : Date.now()
 const serviceCode = (code?: string): CustomerSnapshot['quotes'][number]['service'] => code || 'post'
+// Growth promotions on an open quote (codes and amounts only; staff notes and limits stay server-side).
+const promosOf = (quote: { promotions?: unknown }) => Array.isArray(quote.promotions) ? (quote.promotions as { promotion: string; code: string; name: string; amount: number }[]).map(p => ({ promotion: String(p.promotion), code: String(p.code), name: String(p.name), amount: Number(p.amount) || 0 })) : []
 const numericID = (value: unknown) => [...String(value)].reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7)
 
 function buildRevisionsByOrder(docs: any[]) {
@@ -223,10 +226,11 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
         { label: (quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null)?.name ?? service?.name ?? 'Dịch vụ', quantity: 1, unitPrice: base, amount: base },
         ...(quote.options ?? []).map((option) => ({ label: option.label, quantity: 1, unitPrice: option.price, amount: option.price })),
       ]
-      const rushAmount = Math.max(0, quote.total - quote.subtotal)
+      const gross = Number(quote.grossTotal ?? quote.total) || 0, discount = Math.max(0, Number(quote.discount) || 0)
+      const rushAmount = Math.max(0, gross - quote.subtotal)
       if (rushAmount) items.push({ label: 'Giao gấp', quantity: 1, unitPrice: rushAmount, amount: rushAmount })
       return {
-        items, subtotal: quote.total, discount: 0, total: quote.total,
+        items, subtotal: gross, discount, total: quote.total,
         depositPct: quote.total ? Math.round((quote.depositAmount / quote.total) * 100) : 0,
         depositAmount: quote.depositAmount,
       }
@@ -257,7 +261,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
         options: (quote.options ?? []).map((option) => option.code),
         rush: Boolean(quote.rush),
-        price: priceOf(quote),
+        price: priceOf(quote), promos: promosOf(quote),
         includedRevisions: quote.includedRevisions,
         status: effectiveQuoteStatus(quote),
         createdAt: time(quote.createdAt),
@@ -380,12 +384,13 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       { label: (quote.packageSnapshot as import('@/workos/lib/sme-packages').PackageSnapshot | null)?.name ?? service?.name ?? 'Dịch vụ', quantity: 1, unitPrice: base, amount: base },
       ...(quote.options ?? []).map((option) => ({ label: option.label, quantity: 1, unitPrice: option.price, amount: option.price })),
     ]
-    const rushAmount = Math.max(0, quote.total - quote.subtotal)
+    const gross = Number(quote.grossTotal ?? quote.total) || 0, discount = Math.max(0, Number(quote.discount) || 0)
+    const rushAmount = Math.max(0, gross - quote.subtotal)
     if (rushAmount) items.push({ label: 'Giao gấp', quantity: 1, unitPrice: rushAmount, amount: rushAmount })
     return {
       items,
-      subtotal: quote.total,
-      discount: 0,
+      subtotal: gross,
+      discount,
       total: quote.total,
       depositPct: quote.total ? Math.round((quote.depositAmount / quote.total) * 100) : 0,
       depositAmount: quote.depositAmount,
@@ -445,7 +450,7 @@ export async function getAppSnapshot(): Promise<AppSnapshot> {
       style: quote.brief, briefAnswers: quote.briefAnswers, briefFormVersion: quote.briefFormVersion, briefFormSnapshot: quote.briefFormSnapshot,
       options: (quote.options ?? []).map((option) => option.code),
       rush: Boolean(quote.rush),
-      price: priceOf(quote),
+      price: priceOf(quote), promos: promosOf(quote),
       includedRevisions: quote.includedRevisions,
       status: effectiveQuoteStatus(quote),
       createdAt: time(quote.createdAt),

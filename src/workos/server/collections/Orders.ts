@@ -90,7 +90,8 @@ export const Orders: CollectionConfig = {
             const serviceID = typeof quote.service === 'object' ? quote.service.id : quote.service
             const service = await req.payload.findByID({ collection: 'services', id: serviceID, overrideAccess: false, depth: 0 })
             if (!service.active) throw new APIError('Gói dịch vụ đã tắt.', 400)
-            data.total = snapshot.price
+            // A growth discount on the quote carries into the order (quote.total already excludes it).
+            data.total = Math.max(0, snapshot.price - (Number(quote.discount) || 0))
             data.includedRevisions = snapshot.includedRevisions
             data.dueAt = new Date(Date.now() + snapshot.slaDays * 86400000).toISOString()
           }

@@ -7,6 +7,7 @@ import { persistStaffMessage } from '@/workos/actions/conversation'
 import { BriefSummary } from '../../components/BriefFields'
 import { ManualDepositButton, ManualDepositDialog } from '../../components/ManualDepositDialog'
 import { QuoteLines } from '../../components/QuoteLines'
+import { QuotePromos } from '../../components/QuotePromos'
 import { findService } from '../../lib/catalog'
 import { QUOTE_STATUS_HINT, QUOTE_STATUS_LABEL, effectiveQuoteStatus, quoteSearchText, type QuoteStatusLike } from '../../lib/quote-status'
 import { navigate } from '../../router'
@@ -139,7 +140,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
           <BriefSummary form={x.briefFormSnapshot} answers={x.briefAnswers} fallback={x.style || '—'} />
           {x.briefAnswers && x.style && x.style !== 'Brief theo dịch vụ' && <p className="text-sm whitespace-pre-wrap break-words border-t border-line pt-2">{x.style}</p>}
         </section>
-        <section className="border border-line rounded-r2 p-4 grid gap-3"><h2 className="text-sm">Hạng mục & giá</h2><QuoteLines price={x.price} /></section>
+        <section className="border border-line rounded-r2 p-4 grid gap-3"><h2 className="text-sm">Hạng mục & giá</h2><QuoteLines price={x.price} /><QuotePromos quote={x} mode="staff" editable={s === 'sent' && !order && (canWork || canStaff(db, 'growth.manage'))} onChanged={() => syncApp()} /></section>
         {manualDepositEntries(order, db.payments).map(({ payment, event }) => <section key={payment.id} className="grid gap-2 border border-ok/30 bg-ok/5 rounded-r2 p-4 text-sm" aria-label="Cọc thủ công đã nhận">
           <h2 className="font-medium text-ok">Đã nhận cọc · {vnd(payment.amount)}</h2>
           <p className="font-mono break-all">{payment.ref}</p>

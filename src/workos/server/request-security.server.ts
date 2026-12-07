@@ -34,6 +34,7 @@ export function rpcRateRoute(module: string, fn: string) {
   if (module === 'reviewLinks' && ['getPublicReview', 'decidePublicReview', 'updatePublicReviewThread', 'uploadPublicReviewReplyMedia', 'getPublicReviewReplyMediaUrl'].includes(fn)) return 'rpc:public-review'
   if (module === 'reviewRounds' && fn === 'verifyOrderAcceptance') return 'rpc:public-acceptance'
   if (module === 'legal') return 'rpc:public-legal'
+  if (module === 'growth' && fn === 'applyMyQuoteCode') return 'rpc:growth-code'
   return null
 }
 export function takeRequest(request: Request, route: string) {

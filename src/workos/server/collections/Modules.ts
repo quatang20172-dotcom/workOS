@@ -27,5 +27,7 @@ export const ModuleCollections: CollectionConfig[] = [
   { slug: 'partner-profiles', access: { read: ({ req }) => hasStaffPermission(req.user, 'partners.manage') || (req.user ? { userId: { equals: req.user.id } } : false), create: permitted('partners.manage'), update: permitted('partners.manage'), delete: () => false }, fields: [] },
   { slug: 'partner-offers', access: { read: permitted('partners.manage'), create: permitted('partners.manage'), update: permitted('partners.manage'), delete: () => false }, fields: [] },
   { slug: 'module-audit', access: { read: permitted('agents.read'), create: () => false, update: () => false, delete: () => false }, fields: [] },
+  // Growth (Tăng trưởng): read and written only by server/actions/growth.ts after its own permission checks.
+  ...['growth-segments', 'growth-promotions', 'growth-codes', 'growth-redemptions', 'growth-locks'].map(slug => ({ slug, access: { read: () => false, create: () => false, update: () => false, delete: () => false }, fields: [] })),
   { slug: 'ai-access-state', access: { read: permitted('agents.manage'), create: () => false, update: () => false, delete: () => false }, fields: [] },
 ]

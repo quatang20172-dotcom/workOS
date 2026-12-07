@@ -7,6 +7,7 @@ import { findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { useStore, useMine } from '../../store'
 import { QuoteLines } from '../../components/QuoteLines'
+import { QuotePromos } from '../../components/QuotePromos'
 import { BriefSummary } from '../../components/BriefFields'
 import { Btn, DetailLayout, Icon, Modal, Page, PageHead, StatusDot, day, left, vnd } from '../../ui'
 
@@ -112,6 +113,7 @@ export default function QuoteDetail({ code }: { code: string }) {
             <p className="text-2xl font-medium tabular-nums">{q.price.depositAmount.toLocaleString('vi-VN')}đ</p>
             <p className="text-xs text-ink-3">trên tổng {q.price.total.toLocaleString('vi-VN')}đ</p>
           </div>
+          {open && !orderPath && <QuotePromos quote={q} mode="customer" editable={!saving} onChanged={() => syncApp()} />}
           <p role="status" className="sr-only">{saving ? 'Đang xử lý báo giá…' : ''}</p>
           {orderPath && <a className="text-accent underline min-h-11" href={`#${orderPath}`}>Tiếp tục thanh toán đơn đã tạo</a>}
           {open && !orderPath && (

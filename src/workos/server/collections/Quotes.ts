@@ -120,6 +120,11 @@ export const Quotes: CollectionConfig = {
     { name: 'total', type: 'number', required: true, min: 0, access: { update: permittedField('work.manage') } },
     { name: 'depositAmount', type: 'number', required: true, min: 0, access: { update: permittedField('work.manage') } },
     { name: 'includedRevisions', type: 'number', required: true, min: 0, access: { update: permittedField('work.manage') } },
+    // Growth promotions: written only by server/actions/growth.ts (overrideAccess) while the quote is open and unpaid.
+    { name: 'promotions', type: 'json', access: { create: () => false, update: () => false } },
+    { name: 'discount', type: 'number', min: 0, access: { create: () => false, update: () => false } },
+    { name: 'grossTotal', type: 'number', min: 0, access: { create: () => false, update: () => false } },
+    { name: 'grossDeposit', type: 'number', min: 0, access: { create: () => false, update: () => false } },
     { name: 'status', type: 'select', required: true, defaultValue: 'sent', options: ['sent', 'accepted', 'expired', 'rejected'] },
     { name: 'expiresAt', type: 'date', required: true, access: { update: permittedField('work.manage') } },
     { name: 'rejectionReason', type: 'textarea' },

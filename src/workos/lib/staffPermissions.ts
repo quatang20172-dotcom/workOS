@@ -23,6 +23,7 @@ export const PERMISSION_GROUPS = [
       { id: 'sales.manage', label: 'Quản lý agent bán hàng và điều khoản' },
       { id: 'partners.manage', label: 'Quản lý đối tác và marketplace' },
       { id: 'partners.payout', label: 'Duyệt và thực hiện chi trả đối tác' },
+      { id: 'growth.manage', label: 'Quản lý nhóm khách, mã ưu đãi và báo cáo tăng trưởng' },
     ],
   },
   {

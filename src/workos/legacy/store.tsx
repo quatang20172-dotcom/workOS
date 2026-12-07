@@ -56,6 +56,7 @@ export interface Quote {
   briefAnswers?: BriefAnswers; briefFormVersion?: number; briefFormSnapshot?: BriefForm
   code: string; customer: string; service: ServiceCode; brand: string; style: string; options: string[]; rush: boolean
   price: PriceResult; includedRevisions: number; status: QuoteStatus; createdAt: number; expiresAt: number; orderCode?: string; rejectReason?: string
+  promos?: { promotion: string; code: string; name: string; amount: number }[]
 }
 export type PaymentKind = 'deposit' | 'final' | 'revision' | 'plan' | 'resource'
 export interface Payment {
