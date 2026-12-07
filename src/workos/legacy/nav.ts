@@ -38,6 +38,12 @@ export const ADMIN_NAV: NavItem[] = [
     tab('goi-sme', 'Gói SME', 'Services', 'services.manage'),
     tab('kho', 'Kho tài nguyên', 'ResourceProducts', 'services.manage'),
   ]),
+  item('tang-truong', 'Tăng trưởng', 'Kinh doanh', 'pulse', [
+    tab('tong-quan', 'Tổng quan', 'GrowthOverview', 'growth.manage'),
+    tab('chuong-trinh', 'Chương trình & mã', 'GrowthPrograms', 'growth.manage'),
+    tab('nhom-khach', 'Nhóm khách', 'GrowthSegments', 'growth.manage'),
+    tab('bao-cao', 'Báo cáo', 'GrowthReports', 'growth.manage'),
+  ]),
   item('tai-chinh', 'Tài chính', 'Kinh doanh', 'card', [
     tab('tong-quan', 'Tổng quan', 'Finance', 'finance.read'),
     tab('giao-dich', 'Giao dịch & đối soát', 'FinanceTransactions', 'finance.read'),
@@ -75,7 +81,8 @@ export const CLIENT_NAV: NavItem[] = [
 
 const roleSections: Record<StaffRole, string[]> = {
   admin: ADMIN_NAV.map(n => n.id),
-  manager: ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'tai-chinh', 'agent'],
+  // 'tang-truong' shows only when growth.manage was granted to the member (admins always have it).
+  manager: ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'tang-truong', 'tai-chinh', 'agent'],
   specialist: ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang'],
   finance: ['', 'tai-chinh', 'viec', 'khach-hang'],
 }

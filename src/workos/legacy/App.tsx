@@ -59,6 +59,7 @@ const SpecialistHome = lazy(() => import('./screens/admin/SpecialistHome'))
 const Team = lazy(() => import('./screens/admin/Team'))
 const Reports = lazy(() => import('./screens/admin/Reports'))
 const QualityScorecard = lazy(() => import('./screens/admin/QualityScorecard'))
+const Growth = lazy(() => import('./screens/admin/Growth'))
 const Resources = lazy(() => import('./screens/Resources'))
 const ModuleAgents = lazy(() => import('./screens/admin/ModuleAgents'))
 const ModuleSales = lazy(() => import('./screens/ModuleSales'))
@@ -186,6 +187,10 @@ function RouteContent() {
       : key === 'FinanceCosts' ? <Finance key="costs" view="costs" />
       : key === 'Reports' ? <Reports />
       : key === 'QualityScorecard' ? <QualityScorecard key="quality" focus={hashParam('xem') === 'chuyen-vien' ? 'people' : 'agents'} />
+      : key === 'GrowthOverview' ? <Growth key="growth-overview" view="overview" />
+      : key === 'GrowthPrograms' ? <Growth key="growth-programs" view="programs" />
+      : key === 'GrowthSegments' ? <Growth key="growth-segments" view="segments" />
+      : key === 'GrowthReports' ? <Growth key="growth-reports" view="reports" />
       : key === 'QualityAgents' ? <QualityScorecard key="quality-ai" focus="agents" switchable={false} />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />

@@ -11,12 +11,18 @@ export function fixture(role: StaffRole = 'admin', custom?: StaffPermission[]): 
 }
 describe('Role navigation', () => {
   it.each([
-    ['admin', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'dich-vu', 'tai-chinh', 'agent', 'cai-dat']],
+    ['admin', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'dich-vu', 'tang-truong', 'tai-chinh', 'agent', 'cai-dat']],
     ['manager', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'tai-chinh', 'agent']],
     ['specialist', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang']],
     ['finance', ['', 'khach-hang', 'tai-chinh', 'viec']],
   ] as [StaffRole, string[]][])('filters sections for %s', (role, expected) => {
     expect(menuFor(fixture(role)).map(n => n.id).sort()).toEqual([...expected].sort())
+  })
+  it('shows Tăng trưởng to admins and to managers only when growth.manage is granted', () => {
+    expect(menuFor(fixture('admin')).find(n => n.id === 'tang-truong')?.tabs.map(t => t.slug)).toEqual(['tong-quan', 'chuong-trinh', 'nhom-khach', 'bao-cao'])
+    expect(menuFor(fixture('manager')).some(n => n.id === 'tang-truong')).toBe(false)
+    expect(menuFor(fixture('manager', ['growth.manage'])).some(n => n.id === 'tang-truong')).toBe(true)
+    expect(menuFor(fixture('specialist', ['growth.manage'])).some(n => n.id === 'tang-truong')).toBe(false)
   })
   it('labels specialists and limits finance production to orders', () => {
     expect(menuFor(fixture('specialist'))[0].label).toBe('Việc của tôi')
