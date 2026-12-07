@@ -6,7 +6,9 @@ import { useState, useEffect, useTransition } from 'react'
 import { adjustManagedCredit, updateManagedCustomer } from '@/workos/actions/staff'
 import { getModules, type SalesWorkspace } from '@/workos/actions/modules'
 import { findPlan, findService } from '../../lib/catalog'
-import { navigate } from '../../router'
+import { hashParam, navigate } from '../../router'
+import { ClientHealthCard, HealthBadge, useClientHealth } from '../../components/ClientHealth'
+import { needsCare } from '@/workos/lib/client-health'
 import { QUOTE_STATUS_HINT, effectiveQuoteStatus, quoteStatusLabel } from '../../lib/quote-status'
 import { canStaff, creditOf, orderStatusAdmin, useStore } from '../../store'
 import { Btn, DataTable, DetailLayout, Empty, Icon, ListToolbar, Modal, Page, PageHead, day, vnd, when, type DataColumn } from '../../ui'
@@ -17,6 +19,8 @@ export default function Customers({ selected, tab }: { selected?: string; tab?: 
   const [tag, setTag] = useState('')
   const [plan, setPlan] = useState('')
   const [sort, setSort] = useState('spend')
+  const [care, setCare] = useState(() => hashParam('suc-khoe') === 'can-cham' ? 'can-cham' : '')
+  const health = useClientHealth()
   const [modulesError, setModulesError] = useState('')
   const [modulesLoading, setModulesLoading] = useState(true)
   const [revision, setRevision] = useState(0)
@@ -39,7 +43,8 @@ export default function Customers({ selected, tab }: { selected?: string; tab?: 
     const spend = db.payments.filter((p) => p.customer === c.id && p.status === 'paid' && p.method === 'qr').reduce((s, p) => s + p.amount, 0)
     const lastAt = Math.max(c.createdAt, ...orders.map((o) => o.createdAt))
     return { c, orders, spend, lastAt }
-  }).filter((r) => matchesCustomer(r.c, { search: q, tag, plan })).sort((a, b) => sort === 'name' ? a.c.name.localeCompare(b.c.name, 'vi') : sort === 'recent' ? b.lastAt - a.lastAt : b.spend - a.spend)
+  }).filter((r) => matchesCustomer(r.c, { search: q, tag, plan }) && (care !== 'can-cham' || (() => { const h = health.byId.get(r.c.id); return Boolean(h && needsCare(h)) })()))
+    .sort((a, b) => sort === 'name' ? a.c.name.localeCompare(b.c.name, 'vi') : sort === 'recent' ? b.lastAt - a.lastAt : sort === 'health' ? (health.byId.get(a.c.id)?.score ?? 101) - (health.byId.get(b.c.id)?.score ?? 101) : b.spend - a.spend)
   const sel = db.customers.find((c) => c.id === selected)
   if (selected) return <Page max={1280}>{sel ? <CustomerPanel key={sel.id} id={sel.id} tab={tab} workspaces={workspaces} modulesLoading={modulesLoading} modulesError={modulesError} retryModules={() => setRevision(v => v + 1)} /> : <Empty text="Không tìm thấy khách hàng." cta={<Btn onClick={() => navigate('/admin/khach-hang')}>Về danh sách khách</Btn>} />}</Page>
   const tags = [...new Set(db.customers.flatMap(c => c.tags ?? []))].sort((a, b) => a.localeCompare(b, 'vi'))
@@ -51,6 +56,7 @@ export default function Customers({ selected, tab }: { selected?: string; tab?: 
       secondary: ({ c }) => <span className="[overflow-wrap:anywhere]">{c.contact.trim() && c.contact.trim().toLocaleLowerCase('vi-VN') !== (c.businessName || c.name).trim().toLocaleLowerCase('vi-VN') ? `${c.contact} · ` : ''}{c.email}</span> },
     { key: 'industry', header: 'Ngành', minWidth: 120, mobile: 'hide', className: 'text-ink-2', render: ({ c }) => c.industry?.trim() || '—' },
     { key: 'plan', header: 'Gói', minWidth: 110, render: ({ c }) => c.plan ? (findPlan(c.plan.code)?.name ?? c.plan.code) : <span className="text-ink-3">—</span> },
+    ...(health.allowed ? [{ key: 'health', header: 'Sức khỏe', minWidth: 150, render: ({ c }: Row) => health.loading ? <span className="text-xs text-ink-3">…</span> : <HealthBadge health={health.byId.get(c.id)} /> } satisfies DataColumn<Row>] : []),
     { key: 'orders', header: 'Đơn', align: 'end', minWidth: 64, className: 'tabular-nums', render: ({ orders }) => orders.length },
     { key: 'spend', header: 'Đã chi', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: ({ spend }) => vnd(spend) },
     { key: 'credit', header: 'Số dư', align: 'end', nowrap: true, minWidth: 100, mobile: 'hide', className: 'tabular-nums', render: ({ c }) => vnd(Math.max(0, creditOf(db, c.id))) },
@@ -59,12 +65,14 @@ export default function Customers({ selected, tab }: { selected?: string; tab?: 
   return (
     <Page max={1280}>
       <PageHead title="Khách hàng" sub={`${db.customers.length} khách · ${db.customers.filter((c) => c.plan).length} đang dùng gói tháng`} />
-      <ListToolbar search={<input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm tên, email, SĐT…" aria-label="Tìm khách hàng" className={`${filterClass} w-full`} />} filters={<div className="flex gap-2 flex-wrap max-sm:grid max-sm:grid-cols-3">
+      <ListToolbar search={<input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm tên, email, SĐT…" aria-label="Tìm khách hàng" className={`${filterClass} w-full`} />} filters={<div className="flex gap-2 flex-wrap max-sm:grid max-sm:grid-cols-2">
         <select aria-label="Lọc nhãn" className={filterClass} value={tag} onChange={e => setTag(e.target.value)}><option value="">Tất cả nhãn</option>{tags.map(t => <option key={t} value={t}>{t}</option>)}</select>
         <select aria-label="Lọc gói" className={filterClass} value={plan} onChange={e => setPlan(e.target.value)}><option value="">Tất cả gói</option><option value="none">Chưa dùng gói</option>{plans.map(code => <option key={code} value={code}>{findPlan(code)?.name ?? code}</option>)}</select>
-        <select aria-label="Sắp xếp khách hàng" className={filterClass} value={sort} onChange={e => setSort(e.target.value)}><option value="spend">Đã chi nhiều nhất</option><option value="recent">Hoạt động gần nhất</option><option value="name">Tên A–Z</option></select>
+        <select aria-label="Sắp xếp khách hàng" className={filterClass} value={sort} onChange={e => setSort(e.target.value)}><option value="spend">Đã chi nhiều nhất</option><option value="recent">Hoạt động gần nhất</option><option value="name">Tên A–Z</option>{health.allowed && <option value="health">Sức khỏe thấp nhất</option>}</select>
+        {health.allowed && <select aria-label="Lọc sức khỏe" className={filterClass} value={care} onChange={e => setCare(e.target.value)}><option value="">Mọi mức sức khỏe</option><option value="can-cham">Cần chăm</option></select>}
       </div>} actions={<Btn aria-label="Xuất CSV" title="Xuất CSV" onClick={() => downloadCustomersCsv(customersCsv(rows.map(r => r.c), code => findPlan(code)?.name ?? code))}><Icon name="file" size={14} />Xuất CSV</Btn>} />
-      {rows.length === 0 ? <Empty text="Không tìm thấy khách hàng." hint="Thử đổi từ khóa hoặc bộ lọc khách hàng." /> : (
+      {health.error && <div role="alert" className="text-sm text-warn-ink flex items-center gap-2 flex-wrap">{health.error}<Btn size="s" onClick={health.reload}>Thử lại</Btn></div>}
+      {care === 'can-cham' && health.loading ? <p role="status" className="text-sm text-ink-3">Đang chấm điểm khách hàng…</p> : rows.length === 0 ? <Empty text={care === 'can-cham' ? 'Chưa có khách cần chăm.' : 'Không tìm thấy khách hàng.'} hint={care === 'can-cham' ? 'Khách chậm đặt lại, chậm thanh toán hoặc đánh giá thấp sẽ hiện ở đây.' : 'Thử đổi từ khóa hoặc bộ lọc khách hàng.'} /> : (
         <DataTable label="Khách hàng" rows={rows} rowKey={r => r.c.id} columns={customerColumns} />
       )}
     </Page>
@@ -131,6 +139,7 @@ function CustomerPanel({ id, tab: requestedTab, workspaces, modulesLoading, modu
         <dl className="grid grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden text-[13px] [&>div:last-child:nth-child(odd)]:col-span-2">
           {[['Người liên hệ', c.contact || '—'], ['Email', c.email || '—'], ['Điện thoại', c.phone || '—'], ['Kênh ưa thích', { zalo: 'Zalo', phone: 'Điện thoại', email: 'Email' }[c.channel]], ['MST', c.taxId || '—'], ['Gói', c.plan ? `${findPlan(c.plan.code)?.name ?? c.plan.code} · gia hạn ${day(c.plan.renewAt)}` : 'Không'], ['Credit', vnd(Math.max(0, creditOf(db, id)))]].map(([k, v]) => <div key={k} className="bg-white p-2.5 min-w-0"><dt className="text-xs text-ink-3">{k}</dt><dd className="truncate">{v}</dd></div>)}
         </dl>
+        <ClientHealthCard customer={id} />
         <section className="grid gap-2 border border-line rounded-r2 p-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">Nhãn khách hàng</h3>

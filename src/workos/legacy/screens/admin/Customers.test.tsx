@@ -3,10 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Customer, DB, Order, Quote } from '../../store'
 import type { StaffPermission } from '@/workos/lib/staffPermissions'
 
-const m = vi.hoisted(() => ({ store: vi.fn(), modules: vi.fn(), update: vi.fn(), adjust: vi.fn(), sync: vi.fn(), navigate: vi.fn() }))
+const m = vi.hoisted(() => ({ health: vi.fn(), store: vi.fn(), modules: vi.fn(), update: vi.fn(), adjust: vi.fn(), sync: vi.fn(), navigate: vi.fn() }))
 vi.mock('../../store', async importOriginal => ({ ...await importOriginal<typeof import('../../store')>(), useStore: m.store }))
-vi.mock('../../router', () => ({ navigate: m.navigate }))
+vi.mock('../../router', () => ({ navigate: m.navigate, hashParam: () => null }))
 vi.mock('@/workos/actions/modules', () => ({ getModules: m.modules }))
+vi.mock('@/workos/actions/insights', () => ({ getClientHealth: m.health }))
 vi.mock('@/workos/actions/staff', () => ({ adjustManagedCredit: m.adjust, updateManagedCustomer: m.update }))
 vi.mock('../../components/PasswordSecurity', () => ({ ResetPasswordButton: ({ userId }: { userId: string }) => <button>Đặt mật khẩu tạm {userId}</button> }))
 vi.mock('../client/BrandKits', () => ({ BrandKitPanel: ({ customer, staff, readOnly }: { customer: string; staff: boolean; readOnly: boolean }) => <p>Brand {customer} staff:{String(staff)} readOnly:{String(readOnly)}</p> }))
@@ -28,6 +29,7 @@ beforeEach(() => {
   m.store.mockImplementation(() => ({ db, syncApp: m.sync }))
   m.modules.mockResolvedValue({ sales: [] })
   m.sync.mockResolvedValue(true)
+  m.health.mockResolvedValue({ generatedAt: Date.now(), customers: [], orders: [], payments: [], rounds: [] })
   m.adjust.mockResolvedValue({ ok: true, transactionID: 'tx' })
   m.update.mockResolvedValue({ ok: true, customer: { id: 'one', tags: ['VIP'], note: 'Gọi buổi sáng' } })
 })
@@ -130,4 +132,57 @@ it('saves notes through the existing action and does not copy a draft to another
   expect(m.update).toHaveBeenCalledWith('one', { tags: ['VIP'], note: 'Gọi buổi sáng' })
   rerender(<Customers selected="two" />)
   expect((screen.getByLabelText('Ghi chú nội bộ') as HTMLTextAreaElement).value).toBe('')
+})
+
+const D = 86_400_000
+const healthFacts = () => {
+  const now = Date.now()
+  return {
+    generatedAt: now,
+    customers: [{ id: 'one', name: 'Mộc An' }, { id: 'two', name: 'Mộc Hai' }],
+    orders: [
+      { customer: 'one', code: 'A1', status: 'completed', createdAt: now - 120 * D, completedAt: now - 110 * D, rating: 2, ratedAt: now - 100 * D },
+      { customer: 'two', code: 'B1', status: 'active', createdAt: now - 2 * D, completedAt: null, rating: null, ratedAt: null },
+    ],
+    payments: [], rounds: [],
+  }
+}
+
+it('shows a health badge column and filters to customers that need care', async () => {
+  m.health.mockResolvedValue(healthFacts())
+  render(<Customers />)
+  const table = screen.getByRole('table', { name: 'Khách hàng' })
+  await waitFor(() => expect(within(table).getByText(/^Theo dõi · \d+$/)).toBeTruthy())
+  expect(within(table).getByText('Ổn · 100')).toBeTruthy()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Lọc sức khỏe' }), { target: { value: 'can-cham' } })
+  expect(screen.getByRole('link', { name: 'Mộc An' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Mộc Hai' })).toBeNull()
+})
+
+it('hides health without customers.read and never fetches it', () => {
+  permissions('customers.credit')
+  render(<Customers />)
+  expect(screen.queryByRole('combobox', { name: 'Lọc sức khỏe' })).toBeNull()
+  expect(m.health).not.toHaveBeenCalled()
+})
+
+it('shows the health card with reasons and an editable reorder draft that never sends', async () => {
+  m.health.mockResolvedValue(healthFacts())
+  render(<Customers selected="one" />)
+  const card = await screen.findByRole('region', { name: 'Sức khỏe khách hàng' })
+  await waitFor(() => expect(within(card).getByText('Đánh giá gần nhất 2/5')).toBeTruthy())
+  expect(within(card).getByText(/ngày chưa có đơn mới/)).toBeTruthy()
+  fireEvent.click(within(card).getByRole('button', { name: 'Soạn lời mời đặt lại' }))
+  const box = screen.getByRole('textbox', { name: 'Nội dung lời mời đặt lại' }) as HTMLTextAreaElement
+  expect(box.value).toMatch(/^Chào Mộc An,/)
+  fireEvent.change(box, { target: { value: 'Chào anh An, studio còn lịch tuần sau.' } })
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.assign(navigator, { clipboard: { writeText } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sao chép' }))
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Chào anh An, studio còn lịch tuần sau.'))
+  expect(await screen.findByText(/Đã sao chép/)).toBeTruthy()
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mở hội thoại' }))
+  expect(m.navigate).toHaveBeenCalledWith('/admin/hop-thu/hoi-thoai/one')
+  expect(m.update).not.toHaveBeenCalled()
+  expect(m.adjust).not.toHaveBeenCalled()
 })

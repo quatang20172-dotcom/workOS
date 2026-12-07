@@ -10,6 +10,7 @@ import { QUOTE_STATUS_LABEL } from '../../lib/quote-status'
 import { attentionCounts, isLate, qcQueue } from '../../lib/attention'
 import { groupPendingWork, groupRows, periodStart, sortQueue, type KpiPeriod, type QueueRow } from '../../lib/today-queue'
 import { orderStatus } from '../../lib/status'
+import { CareCustomersBox } from '../../components/ClientHealth'
 
 const PERIODS: { id: `${KpiPeriod}`; label: string }[] = [{ id: '1', label: 'Hôm nay' }, { id: '7', label: '7 ngày' }, { id: '30', label: '30 ngày' }]
 const ALERT_STAGES = ['on_hold', 'stalled', 'failed', 'escalated']
@@ -57,6 +58,7 @@ export default function AdminDashboard() {
       <PipelineSummary />
       <div className="grid gap-4 min-w-0">
         <Box title="Báo giá đang chờ khách" count={pendingQuotes.length} action={<a className="text-sm text-accent min-h-11 inline-flex items-center" href="#/admin/ban-hang/bao-gia">Tất cả báo giá</a>}>{pendingQuotes.length === 0 ? <Empty text="Không có báo giá đang chờ." hint="Báo giá mới từ khách hoặc từ hội thoại sẽ hiện ở đây." /> : <ul>{pendingQuotes.slice(0, 5).map(q => <li key={q.code} className="border-t border-line first:border-0"><a href={`#/admin/bao-gia/${encodeURIComponent(q.code)}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 min-h-11 text-sm"><div className="flex-1 min-w-0"><p className="truncate" title={`${customer(q.customer)} · ${q.packageSnapshot?.name ?? findService(q.service)?.name ?? q.service}`}>{customer(q.customer)} · {q.packageSnapshot?.name ?? findService(q.service)?.name ?? q.service}</p><p className="text-xs text-ink-3"><span className="font-mono">{q.code}</span> · {QUOTE_STATUS_LABEL.sent} · {when(q.createdAt)}</p></div><span className="tabular-nums">{vnd(q.price.total)}</span></a></li>)}</ul>}</Box>
+        <CareCustomersBox />
         <Box title="Khách mới 7 ngày" count={newCustomers.length} action={<a className="text-sm text-accent min-h-11 inline-flex items-center" href="#/admin/khach-hang/danh-sach">Danh sách khách</a>}>{newCustomers.length === 0 ? <Empty text="Chưa có khách mới trong 7 ngày." hint="Khách đăng ký sẽ hiện ở đây." /> : <ul>{newCustomers.slice(0, 5).map(c => <li key={c.id} className="border-t border-line first:border-0"><a href={`#/admin/khach-hang/${encodeURIComponent(c.id)}/thong-tin`} className="flex items-center gap-3 px-4 py-3 min-h-11 text-sm"><div className="flex-1 min-w-0"><p className="truncate" title={c.name || 'Khách mới'}>{c.name || 'Khách mới'}</p><p className="text-xs text-ink-3 truncate" title={c.email}>{c.email}</p></div><span className="text-xs text-ink-3">{when(c.createdAt)}</span></a></li>)}</ul>}</Box>
       </div>
     </div>

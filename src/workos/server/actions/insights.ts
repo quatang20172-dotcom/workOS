@@ -6,6 +6,7 @@ import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission, type StaffPermission } from '@/workos/lib/staffPermissions'
 import type { AgentRun } from '@/workos/lib/modules'
 import type { ScorecardFacts, ScoreRound } from '@/workos/lib/quality-scorecard'
+import type { ClientHealthFacts } from '@/workos/lib/client-health'
 import { APIError } from '../payload-lite'
 import { planningRef, type PlanningRow } from '../collections/production-planning-policy'
 
@@ -53,5 +54,31 @@ export async function getQualityScorecard(): Promise<ScorecardFacts> {
       order: r.order ? String(r.order) : null, agent: r.agent, agentName: r.agentName, status: r.status, createdAt: ms(r.createdAt) ?? 0,
       costUsd: knownUsd(r.remoteCostUsd) ? r.remoteCostUsd : null,
     })),
+  }
+}
+
+/** Facts for client health: customers, their orders (with rating), deposit/final payments and client review rounds. */
+export async function getClientHealth(): Promise<ClientHealthFacts> {
+  await staff('customers.read')
+  const [users, orders, payments, rounds] = await Promise.all([rows('users'), rows('orders'), rows('payments'), rows('review-rounds')])
+  const customerOf = new Map(orders.map(o => [String(o.id), planningRef(o.customer)]))
+  const feedback = (o: Row) => (o.feedback && typeof o.feedback === 'object' ? o.feedback as Record<string, unknown> : null)
+  return {
+    generatedAt: Date.now(),
+    customers: users.filter(u => u.role === 'customer').map(u => ({ id: String(u.id), name: String(u.businessName || u.name || u.email || 'Khách') })),
+    orders: orders.map(o => {
+      const rating = Number(feedback(o)?.rating)
+      return { customer: planningRef(o.customer), code: String(o.code ?? o.id), status: String(o.status ?? ''), createdAt: ms(o.createdAt) ?? 0, completedAt: ms(o.completedAt), rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null, ratedAt: ms(feedback(o)?.submittedAt) }
+    }),
+    payments: payments.flatMap(p => {
+      const createdAt = ms(p.createdAt)
+      if (createdAt === null || !['deposit', 'final'].includes(String(p.kind))) return []
+      return [{ customer: planningRef(p.customer), kind: String(p.kind), status: String(p.status ?? ''), createdAt, paidAt: ms(p.paidAt), expiresAt: ms(p.expiresAt) }]
+    }),
+    rounds: rounds.flatMap(r => {
+      const createdAt = ms(r.createdAt), customer = customerOf.get(planningRef(r.order))
+      if (createdAt === null || r.stage !== 'client' || !customer) return []
+      return [{ customer, status: String(r.status ?? 'pending'), createdAt, decidedAt: ms(r.decidedAt) }]
+    }),
   }
 }
