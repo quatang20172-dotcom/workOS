@@ -21,7 +21,7 @@ export async function listOrderAssets(code: string): Promise<OrderAsset[]> {
   const found = await payload.find({ collection: 'order-assets', where: { order: { equals: order.id } }, limit: 0, depth: 0, overrideAccess: true })
   // Agent drafts are internal: only staff ever see them, whatever their version.
   return found.docs.filter(a => staff || a.kind !== 'agent-draft' && (a.kind === 'original' ? canReadOriginal(order) : a.version < order.version || a.version === order.version && customerPreviewVisible(order.jobState)))
-    .map(a => ({ id: a.id, label: a.label, kind: a.kind, version: a.version, filename: a.filename, mimeType: a.mimeType, filesize: a.filesize, durationSec: a.durationSec, ...(staff && a.kind === 'agent-draft' ? { source: String(a.origin?.path ?? '') } : {}) }))
+    .map(a => ({ id: a.id, label: a.label, kind: a.kind, version: a.version, filename: a.filename, mimeType: a.mimeType, filesize: a.filesize, durationSec: a.durationSec, ...(a.capture ? { capture: a.capture } : {}), ...(a.source === 'pdf-page' ? { pdfAsset: String(a.pdfAsset), page: Number(a.page) } : {}), ...(staff && a.kind === 'agent-draft' ? { source: String(a.origin?.path ?? '') } : {}) }))
 }
 export async function getOrderAssetUrl(input: unknown) {
   const data = z.object({ code: z.string().min(1), asset: z.string().min(1) }).parse(input)

@@ -9,4 +9,8 @@ export const canReadOriginal = (order: { status: string; paid: number; total: nu
 export const customerPreviewVisible = (state: string) => ['client_review', 'revision_requested', 'accepted', 'completed'].includes(state)
 export const deliveryMimeTypes = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'application/zip', 'video/mp4', 'text/plain']
 /** 'agent-draft': a file an agent run wrote. Internal only; staff promote it to a 'preview' before any review. */
-export type OrderAsset = { id: string; label: string; kind: 'preview' | 'original' | 'agent-draft'; source?: string; version: number; filename: string; mimeType: string; filesize: number; durationSec?: number; url?: string }
+export type OrderAsset = { id: string; label: string; kind: 'preview' | 'original' | 'agent-draft'; source?: string; version: number; filename: string; mimeType: string; filesize: number; durationSec?: number; url?: string
+  /** A server or uploaded full-page screenshot of a website draft. */
+  capture?: import('./proof-annotation').PageCapture
+  /** A rendered page image of a PDF draft. */
+  pdfAsset?: string; page?: number }

@@ -19,3 +19,11 @@ it('rejects invalid nested vector geometry before a comment is persisted', () =>
   expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, shape } } }, asset, 'order', 1)).not.toThrow()
   expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, shape: { ...shape, points: [{ x: 101, y: 0 }] } } } }, asset, 'order', 1)).toThrow()
 })
+it('accepts PDF page marks and full-page capture context, rejects pages on images', () => {
+  const pdf = { ...asset, id: 'pdf', mimeType: 'application/pdf' }
+  expect(() => validateProofAnnotation({ kind: 'pin', x: 5, y: 5, assetId: 'pdf', page: 3 }, pdf, 'order', 1)).not.toThrow()
+  expect(() => validateProofAnnotation({ kind: 'pin', x: 5, y: 5, assetId: 'pdf', page: 0 }, pdf, 'order', 1)).toThrow()
+  expect(() => validateProofAnnotation({ kind: 'pin', x: 5, y: 5, assetId: 'image', page: 2 }, asset, 'order', 1)).toThrow()
+  expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, pageUrl: 'http://example.com/', fullPage: true, imageHeight: 9000 } } }, asset, 'order', 1)).not.toThrow()
+  expect(() => validateProofAnnotation({ ...comment, region: { ...comment.region, proof: { ...proof, imageHeight: -1 } } }, asset, 'order', 1)).toThrow()
+})
