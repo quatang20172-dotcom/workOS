@@ -245,13 +245,13 @@ export function HubPage({ title, base, tabs, value, children }: { title: string;
 }
 
 /** Native file inputs show browser-language text ("Choose File / No file chosen"); this wraps one with Vietnamese labels. */
-export function FileInput({ onChange, className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+export function FileInput({ onChange, className, buttonText = 'Chọn tệp', ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { buttonText?: string }) {
   const ref = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const change = (e: ChangeEvent<HTMLInputElement>) => { const files = e.target.files; setName(files && files.length ? Array.from(files).map(f => f.name).join(', ') : ''); onChange?.(e) }
   return <span className={`inline-flex items-center gap-2 flex-wrap text-[13px] min-w-0 ${className ?? ''}`}>
     <input ref={ref} type="file" className="sr-only peer" onChange={change} {...rest} />
-    <button type="button" tabIndex={-1} aria-hidden="true" disabled={rest.disabled} onClick={() => ref.current?.click()} className="inline-flex items-center min-h-10 px-3 border border-line rounded-r bg-white enabled:hover:bg-soft disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-accent">Chọn tệp</button>
+    <button type="button" tabIndex={-1} aria-hidden="true" disabled={rest.disabled} onClick={() => ref.current?.click()} className="inline-flex items-center min-h-10 px-3 border border-line rounded-r bg-white enabled:hover:bg-soft disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-accent">{buttonText}</button>
     <span className="text-ink-3 [overflow-wrap:anywhere]">{name || 'Chưa chọn tệp'}</span>
   </span>
 }
