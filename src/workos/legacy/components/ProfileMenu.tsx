@@ -15,9 +15,9 @@ export default function ProfileMenu() {
     return () => { alive = false; clearInterval(timer); window.removeEventListener(PROFILE_UPDATED, load); window.removeEventListener('focus', load) }
   }, [])
   return <details className="relative shrink-0">
-    <summary aria-label="Menu người dùng" className="flex items-center gap-2 cursor-pointer min-h-11 list-none text-xs">
-      {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" className="size-7 rounded-full object-cover" /> : <span className="size-7 rounded-full bg-hover grid place-items-center" aria-hidden="true">{profile?.data.name.slice(0, 2).toUpperCase() || 'HS'}</span>}
-      <span className="max-w-24 max-sm:max-w-16 truncate">{profile?.data.name || 'Hồ sơ'}</span>
+    <summary aria-label="Menu người dùng" className="flex items-center justify-center gap-2 cursor-pointer min-h-11 max-sm:min-w-11 list-none text-xs">
+      {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" className="size-7 rounded-full object-cover" /> : <span className="size-7 rounded-full bg-hover grid place-items-center text-2xs font-medium" aria-hidden="true">{profile?.data.name.slice(0, 2).toUpperCase() || 'HS'}</span>}
+      <span className="max-w-24 truncate max-sm:sr-only">{profile?.data.name || 'Hồ sơ'}</span>
     </summary>
     <div className="absolute right-0 top-full w-48 bg-white shadow-lg border border-line rounded-r z-50"><a href="#/ho-so" className="block px-4 py-3 text-sm min-h-11" onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}>Hồ sơ của tôi</a></div>
   </details>

@@ -16,11 +16,20 @@ function Summary() {
     void getPipeline().then(value => { if (alive) setData(value) }).catch(() => { if (alive) setError(true) })
     return () => { alive = false }
   }, [])
-  return <section aria-label="Tóm tắt pipeline" className="border border-line rounded-r p-4 grid gap-3">
-    <a className="inline-flex items-center min-h-11 text-accent focus-visible:ring-2 focus-visible:ring-accent" href="#/admin/viec/pipeline-ban-hang">Quy trình & Pipeline</a>
-    <div aria-live="polite" className="text-sm">{error ? 'Chưa tải được pipeline. Bạn hãy mở pipeline để tải lại.' : !data ? 'Đang tải pipeline…' : <ul className="flex flex-wrap gap-x-5 gap-y-2">{commercialStages.map(stage => {
+  const total = data?.cards.length ?? 0
+  return <section aria-label="Tóm tắt pipeline" className="border border-line rounded-r2 bg-white min-w-0">
+    <header className="flex items-center gap-2 px-4 max-sm:px-3 py-1">
+      <h2 className="text-sm flex-1">Pipeline bán hàng{data ? <span className="text-ink-3 tabular-nums font-normal"> · {total}</span> : null}</h2>
+      <a className="inline-flex items-center min-h-11 text-ui text-accent" href="#/admin/viec/pipeline-ban-hang">Mở pipeline</a>
+    </header>
+    <div aria-live="polite" className="text-sm">{error ? <p className="p-4 text-ink-3">Chưa tải được pipeline. Bạn hãy mở pipeline để tải lại.</p> : !data ? <p className="p-4 text-ink-3">Đang tải pipeline…</p> : <ul className="grid grid-cols-3 max-lg:grid-cols-2 gap-x-6 max-sm:gap-x-4 px-4 max-sm:px-3 pb-1">{commercialStages.map(stage => {
       const cards = data.cards.filter(card => card.stage === stage)
-      return <li key={stage} className="text-xs">{commercialLabels[stage]}: <span className="tabular-nums">{cards.length} · {vnd(cards.reduce((n, card) => n + card.value, 0))}</span></li>
+      const value = cards.reduce((n, card) => n + card.value, 0)
+      return <li key={stage} className={`flex items-center gap-3 max-sm:gap-2 py-2.5 border-t border-line min-w-0 ${cards.length ? '' : 'text-ink-3'}`}>
+        <span className="flex-1 min-w-0 truncate text-ui">{commercialLabels[stage]}</span>
+        <span className="text-xs text-ink-3 tabular-nums whitespace-nowrap max-sm:hidden">{vnd(value)}</span>
+        <span className={`min-w-7 text-center rounded-full px-2 py-0.5 text-xs tabular-nums ${cards.length ? 'bg-accent-soft text-accent font-medium' : 'bg-soft'}`}>{cards.length}</span>
+      </li>
     })}</ul>}</div>
   </section>
 }

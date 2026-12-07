@@ -9,7 +9,7 @@ import { findPlan, findService } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { QUOTE_STATUS_HINT, effectiveQuoteStatus, quoteStatusLabel } from '../../lib/quote-status'
 import { canStaff, creditOf, orderStatusAdmin, useStore } from '../../store'
-import { Btn, DetailLayout, Empty, Icon, ListToolbar, Modal, Page, PageHead, day, vnd, when } from '../../ui'
+import { Btn, DataTable, DetailLayout, Empty, Icon, ListToolbar, Modal, Page, PageHead, day, vnd, when, type DataColumn } from '../../ui'
 
 export default function Customers({ selected, tab }: { selected?: string; tab?: string }) {
   const { db } = useStore()
@@ -44,32 +44,28 @@ export default function Customers({ selected, tab }: { selected?: string; tab?: 
   if (selected) return <Page max={1280}>{sel ? <CustomerPanel key={sel.id} id={sel.id} tab={tab} workspaces={workspaces} modulesLoading={modulesLoading} modulesError={modulesError} retryModules={() => setRevision(v => v + 1)} /> : <Empty text="Không tìm thấy khách hàng." cta={<Btn onClick={() => navigate('/admin/khach-hang')}>Về danh sách khách</Btn>} />}</Page>
   const tags = [...new Set(db.customers.flatMap(c => c.tags ?? []))].sort((a, b) => a.localeCompare(b, 'vi'))
   const plans = [...new Set(db.customers.flatMap(c => c.plan ? [c.plan.code] : []))]
-  const filterClass = 'min-h-11 px-2.5 border border-line rounded-r text-[13px] bg-white'
+  const filterClass = 'min-h-11 px-2.5 border border-line rounded-r text-[13px] bg-white min-w-0 max-sm:w-full'
+  type Row = (typeof rows)[number]
+  const customerColumns: DataColumn<Row>[] = [
+    { key: 'name', header: 'Khách hàng', minWidth: 220, mobile: 'title', render: ({ c }) => <a href={`#/admin/khach-hang/${encodeURIComponent(c.id)}/thong-tin`} className="font-medium hover:underline underline-offset-4">{c.name || 'Khách mới'}</a>,
+      secondary: ({ c }) => <span className="[overflow-wrap:anywhere]">{c.contact.trim() && c.contact.trim().toLocaleLowerCase('vi-VN') !== (c.businessName || c.name).trim().toLocaleLowerCase('vi-VN') ? `${c.contact} · ` : ''}{c.email}</span> },
+    { key: 'industry', header: 'Ngành', minWidth: 120, mobile: 'hide', className: 'text-ink-2', render: ({ c }) => c.industry?.trim() || '—' },
+    { key: 'plan', header: 'Gói', minWidth: 110, render: ({ c }) => c.plan ? (findPlan(c.plan.code)?.name ?? c.plan.code) : <span className="text-ink-3">—</span> },
+    { key: 'orders', header: 'Đơn', align: 'end', minWidth: 64, className: 'tabular-nums', render: ({ orders }) => orders.length },
+    { key: 'spend', header: 'Đã chi', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: ({ spend }) => vnd(spend) },
+    { key: 'credit', header: 'Số dư', align: 'end', nowrap: true, minWidth: 100, mobile: 'hide', className: 'tabular-nums', render: ({ c }) => vnd(Math.max(0, creditOf(db, c.id))) },
+    { key: 'last', header: 'Hoạt động gần nhất', align: 'end', nowrap: true, minWidth: 130, className: 'tabular-nums text-xs text-ink-3', render: ({ lastAt }) => day(lastAt) },
+  ]
   return (
     <Page max={1280}>
       <PageHead title="Khách hàng" sub={`${db.customers.length} khách · ${db.customers.filter((c) => c.plan).length} đang dùng gói tháng`} />
-      <ListToolbar search={<input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm tên, email, SĐT…" aria-label="Tìm khách hàng" className={`${filterClass} w-full`} />} filters={<>
+      <ListToolbar search={<input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm tên, email, SĐT…" aria-label="Tìm khách hàng" className={`${filterClass} w-full`} />} filters={<div className="flex gap-2 flex-wrap max-sm:grid max-sm:grid-cols-3">
         <select aria-label="Lọc nhãn" className={filterClass} value={tag} onChange={e => setTag(e.target.value)}><option value="">Tất cả nhãn</option>{tags.map(t => <option key={t} value={t}>{t}</option>)}</select>
         <select aria-label="Lọc gói" className={filterClass} value={plan} onChange={e => setPlan(e.target.value)}><option value="">Tất cả gói</option><option value="none">Chưa dùng gói</option>{plans.map(code => <option key={code} value={code}>{findPlan(code)?.name ?? code}</option>)}</select>
         <select aria-label="Sắp xếp khách hàng" className={filterClass} value={sort} onChange={e => setSort(e.target.value)}><option value="spend">Đã chi nhiều nhất</option><option value="recent">Hoạt động gần nhất</option><option value="name">Tên A–Z</option></select>
-      </>} actions={<Btn onClick={() => downloadCustomersCsv(customersCsv(rows.map(r => r.c), code => findPlan(code)?.name ?? code))}>Xuất CSV</Btn>} />
+      </div>} actions={<Btn aria-label="Xuất CSV" title="Xuất CSV" onClick={() => downloadCustomersCsv(customersCsv(rows.map(r => r.c), code => findPlan(code)?.name ?? code))}><Icon name="file" size={14} />Xuất CSV</Btn>} />
       {rows.length === 0 ? <Empty text="Không tìm thấy khách hàng." hint="Thử đổi từ khóa hoặc bộ lọc khách hàng." /> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px] border-collapse min-w-[760px]">
-            <thead><tr className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th>Khách hàng</th><th>Ngành</th><th>Gói</th><th className="text-right">Đơn</th><th className="text-right">Đã chi</th><th className="text-right">Credit</th><th className="text-right">Hoạt động gần nhất</th></tr></thead>
-            <tbody>{rows.map(({ c, orders, spend, lastAt }) => (
-              <tr key={c.id} onClick={() => navigate(`/admin/khach-hang/${encodeURIComponent(c.id)}/thong-tin`)} className="border-b border-line hover:bg-side cursor-pointer [&>td]:py-2.5 [&>td]:pr-3">
-                <td><a onClick={e => e.stopPropagation()} href={`#/admin/khach-hang/${encodeURIComponent(c.id)}/thong-tin`} className="block font-medium">{c.name || 'Khách mới'}</a><span className="block text-xs text-ink-3">{c.contact.trim() && c.contact.trim().toLocaleLowerCase('vi-VN') !== (c.businessName || c.name).trim().toLocaleLowerCase('vi-VN') ? `${c.contact} · ` : ''}{c.email}</span></td>
-                <td className="text-ink-2">{c.industry?.trim() || '—'}</td>
-                <td>{c.plan ? (findPlan(c.plan.code)?.name ?? c.plan.code) : <span className="text-ink-3">—</span>}</td>
-                <td className="text-right tabular-nums">{orders.length}</td>
-                <td className="text-right tabular-nums">{vnd(spend)}</td>
-                <td className="text-right tabular-nums">{vnd(Math.max(0, creditOf(db, c.id)))}</td>
-                <td className="text-right font-mono text-xs text-ink-3">{day(lastAt)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
+        <DataTable label="Khách hàng" rows={rows} rowKey={r => r.c.id} columns={customerColumns} />
       )}
     </Page>
   )

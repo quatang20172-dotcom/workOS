@@ -5,8 +5,10 @@ export type NavTab = { slug: string; label: string; permissions: StaffPermission
 export type NavItem = { id: string; href: string; label: string; short: string; icon: string; group: string; permissions: StaffPermission[]; tabs: NavTab[]; count?: number; hot?: boolean }
 export type NavDB = Pick<DB, 'session' | 'staff' | 'me' | 'sales'> & { hasResourceProducts?: boolean; hasSalesAgent?: boolean }
 const tab = (slug: string, label: string, component: string, ...permissions: StaffPermission[]): NavTab => ({ slug, label, component, permissions })
+// Bottom-tab labels on phones must fit one line (~70px), so long section names get a short form.
+const SHORT: Record<string, string> = { viec: 'Sản xuất', 'dich-vu': 'Dịch vụ', agent: 'Studio AI' }
 const item = (id: string, label: string, group: string, icon: string, tabs: NavTab[], permissions: StaffPermission[] = []): NavItem =>
-  ({ id, label, short: label, group, icon, tabs, permissions, href: '#/admin' + (id ? '/' + id : '') })
+  ({ id, label, short: SHORT[id] ?? label, group, icon, tabs, permissions, href: '#/admin' + (id ? '/' + id : '') })
 const inbox: StaffPermission[] = ['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage', 'settings.manage']
 export const ADMIN_NAV: NavItem[] = [
   item('', 'Tổng quan', 'Vận hành', 'grid', [], ['dashboard.view']),
@@ -90,7 +92,7 @@ export function menuFor(db: NavDB): NavItem[] {
   return ADMIN_NAV.filter(n => roleSections[role].includes(n.id) || n.id === 'viec' && canNav(db, ['settings.manage']) || n.id === 'cai-dat' && canNav(db, ['team.manage', 'settings.manage']) || n.id === 'hop-thu' && canNav(db, ['customers.read']) && canNav(db, ['settings.manage'])).map(n => {
     const tabs = n.tabs.filter(t => canNav(db, t.permissions) && (role !== 'finance' || n.id !== 'viec' || t.slug === 'don-hang'))
     const label = role === 'specialist' && !n.id ? 'Việc của tôi' : n.label
-    return { ...n, label, short: label, tabs }
+    return { ...n, label, short: role === 'specialist' && !n.id ? label : n.short, tabs }
   }).filter(n => n.tabs.length || (!ADMIN_NAV.find(a => a.id === n.id)?.tabs.length && canNav(db, n.permissions)))
 }
 export function mobileTabsFor(db: NavDB): NavItem[] {

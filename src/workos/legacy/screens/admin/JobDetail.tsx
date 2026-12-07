@@ -54,7 +54,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
   const reviewer = db.staff.find(m => m.id === o.reviewer)
   return (
     <Page max={1100}>
-      <a href={canReadWork ? "#/admin/viec/bang-viec" : "#/admin/viec/don-hang"} className="text-sm text-accent">← {canReadWork ? "Bảng việc" : "Đơn & thanh toán"}</a>
+      <a href={canReadWork ? "#/admin/viec/bang-viec" : "#/admin/viec/don-hang"} className="text-sm text-accent inline-flex items-center min-h-11 self-start -my-2">← {canReadWork ? "Bảng việc" : "Đơn & thanh toán"}</a>
       <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={<span>Trạng thái: <StatusBadge {...orderStatus(o)} /></span>} />
       {canReadWork || canStaff(db, 'orders.read') ? <OrderAcceptances key={o.code} code={o.code} staff /> : null}
       <Tabs label="Chi tiết việc" value={current} items={tabs.map(t => ({ id: t.slug, label: t.label, href: jobHref(o.code, t.slug) }))} />
@@ -63,14 +63,14 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
           {canReadWork && <WorkflowTimeline key={'workflow:' + o.code} code={o.code} />}
           {canReadWork && <ProductionAssignment key={o.code} code={o.code} onSaved={syncApp} />}
           <ol aria-label="Tiến độ việc" className="flex gap-3 overflow-x-auto text-xs">{STEPS.map((label, i) => <li key={label} aria-current={o.status !== 'canceled' && stepIndex(o) === i ? 'step' : undefined} className={`p-2 whitespace-nowrap rounded-r ${o.status !== 'canceled' && i <= stepIndex(o) ? 'bg-accent-soft text-accent-ink' : 'bg-side text-ink-3'} ${o.status !== 'canceled' && stepIndex(o) === i ? 'font-medium ring-1 ring-accent' : ''}`}>{i + 1}. {staffStepLabel(label)}</li>)}</ol>
-          <dl className="grid grid-cols-2 max-sm:grid-cols-1 gap-3 text-sm">
+          <dl className="grid grid-cols-2 gap-3 max-sm:gap-2 text-sm">
             {[
               ['Khách', customerName(db, o.customer)], ['Người phụ trách', reviewer?.name ?? 'Chưa phân công'],
               ['Hạn giao', day(o.dueAt)], ['Trợ lý AI', personas[svc.agent].name],
               ['Phiên bản', o.version > 0 ? `Bản ${o.version}` : 'Chưa có bản nháp'], ['Lượt sửa', `${o.revisionsUsed} / ${o.includedRevisions + o.extraRevisions}`],
-            ].map(([label, value]) => <div key={label} className="border border-line rounded-r p-3"><dt className="text-xs text-ink-3">{label}</dt><dd>{value}</dd></div>)}
+            ].map(([label, value]) => <div key={label} className="border border-line rounded-r p-3 max-sm:p-2.5 min-w-0 [overflow-wrap:anywhere]"><dt className="text-xs text-ink-3">{label}</dt><dd>{value}</dd></div>)}
           </dl>
-          <section aria-label="Điều phối" className="grid gap-2 border border-line rounded-r p-3 [&_button]:!border-line"><h3 className="text-sm font-medium">Điều phối</h3><div className="flex gap-2 flex-wrap">
+          <section id="job-actions" aria-label="Điều phối" className="scroll-mt-20 grid gap-2 border border-line rounded-r p-3 [&_button]:!border-line"><h3 className="text-sm font-medium">Điều phối</h3><div className="flex gap-2 flex-wrap">
             {canStaff(db, 'work.manage') && canTransition(o.job, 'hold') && o.status === 'active' && <Btn disabled={updating} onClick={() => mutate({ type: 'hold' }, () => hold(o.code))}>Tạm dừng</Btn>}
             {canStaff(db, 'work.manage') && o.job === 'on_hold' && <Btn disabled={updating} onClick={() => mutate({ type: 'resume' }, () => resume(o.code))}>Tiếp tục</Btn>}
             {canStaff(db, 'customers.read') && <Btn onClick={() => navigate(`/admin/khach-hang/${o.customer}`)}>Hồ sơ khách</Btn>}
@@ -106,6 +106,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
           <ol className="grid gap-3">{o.events.slice().reverse().map(e => <li key={e.id} id={e.id} className="grid grid-cols-[100px_1fr] gap-3 text-sm rounded-r border border-line p-2"><time className="text-xs text-ink-3">{when(e.t)}</time><p>{e.internal && <span className="text-xs text-ink-3">Nội bộ · </span>}{e.text}</p></li>)}</ol>
         </section>}
       </section>
+      <JobMobileBar o={o} current={current} canReadWork={canReadWork} />
       {cancel && (
         <ConfirmDialog danger title={`Hủy việc ${o.code}?`} confirmLabel="Hủy việc" cancelLabel="Giữ lại" busy={canceling} error={cancelError || undefined}
           acknowledge="Tôi hiểu việc hủy không hoàn tác được."
@@ -123,6 +124,28 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
       )}
     </Page>
   )
+}
+
+const REVIEW_STATES = ['submitted', 'qc_review', 'pending_approval', 'client_review', 'revision_requested']
+
+/** Phones: the day-to-day actions stay reachable in a bar above the bottom tabs instead of far down the page. */
+function JobMobileBar({ o, current, canReadWork }: { o: Order; current: string; canReadWork: boolean }) {
+  const review = canReadWork && REVIEW_STATES.includes(o.job)
+  const primary = review && current !== 'duyet'
+    ? { href: jobHref(o.code, 'duyet'), label: 'Mở vòng duyệt' }
+    : canReadWork && current !== 'tep' ? { href: jobHref(o.code, 'tep'), label: 'Tệp & bàn giao' } : { href: jobHref(o.code, 'thanh-toan'), label: 'Xem thanh toán' }
+  const toActions = () => {
+    if (current !== 'tong-quan') navigate(`/admin/viec/${encodeURIComponent(o.code)}`)
+    setTimeout(() => document.getElementById('job-actions')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), current === 'tong-quan' ? 0 : 250)
+  }
+  return <>
+    <div aria-hidden="true" className="md:hidden h-14" />
+    <nav aria-label="Thao tác nhanh" className="md:hidden fixed inset-x-0 z-30 bottom-[calc(60px+env(safe-area-inset-bottom))] bg-white/95 backdrop-blur border-t border-line px-3 py-2 flex items-center gap-2">
+      <div className="min-w-0 flex-1 grid"><span className="font-mono text-2xs text-ink-3 truncate">{o.code}</span><span className="text-xs truncate">{vnd(o.price.total)} · đã thu {vnd(o.paid)}</span></div>
+      <Btn onClick={toActions} aria-label="Thao tác khác" className="min-w-11 !px-0"><Icon name="more" /></Btn>
+      <a href={primary.href} className="inline-flex items-center justify-center min-h-11 px-4 rounded-r bg-accent text-white text-ui font-medium whitespace-nowrap">{primary.label}</a>
+    </nav>
+  </>
 }
 
 function JobPayments({ o }: { o: Order }) {

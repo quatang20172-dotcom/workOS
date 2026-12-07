@@ -127,3 +127,23 @@ it('formats durations in days, hours and minutes', () => {
   expect(duration(3 * 3600_000 + 20 * 60_000)).toBe('3 giờ 20 phút')
   expect(duration(5 * 60_000)).toBe('5 phút')
 })
+
+it('marks data table cells for the phone card layout', () => {
+  const rows = [{ id: '1', name: 'Mộc An', note: 'x' }]
+  render(<DataTable label="Khách" rows={rows} rowKey={r => r.id} columns={[
+    { key: 'name', header: 'Khách', mobile: 'title', render: r => r.name },
+    { key: 'note', header: 'Ghi chú', mobile: 'hide', render: r => r.note },
+  ]} />)
+  const [title, hidden] = within(screen.getByRole('table', { name: 'Khách' })).getAllByRole('cell')
+  expect(title).toHaveAttribute('data-mobile', 'title')
+  expect(hidden).toHaveAttribute('data-mobile', 'hide')
+  expect(screen.getByRole('table', { name: 'Khách' }).getAttribute('style')).toContain('--dt-min')
+})
+
+it('gives secondary buttons a visible border and keeps tabs from shrinking', () => {
+  render(<><Btn>Làm mới</Btn><Tabs label="Mục" value="a" items={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} /></>)
+  const cls = screen.getByRole('button', { name: 'Làm mới' }).className
+  expect(cls).toContain('border-line')
+  expect(cls).not.toContain('border-transparent')
+  for (const tab of screen.getAllByRole('tab')) expect(tab.className).toContain('shrink-0')
+})

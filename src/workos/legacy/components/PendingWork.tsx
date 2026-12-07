@@ -70,7 +70,7 @@ export default function PendingWork({ customer = false, compact = false }: { cus
     </section>
   }
   const current = items.find(item => item.id === selected) ?? items[0]
-  return <section aria-label="Cần xử lý" className="grid gap-3 p-4 border-b border-line min-w-0">
+  return <section aria-label="Cần xử lý" className={`grid gap-3 min-w-0 ${compact ? 'border border-line rounded-r2 bg-white p-4 max-sm:p-3 max-sm:gap-2' : 'p-4 max-md:px-4 max-md:py-3 border-b border-line'}`}>
     <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm flex-1">Cần xử lý{data ? ` (${data.items.length})` : ''}</h2>{compact ? <a href="#/admin/hop-thu/viec-cho" className="text-sm text-accent min-h-11 inline-flex items-center">Mở Việc chờ</a> : <Btn onClick={reload}>Làm mới</Btn>}</div>
     {!compact && <ListToolbar filters={<>
       <label className="flex items-center gap-2 text-sm">Loại<select className="border border-line rounded-r bg-background min-h-11 px-2 max-w-full" value={kind} onChange={e => setKind(e.target.value)}><option value="">Tất cả</option>{Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>

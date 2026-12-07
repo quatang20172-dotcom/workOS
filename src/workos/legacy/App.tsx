@@ -297,12 +297,11 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
       </aside>
 
       <div className="min-w-0 flex flex-col">
-        <header className="flex items-center gap-3 h-[53px] max-md:h-14 px-6 max-md:px-4 border-b border-line bg-white sticky top-0 z-30">
+        <header className="flex items-center gap-3 max-sm:gap-2 h-[53px] max-md:h-14 px-6 max-md:px-3 border-b border-line bg-white sticky top-0 z-30">
           <a href="#/" className="md:hidden size-11 rounded-r bg-ink text-white grid place-items-center" aria-label="Trang chủ"><Icon name="spark" size={15} /></a>
           <Search admin={admin} pages={flat} />
           {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
-          <div className="ml-auto flex items-center gap-1">
-            
+          <div className="ml-auto flex items-center gap-1 shrink-0">
             <ProfileMenu />
             <Bell admin={admin} />
           </div>
@@ -312,12 +311,12 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
 
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 grid bg-white border-t border-line px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]" aria-label="Điều hướng chính" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
         {tabs.map((n) => (
-          <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`relative grid justify-items-center gap-0.5 min-h-[52px] py-1.5 text-xs ${active === n.id ? 'text-accent font-medium' : 'text-ink-3'}`}>
-            <Icon name={n.icon} size={20} />{n.short}
-            <span className="absolute top-0 right-1"><CountBadge count={n.count} /></span>
+          <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`relative grid justify-items-center content-center gap-0.5 min-h-[52px] min-w-0 px-0.5 py-1.5 text-2xs ${active === n.id ? 'text-accent font-medium' : 'text-ink-3'}`}>
+            <Icon name={n.icon} size={20} /><span className="max-w-full truncate whitespace-nowrap">{n.short}</span>
+            <span className="absolute top-0.5 left-1/2 ml-2 [&>span]:px-1.5 [&>span]:py-0 [&>span]:bg-accent [&>span]:text-white [&>span]:text-2xs"><CountBadge count={n.count} /></span>
           </a>
         ))}
-        <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`grid justify-items-center gap-0.5 min-h-[52px] py-1.5 text-xs ${rest.some((n) => n.id === active) ? 'text-accent font-medium' : 'text-ink-3'}`}><Icon name="grid" size={20} />Thêm</button>
+        <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`grid justify-items-center content-center gap-0.5 min-h-[52px] min-w-0 py-1.5 text-2xs ${rest.some((n) => n.id === active) ? 'text-accent font-medium' : 'text-ink-3'}`}><Icon name="more" size={20} /><span className="whitespace-nowrap">Thêm</span></button>
       </nav>
       {more && <MobileMoreSheet items={rest} active={active} admin={admin} onClose={() => setMore(false)} />}
     </div>
@@ -400,7 +399,7 @@ function Search({ admin, pages }: { admin: boolean; pages: NavMenuItem[] }) {
     ...(admin ? db.customers.filter((c) => has(c.name, c.contact, c.email, c.phone)).map((c) => ({ k: c.id, label: `Khách · ${c.name || c.email}`, href: `#/admin/khach-hang/${c.id}` })) : db.quotes.filter((x) => x.customer === db.me).filter((x) => has(x.code, x.brand, svc(x.service), 'bao gia')).map((x) => ({ k: x.code, label: `${x.code} · Báo giá ${x.brand}`, href: `#/app/bao-gia/${x.code}` }))),
   ].slice(0, 6) : []
   return (
-    <div className="relative flex-1 max-w-[380px]">
+    <div className="relative flex-1 min-w-0 max-w-[380px]">
       <label className="flex items-center gap-2 h-[34px] max-md:h-11 pl-2.5 pr-2 border border-line rounded-r text-ink-3 focus-within:border-[#d4d4d4]">
         <Icon name="search" />
         <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)} type="search" placeholder="Tìm mã đơn, báo giá…" aria-label="Tìm kiếm" className="flex-1 min-w-0 outline-none bg-transparent text-[13px] text-ink placeholder:text-ink-3" />

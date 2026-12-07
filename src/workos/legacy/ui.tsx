@@ -44,6 +44,8 @@ const paths: Record<string, ReactNode> = {
   region: <><path d="M4 9V4h5" /><path d="M15 4h5v5" /><path d="M20 15v5h-5" /><path d="M9 20H4v-5" /></>,
   desktop: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" /></>,
   tablet: <><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></>,
+  refresh: <><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16" /><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8" /><path d="M21 3v5h-5" /><path d="M3 21v-5h5" /></>,
+  more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   split: <><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" /></>,
 }
 
@@ -146,8 +148,8 @@ export function PageHead({ title, sub, end, back, level }: { title: ReactNode; s
   const heading = repeatsHub ? null : level === 2 ? <h2 className="text-sm font-medium">{title}</h2> : level === 1 || !hub.inHub ? <h1 className="text-xl">{title}</h1> : <h2 className="text-base">{title}</h2>
   if (repeatsHub && !sub && !end && !back) return null
   return (
-    <div className="flex items-end gap-4 flex-wrap">
-      <div className="min-w-0">
+    <div className="flex items-end max-sm:items-start gap-4 max-sm:gap-3 flex-wrap max-sm:flex-nowrap">
+      <div className="min-w-0 max-sm:flex-1">
         {back && (
           <button type="button" onClick={back} className="inline-flex items-center gap-1 text-ui text-ink-3 hover:text-ink mb-1.5 -ml-1 min-h-11">
             <Icon name="back" size={14} /> Quay lại
@@ -156,7 +158,7 @@ export function PageHead({ title, sub, end, back, level }: { title: ReactNode; s
         {heading}
         {sub && <p className="text-ui text-ink-3 mt-0.5">{sub}</p>}
       </div>
-      {end && <div className="ml-auto max-sm:ml-0 max-sm:w-full flex gap-2 max-sm:[&>*]:flex-1">{end}</div>}
+      {end && <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:shrink-0 max-sm:max-w-[55%]">{end}</div>}
     </div>
   )
 }
@@ -182,8 +184,8 @@ export function Modal({ title, children, onClose, wide = false }: { title: React
   const ref = useDialogFocus(onClose)
   const titleId = useId()
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center p-4 bg-ink/40" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`enter w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} bg-background border border-line rounded-r2 p-5 grid gap-4 relative max-h-[90dvh] overflow-auto overscroll-contain`} onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[90] grid place-items-center p-4 max-sm:p-0 max-sm:place-items-end bg-ink/40" onClick={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`enter w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} max-sm:max-w-none bg-background border border-line rounded-r2 max-sm:rounded-b-none max-sm:rounded-t-[14px] max-sm:border-x-0 max-sm:border-b-0 p-5 max-sm:px-4 max-sm:pb-[calc(16px+env(safe-area-inset-bottom))] grid gap-4 relative max-h-[90dvh] overflow-auto overscroll-contain max-sm:[&_.justify-end>button]:flex-1`} onClick={(e) => e.stopPropagation()}>
         <button type="button" aria-label="Đóng" onClick={onClose} className="absolute top-2 right-2 size-10 max-md:size-11 grid place-items-center rounded-r text-ink-3 hover:bg-soft"><Icon name="x" /></button>
         <h2 id={titleId} className="text-base pr-8">{title}</h2>
         {children}
@@ -196,9 +198,9 @@ export function Modal({ title, children, onClose, wide = false }: { title: React
 export function Tabs<T extends string>({ value, items, onChange, variant = 'underline', label }: { value: T; items: { id: T; label: ReactNode; href?: string; count?: number }[]; onChange?: (v: T) => void; variant?: 'underline' | 'segmented'; label?: string }) {
   const linked = items.some(i => i.href)
   const cls = (on: boolean) => variant === 'segmented'
-    ? `inline-flex items-center gap-1.5 min-h-9 max-md:min-h-11 px-3 rounded-r text-ui whitespace-nowrap ${on ? 'bg-white text-ink font-medium shadow-sm' : 'text-ink-2 hover:text-ink'}`
-    : `relative inline-flex items-center gap-1.5 pb-2.5 pt-1 text-ui whitespace-nowrap min-h-9 max-md:min-h-11 ${on ? 'text-ink font-medium after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-ink-3 hover:text-ink'}`
-  const wrap = variant === 'segmented' ? 'inline-flex gap-0.5 p-0.5 rounded-r bg-soft overflow-x-auto no-scrollbar max-w-full' : 'flex gap-5 border-b border-line overflow-x-auto no-scrollbar'
+    ? `shrink-0 inline-flex items-center gap-1.5 min-h-9 max-md:min-h-11 px-3 rounded-r text-ui whitespace-nowrap ${on ? 'bg-white text-ink font-medium shadow-sm' : 'text-ink-2 hover:text-ink'}`
+    : `relative shrink-0 inline-flex items-center gap-1.5 pb-2.5 pt-1 text-ui whitespace-nowrap min-h-9 max-md:min-h-11 ${on ? 'text-ink font-medium after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-ink-3 hover:text-ink'}`
+  const wrap = variant === 'segmented' ? 'inline-flex gap-0.5 p-0.5 rounded-r bg-soft overflow-x-auto no-scrollbar max-w-full' : 'flex gap-5 max-md:gap-4 border-b border-line overflow-x-auto no-scrollbar'
   const content = (i: { label: ReactNode; count?: number }) => <>{i.label}<CountBadge count={i.count} /></>
   if (linked) return <nav aria-label={label ?? 'Các mục'} className={wrap}>{items.map(i => <a key={i.id} href={i.href} aria-current={value === i.id ? 'page' : undefined} onClick={() => onChange?.(i.id)} className={cls(value === i.id)}>{content(i)}</a>)}</nav>
   return (
@@ -211,7 +213,7 @@ export function Tabs<T extends string>({ value, items, onChange, variant = 'unde
 }
 
 export const Page = ({ children, max = 1280 }: { children: ReactNode; max?: number }) => (
-  <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-5 flex flex-col gap-7 w-full min-w-0 [overflow-wrap:anywhere] mx-auto" style={{ maxWidth: Math.max(max, 1280) }}>{children}</div>
+  <div className="px-8 pt-7 pb-14 max-md:px-4 max-md:pt-4 flex flex-col gap-7 max-md:gap-5 w-full min-w-0 [overflow-wrap:anywhere] mx-auto" style={{ maxWidth: Math.max(max, 1280) }}>{children}</div>
 )
 
 export function CountBadge({ count = 0 }: { count?: number }) {
@@ -219,9 +221,9 @@ export function CountBadge({ count = 0 }: { count?: number }) {
 }
 
 export function SectionTabs({ base, tabs, value }: { base: string; tabs: { slug: string; label: string; count?: number }[]; value: string }) {
-  return <nav aria-label="Các mục trong trang" className="flex gap-1 overflow-x-auto border-b border-line px-4">
+  return <nav aria-label="Các mục trong trang" className="flex gap-1 overflow-x-auto no-scrollbar border-b border-line px-4 max-md:px-2">
     {tabs.map(tab => <a key={tab.slug} href={base + '/' + tab.slug} aria-current={value === tab.slug ? 'page' : undefined}
-      className={`min-h-11 shrink-0 inline-flex items-center gap-2 px-3 border-b-2 text-[13px] ${value === tab.slug ? 'border-accent text-accent' : 'border-transparent text-ink-2'}`}>
+      className={`min-h-11 shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3 border-b-2 text-[13px] ${value === tab.slug ? 'border-accent text-accent' : 'border-transparent text-ink-2'}`}>
       {tab.label}<CountBadge count={tab.count} />
     </a>)}
   </nav>
@@ -231,7 +233,7 @@ export function HubPage({ title, base, tabs, value, children }: { title: string;
   const tabLabel = tabs.find(tab => tab.slug === value)?.label
   const names = [title, tabLabel].map(headingKey).filter((v): v is string => Boolean(v))
   return <div className="min-w-0">
-    <div className="px-4 pt-5 pb-2"><h1 className="text-xl">{title}</h1></div>
+    <div className="px-4 pt-5 max-md:pt-4 pb-2 max-md:pb-1"><h1 className="text-xl max-md:text-lg">{title}</h1></div>
     <SectionTabs base={base} tabs={tabs} value={value} />
     <HubHeadingContext.Provider value={{ inHub: true, names }}>{children}</HubHeadingContext.Provider>
   </div>
@@ -252,15 +254,17 @@ export function FileInput({ onChange, className, ...rest }: Omit<InputHTMLAttrib
 
 /** Layout row for list screens: [search][filters…][spacer][actions]. Use FilterChips inside `filters`. */
 export function ListToolbar({ search, filters, actions }: { search?: ReactNode; filters?: ReactNode; actions?: ReactNode }) {
-  return <div className="flex items-center flex-wrap gap-3 min-w-0"><div className="min-w-0 flex-1">{search}</div>{filters}<div className="ml-auto flex flex-wrap gap-2">{actions}</div></div>
+  return <div className="flex items-center flex-wrap gap-3 max-sm:gap-2 min-w-0"><div className="min-w-0 flex-1 max-sm:basis-full">{search}</div>{filters && <div className="min-w-0 max-sm:basis-full max-w-full">{filters}</div>}<div className="ml-auto flex flex-wrap gap-2">{actions}</div></div>
 }
 
-export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
-  return <div className="p-4 grid gap-1 min-w-0"><dt className="text-xs text-ink-3">{label}</dt><dd className="text-2xl font-medium tabular-nums">{value}</dd>{hint && <dd className="text-xs text-ink-3">{hint}</dd>}</div>
+export function StatCard({ label, value, hint, href }: { label: string; value: ReactNode; hint?: ReactNode; href?: string }) {
+  const body = <><dt className="text-xs text-ink-3 truncate">{label}</dt><dd className="text-2xl max-sm:text-lg leading-tight font-medium tabular-nums [overflow-wrap:anywhere]">{value}</dd>{hint && <dd className="text-xs text-ink-3 max-sm:text-2xs max-sm:line-clamp-2" title={typeof hint === 'string' ? hint : undefined}>{hint}</dd>}</>
+  const cls = 'p-4 max-sm:p-3 grid gap-1 content-start min-w-0 bg-white'
+  return href ? <a href={href} className={`${cls} hover:bg-side`}>{body}</a> : <div className={cls}>{body}</div>
 }
 
-export function StatRow({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
-  return <dl className="grid grid-cols-4 max-lg:grid-cols-2 max-sm:grid-cols-1 border border-line rounded-r2 bg-white divide-x divide-line">{items.slice(0, 4).map(item => <StatCard key={item.label} {...item} />)}</dl>
+export function StatRow({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode; href?: string }[] }) {
+  return <dl className="grid grid-cols-4 max-lg:grid-cols-2 gap-px bg-line border border-line rounded-r2 overflow-hidden">{items.slice(0, 4).map(item => <StatCard key={item.label} {...item} />)}</dl>
 }
 
 export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {

@@ -53,13 +53,13 @@ export default function Finance({ view = 'overview' }: { view?: FinanceView }) {
       <AgentCostReport />
       <BillingPanel canManage={canManage} />
     </> : view === 'transactions' ? <>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]">
         <label className="grid gap-1 text-xs flex-1 min-w-0">Tìm mã giao dịch hoặc đơn hàng<input className="min-h-11 border border-line rounded-r px-3 text-sm" value={query} onChange={e => setQuery(e.target.value)} placeholder="Mã tham chiếu, mã đơn…" /></label>
         <label className="grid gap-1 text-xs">Trạng thái<select className="min-h-11 border border-line rounded-r px-3 text-sm" value={status} onChange={e => setStatus(e.target.value as Payment['status'] | '')}><option value="">Tất cả</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       {error && <p role="alert" className="text-sm text-warn">{error}</p>}
       <section className="grid gap-3 min-w-0"><h2 className="text-sm">Bảng thanh toán</h2>
-        {!filtered.length ? <Empty text="Không có giao dịch phù hợp." hint="Thử đổi bộ lọc hoặc từ khóa." /> : <div className="overflow-x-auto border border-line rounded-r2"><ResponsiveTable label="Giao dịch và đối soát">
+        {!filtered.length ? <Empty text="Không có giao dịch phù hợp." hint="Thử đổi bộ lọc hoặc từ khóa." /> : <div className="ui-data-wrap overflow-x-auto border border-line rounded-r2"><ResponsiveTable label="Giao dịch và đối soát">
           <thead role="rowgroup"><tr role="row" className="border-b border-line text-left [&>th]:p-3"><th scope="col">Mã giao dịch</th><th scope="col">Khách hàng / đơn</th><th scope="col">Thời điểm</th><th scope="col">Số tiền</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
           <tbody role="rowgroup">{filtered.map(p => <tr role="row" key={p.id}><TableCell label="Mã giao dịch" className="font-mono">{p.ref}<span className="block text-xs text-ink-3">{p.method === 'qr' ? 'VietQR' : 'Credit'}</span></TableCell><TableCell label="Khách hàng / đơn">{customerName(db, p.customer)}<span className="block text-xs text-ink-3">{p.orderCode ?? p.resourceName ?? p.planCode ?? '—'}</span></TableCell><TableCell label="Thời điểm">{when(p.paidAt ?? p.createdAt)}</TableCell><TableCell label="Số tiền" className="tabular-nums whitespace-nowrap">{vnd(p.amount)}</TableCell><TableCell label="Trạng thái">{statusLabels[p.status]}</TableCell><TableCell label="Thao tác"><div className="flex flex-wrap gap-2">
             {canManage && p.status === 'pending' && p.method === 'qr' && <Btn size="s" disabled={settling} onClick={() => startSettling(async () => {
@@ -77,7 +77,7 @@ export default function Finance({ view = 'overview' }: { view?: FinanceView }) {
         <p className="text-xs text-ink-3">Biên nhận đơn hàng dùng chứng từ hiện có; cần quyền đọc đơn. Gói tháng và tài nguyên số chưa có biên nhận riêng.</p>
       </section>
     </> : <>
-      <div role="group" aria-label="Khoảng thời gian tài chính" className="flex gap-2">{RANGES.map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} className={`min-h-11 px-3 rounded-r text-sm ${range === days ? 'bg-hover font-medium' : 'text-ink-2'}`}>{days} ngày</button>)}</div>
+      <div role="group" aria-label="Khoảng thời gian tài chính" className="inline-flex self-start gap-0.5 p-0.5 rounded-r bg-soft max-w-full overflow-x-auto no-scrollbar">{RANGES.map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} className={`shrink-0 whitespace-nowrap min-h-9 max-md:min-h-11 px-3 rounded-r text-ui ${range === days ? 'bg-white text-ink font-medium shadow-sm' : 'text-ink-2 hover:text-ink'}`}>{days} ngày</button>)}</div>
       <StatRow items={[
         { label: 'Doanh thu', value: canReadOrderSnapshot ? vnd(booked) : '—', hint: canReadOrderSnapshot ? 'Giá trị đơn đủ cọc trong kỳ; chưa phải doanh thu kế toán' : 'Cần quyền đọc đơn để xem giá trị đơn' },
         { label: 'Đã thu', value: vnd(revenue), hint: `${pays.length} giao dịch VietQR đã xác nhận` },

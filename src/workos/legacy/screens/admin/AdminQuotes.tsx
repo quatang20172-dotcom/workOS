@@ -40,7 +40,7 @@ export default function AdminQuotes({ selected }: { selected?: string }) {
   const count = (id: 'all' | QuoteStatusLike) => id === 'all' ? db.quotes.length : db.quotes.filter(x => effectiveQuoteStatus(x, now) === id).length
   const columns: DataColumn<(typeof rows)[number]>[] = [
     { key: 'code', header: 'Mã', minWidth: 130, nowrap: true, render: x => <a href={adminQuoteHref(x.code)} className="font-mono font-medium text-accent hover:underline">{x.code}</a> },
-    { key: 'customer', header: 'Khách', minWidth: 170, render: x => customer(x.customer)?.name || 'Khách', secondary: x => secondaryName(customer(x.customer)?.name || 'Khách', x.brand) || null },
+    { key: 'customer', header: 'Khách', minWidth: 170, mobile: 'title', render: x => customer(x.customer)?.name || 'Khách', secondary: x => secondaryName(customer(x.customer)?.name || 'Khách', x.brand) || null },
     { key: 'service', header: 'Dịch vụ', minWidth: 150, render: x => vietnameseRole(x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service) },
     { key: 'status', header: 'Trạng thái', minWidth: 150, render: x => <StatusBadge {...quoteStatus(effectiveQuoteStatus(x, now))} />, secondary: x => x.orderCode ? <a className="text-accent hover:underline" href={`#/admin/viec/${encodeURIComponent(x.orderCode)}`}>Đơn {x.orderCode}</a> : null },
     { key: 'total', header: 'Tổng', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: x => vnd(x.price.total) },

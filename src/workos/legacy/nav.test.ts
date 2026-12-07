@@ -89,3 +89,13 @@ describe('Legacy aliases', () => {
     }
   })
 })
+
+describe('Mobile bottom tabs', () => {
+  it('uses short one-line labels for long section names', () => {
+    const tabs = mobileTabsFor(fixture('admin'))
+    expect(tabs.find(n => n.id === 'viec')?.short).toBe('Sản xuất')
+    expect(tabs.find(n => n.id === 'viec')?.label).toBe('Quy trình & Pipeline')
+    expect(tabs.every(n => n.short.length <= 10)).toBe(true)
+    expect(mobileTabsFor(fixture('specialist'))[0].short).toBe('Việc của tôi')
+  })
+})

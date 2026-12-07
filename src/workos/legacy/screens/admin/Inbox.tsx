@@ -97,9 +97,9 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
         <div className="px-4 pt-4 pb-2 grid gap-2.5">
           <ReviewUnread /><h2 className="text-sm">Hội thoại{(() => { const unread = db.threads.reduce((n, t) => n + t.unread, 0); return unread ? <span className="text-xs text-ink-3 font-normal">{` · ${unread} chưa đọc`}</span> : null })()}</h2>
           {syncError && <div role="alert" className="text-xs text-warn">{syncError}<button type="button" className="min-h-11 px-3 underline" onClick={() => setReload(n => n + 1)}>Thử tải lại</button></div>}
-          <div className="flex gap-1 flex-wrap">
+          <div className="flex gap-1 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto no-scrollbar min-w-0">
             {([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên trả lời'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (
-              <button key={id} type="button" aria-pressed={f === id} onClick={() => setF(id)} className={`min-h-11 px-2.5 rounded-r text-xs ${f === id ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l}</button>
+              <button key={id} type="button" aria-pressed={f === id} onClick={() => setF(id)} className={`shrink-0 whitespace-nowrap min-h-11 px-2.5 rounded-r text-xs ${f === id ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l}</button>
             ))}
           </div>
         </div>
@@ -121,11 +121,11 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
 
       {th && (
         <section className={`flex flex-col min-h-0 min-w-0 ${!selected ? 'max-md:hidden' : ''}`}>
-          <header className="flex items-center gap-2.5 px-5 py-3 border-b border-line flex-wrap">
+          <header className="flex items-center gap-2.5 max-sm:gap-1.5 px-5 max-sm:px-3 py-3 max-sm:py-1.5 border-b border-line flex-wrap max-sm:flex-nowrap">
             <button type="button" onClick={() => navigate('/admin/hop-thu/hoi-thoai')} className="size-11 grid place-items-center -ml-2" aria-label="Quay lại"><Icon name="back" /></button>
-            <div className="min-w-0"><h2 className="text-sm">{c?.name || 'Khách mới'}</h2><p className="text-xs text-ink-3">{th.takeover ? 'Bạn đang trả lời trực tiếp — AI tạm dừng' : th.handoff ? 'Khách yêu cầu gặp người' : 'Trợ lý AI đang xử lý'}</p></div>
-            <div className="ml-auto flex gap-2">
-              <Btn size="s" onClick={() => setQuoting(true)}><Icon name="file" size={14} /> Gửi báo giá</Btn>
+            <div className="min-w-0 max-sm:flex-1"><h2 className="text-sm truncate">{c?.name || 'Khách mới'}</h2><p className="text-xs text-ink-3 max-sm:truncate">{th.takeover ? 'Bạn đang trả lời trực tiếp — AI tạm dừng' : th.handoff ? 'Khách yêu cầu gặp người' : 'Trợ lý AI đang xử lý'}</p></div>
+            <div className="ml-auto flex gap-2 max-sm:gap-1.5 shrink-0">
+              <Btn size="s" aria-label="Gửi báo giá" title="Gửi báo giá" className="max-sm:min-w-11 max-sm:!px-0" onClick={() => setQuoting(true)}><Icon name="file" size={14} /><span className="max-sm:hidden">Gửi báo giá</span></Btn>
               <Btn size="s" kind={th.takeover ? undefined : "primary"} disabled={switching} onClick={() => void changeTakeover()}>{switching ? 'Đang cập nhật…' : th.takeover ? 'Trả lại AI' : 'Tiếp quản'}</Btn>
             </div>
           </header>

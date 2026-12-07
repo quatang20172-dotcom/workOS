@@ -17,7 +17,14 @@ export function AiSpendStatus({ spend, compact = false }: { spend: NonNullable<M
   const color = critical ? 'text-danger-ink' : warningLevel === 2 ? 'text-warn-ink' : warningLevel ? 'text-warn' : 'text-ink-2'
   const status = capped ? 'Đã chạm trần' : activeAlertPct !== null ? `Đã chạm ngưỡng ${activeAlertPct}%` : ''
   const summary = <>Chi phí AI tháng này: {formatUsd(spend.usd)}{usedPct === null ? ' / Không giới hạn' : ` / ${formatUsd(monthlyAiBudgetUsd)}`} (≈ {vnd.format(spend.usd * usdVndRate)} ₫){status ? ` · ${status}` : ''}</>
-  if (compact) return <p className={`text-sm break-words ${color}`}><a className="underline" href="#/admin/agent">{summary}</a></p>
+  if (compact) return <a href="#/admin/agent" aria-label={`Chi phí AI tháng này: ${formatUsd(spend.usd)}${usedPct === null ? ', không giới hạn' : ` trên ${formatUsd(monthlyAiBudgetUsd)}`}${status ? `, ${status}` : ''}`} className="flex items-center gap-3 min-h-11 px-4 max-sm:px-3 py-2.5 border border-line rounded-r2 bg-white hover:bg-side min-w-0">
+    <span className="size-8 rounded-full bg-accent-soft text-accent grid place-items-center flex-none" aria-hidden="true">✦</span>
+    <span className="min-w-0 flex-1 grid">
+      <span className="text-xs text-ink-3">Chi phí AI tháng này</span>
+      <span className={`text-sm font-medium tabular-nums truncate ${color}`}>{formatUsd(spend.usd)}<span className="font-normal text-ink-3"> / {usedPct === null ? 'Không giới hạn' : formatUsd(monthlyAiBudgetUsd)}</span></span>
+    </span>
+    <span className="text-xs text-ink-3 tabular-nums text-right shrink-0">≈ {vnd.format(spend.usd * usdVndRate)} ₫{status ? <span className={`block ${color}`}>{status}</span> : null}</span>
+  </a>
   const progress = Math.min(100, usedPct ?? 0)
   return <section className="min-w-0 grid gap-2 border border-line rounded-r2 p-4">
     <h2 className={`text-sm break-words ${color}`}>{summary}</h2>

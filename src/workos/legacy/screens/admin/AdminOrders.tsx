@@ -30,30 +30,30 @@ export default function AdminOrders() {
   const sum = rows.reduce((s, r) => s + r.o.price.total, 0), got = rows.reduce((s, r) => s + r.o.paid, 0)
 
   const exportCsv = () => downloadOrdersCsv(ordersCsv(rows.map(row => row.o), id => customerName(db, id), code => findService(code)?.name ?? code, orderStatusAdmin))
-  const sel = `${controlClass} !w-auto`
+  const sel = `${controlClass} !w-auto max-sm:!w-full max-sm:min-w-0 max-sm:text-ui max-sm:!px-2`
   type Row = (typeof rows)[number]
   const columns: DataColumn<Row>[] = [
     { key: 'code', header: 'Mã', minWidth: 130, nowrap: true, className: 'font-mono text-xs', render: ({ o }) => <a href={jobHref(o.code, 'thanh-toan')} className="text-accent hover:underline">{o.code}</a> },
-    { key: 'customer', header: 'Khách', minWidth: 160, render: ({ o }) => <a href={`#/admin/khach-hang/${o.customer}`} className="hover:underline underline-offset-4">{customerName(db, o.customer)}</a>, secondary: ({ o }) => o.brand && o.brand !== customerName(db, o.customer) ? o.brand : null },
+    { key: 'customer', header: 'Khách', minWidth: 160, mobile: 'title', render: ({ o }) => <a href={`#/admin/khach-hang/${o.customer}`} className="hover:underline underline-offset-4">{customerName(db, o.customer)}</a>, secondary: ({ o }) => o.brand && o.brand !== customerName(db, o.customer) ? o.brand : null },
     { key: 'service', header: 'Dịch vụ', minWidth: 140, render: ({ o }) => findService(o.service)?.name ?? o.service },
     { key: 'total', header: 'Tổng', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: ({ o }) => vnd(o.price.total) },
-    { key: 'paid', header: 'Đã trả', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: ({ o }) => vnd(o.paid) },
+    { key: 'paid', header: 'Đã trả', align: 'end', nowrap: true, minWidth: 110, mobile: 'hide', className: 'tabular-nums', render: ({ o }) => vnd(o.paid) },
     { key: 'due', header: 'Còn lại', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: ({ o }) => <span className={o.price.total - o.paid > 0 && o.status !== 'canceled' ? 'text-warn-ink font-medium' : 'text-ink-3'}>{vnd(o.price.total - o.paid)}</span> },
     { key: 'status', header: 'Trạng thái', minWidth: 150, render: ({ o }) => <StatusBadge {...orderStatus(o)} /> },
-    { key: 'margin', header: 'Biên ước tính', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: ({ margin }) => margin === null ? '—' : `${margin}%` },
+    { key: 'margin', header: 'Biên ước tính', align: 'end', nowrap: true, minWidth: 110, mobile: 'hide', className: 'tabular-nums', render: ({ margin }) => margin === null ? '—' : `${margin}%` },
     { key: 'date', header: 'Ngày tạo', align: 'end', nowrap: true, minWidth: 104, className: 'tabular-nums text-xs text-ink-3', render: ({ o }) => day(o.createdAt) },
   ]
 
   return (
     <Page max={1280}>
-      <PageHead title="Đơn & thanh toán" sub={`${rows.length} đơn · giá trị ${vnd(sum)} · đã thu ${vnd(got)}`} end={<Btn onClick={exportCsv} disabled={!rows.length}><Icon name="file" size={14} /> Xuất CSV</Btn>} />
+      <PageHead title="Đơn & thanh toán" sub={`${rows.length} đơn · giá trị ${vnd(sum)} · đã thu ${vnd(got)}`} end={<Btn onClick={exportCsv} disabled={!rows.length} aria-label="Xuất CSV" title="Xuất CSV" className="max-sm:min-w-11 max-sm:!px-0"><Icon name="file" size={14} /><span className="max-sm:hidden">Xuất CSV</span></Btn>} />
       <div className="grid gap-3">
         <FilterChips label="Lọc theo trạng thái đơn" value={String(g)} onChange={v => setG(Number(v))} items={GROUPS.map(([l, fn], i) => ({ id: String(i), label: l, count: db.orders.filter(fn).length }))} />
-        <div className="flex gap-2 flex-wrap">
-          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm mã, khách…" aria-label="Tìm đơn" className={`${controlClass} !w-56 max-sm:!w-full`} />
+        <div className="flex gap-2 flex-wrap max-sm:grid max-sm:grid-cols-3">
+          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Tìm mã, khách…" aria-label="Tìm đơn" className={`${controlClass} !w-56 max-sm:!w-full max-sm:col-span-3`} />
           <select value={svc} onChange={(e) => setSvc(e.target.value as ServiceCode)} aria-label="Dịch vụ" className={sel}><option value="all">Mọi dịch vụ</option>{CATALOG.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
           <select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Khách hàng" className={sel}><option value="all">Mọi khách</option>{db.customers.map((c) => <option key={c.id} value={c.id}>{c.name || 'Khách mới'}</option>)}</select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sắp xếp" className={`${sel} ml-auto max-sm:ml-0`}><option value="createdAt">Mới nhất</option><option value="total">Giá trị cao nhất</option><option value="margin">Biên dự kiến cao nhất</option></select>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sắp xếp" className={`${sel} ml-auto`}><option value="createdAt">Mới nhất</option><option value="total">Giá trị cao nhất</option><option value="margin">Biên dự kiến cao nhất</option></select>
         </div>
         <DataTable label="Đơn và thanh toán" columns={columns} rows={rows} rowKey={({ o }) => o.code}
           empty={<EmptyState title={db.orders.length ? 'Không có đơn nào khớp bộ lọc.' : 'Chưa có đơn hàng.'} hint={db.orders.length ? 'Bạn thử đổi bộ lọc hoặc xóa từ khóa tìm kiếm.' : 'Đơn được tạo khi khách chấp nhận báo giá; tiền cọc và các lần thanh toán hiện ở đây.'} />} />
