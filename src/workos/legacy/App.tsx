@@ -60,6 +60,7 @@ const Team = lazy(() => import('./screens/admin/Team'))
 const Reports = lazy(() => import('./screens/admin/Reports'))
 const QualityScorecard = lazy(() => import('./screens/admin/QualityScorecard'))
 const Growth = lazy(() => import('./screens/admin/Growth'))
+const Integrations = lazy(() => import('./screens/admin/Integrations'))
 const Resources = lazy(() => import('./screens/Resources'))
 const ModuleAgents = lazy(() => import('./screens/admin/ModuleAgents'))
 const ModuleSales = lazy(() => import('./screens/ModuleSales'))
@@ -191,6 +192,10 @@ function RouteContent() {
       : key === 'GrowthPrograms' ? <Growth key="growth-programs" view="programs" />
       : key === 'GrowthSegments' ? <Growth key="growth-segments" view="segments" />
       : key === 'GrowthReports' ? <Growth key="growth-reports" view="reports" />
+      : key === 'IntegrationsCatalog' ? <Integrations key="int-catalog" view="catalog" />
+      : key === 'IntegrationsConnected' ? <Integrations key="int-connected" view="connected" />
+      : key === 'IntegrationsAgents' ? <Integrations key="int-agents" view="agents" />
+      : key === 'IntegrationsLog' ? <Integrations key="int-log" view="log" />
       : key === 'QualityAgents' ? <QualityScorecard key="quality-ai" focus="agents" switchable={false} />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />

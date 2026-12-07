@@ -11,7 +11,7 @@ export function fixture(role: StaffRole = 'admin', custom?: StaffPermission[]): 
 }
 describe('Role navigation', () => {
   it.each([
-    ['admin', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'dich-vu', 'tang-truong', 'tai-chinh', 'agent', 'cai-dat']],
+    ['admin', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'dich-vu', 'tang-truong', 'tai-chinh', 'agent', 'ket-noi', 'cai-dat']],
     ['manager', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'tai-chinh', 'agent']],
     ['specialist', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang']],
     ['finance', ['', 'khach-hang', 'tai-chinh', 'viec']],

@@ -29,5 +29,7 @@ export const ModuleCollections: CollectionConfig[] = [
   { slug: 'module-audit', access: { read: permitted('agents.read'), create: () => false, update: () => false, delete: () => false }, fields: [] },
   // Growth (Tăng trưởng): read and written only by server/actions/growth.ts after its own permission checks.
   ...['growth-segments', 'growth-promotions', 'growth-codes', 'growth-redemptions', 'growth-locks'].map(slug => ({ slug, access: { read: () => false, create: () => false, update: () => false, delete: () => false }, fields: [] })),
+  // Kết nối hub: status of re-checks and the integration log, written only by server/actions/integrations.ts and the file bridge.
+  ...['integration-status', 'integration-events'].map(slug => ({ slug, access: { read: () => false, create: () => false, update: () => false, delete: () => false }, fields: [] })),
   { slug: 'ai-access-state', access: { read: permitted('agents.manage'), create: () => false, update: () => false, delete: () => false }, fields: [] },
 ]

@@ -38,6 +38,7 @@ export const PERMISSION_GROUPS = [
       { id: 'agents.emergency', label: 'Dừng khẩn cấp hoặc nới trần chi phí' },
       { id: 'team.manage', label: 'Quản lý nhân sự và phân quyền' },
       { id: 'settings.manage', label: 'Quản lý cấu hình hệ thống' },
+      { id: 'integrations.manage', label: 'Quản lý kết nối và tích hợp' },
     ],
   },
 ] as const
