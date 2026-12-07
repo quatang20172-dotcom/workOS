@@ -804,6 +804,12 @@ const localAdminClient = {
           writeFileSync(`${fullPath}.meta.json`, JSON.stringify({ contentType: opts?.contentType ?? 'application/octet-stream' }), 'utf8')
           return { data: { path: safeRel }, error: null }
         },
+        async download(storagePath: string) {
+          const safeRel = storagePath.replace(/\.\./g, '').replace(/^\/+/, '')
+          const fullPath = join(MEDIA_DIR, safeRel)
+          if (!existsSync(fullPath)) return { data: null, error: { message: 'Not found' } }
+          return { data: new Blob([readFileSync(fullPath)]), error: null }
+        },
         async createSignedUrl(storagePath: string, seconds: number, opts?: { download?: string }) {
           const store = loadStore()
           const safeRel = storagePath.replace(/\.\./g, '').replace(/^\/+/, '')

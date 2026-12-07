@@ -42,14 +42,17 @@ export function sourceInScope(source: KnowledgeSource, scope: KnowledgeScope) {
   }
 }
 const words = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? ([] as string[])
-export function retrieveKnowledge(sources: KnowledgeSource[], query: string, scope: KnowledgeScope, topK = 5): KnowledgeHit[] {
+/** Latest approved version of every source in scope. Archived heads act as tombstones so an older approved version never resurfaces. */
+export function approvedInScope(sources: KnowledgeSource[], scope: KnowledgeScope): KnowledgeSource[] {
   const latest = new Map<string, KnowledgeSource>()
-  // Archived heads act as tombstones, preventing an older approved version resurfacing.
   for (const s of sources.filter(s => s.status === 'approved' || s.status === 'archived')) {
     const prior = latest.get(s.rootId)
     if (!prior || s.version > prior.version || s.version === prior.version && s.id > prior.id) latest.set(s.rootId, s)
   }
-  const chunks = [...latest.values()].filter(s => s.status === 'approved' && sourceInScope(s, scope)).flatMap(s =>
+  return [...latest.values()].filter(s => s.status === 'approved' && sourceInScope(s, scope))
+}
+export function retrieveKnowledge(sources: KnowledgeSource[], query: string, scope: KnowledgeScope, topK = 5): KnowledgeHit[] {
+  const chunks = approvedInScope(sources, scope).flatMap(s =>
     s.chunks.map(c => ({ ...c, title: s.title, version: s.version, terms: words(`${s.title} ${c.text}`) })))
   const terms = [...new Set(words(query))].slice(0, 100)
   if (!terms.length || !chunks.length) return []

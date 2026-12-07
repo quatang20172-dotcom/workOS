@@ -19,14 +19,16 @@ async function context(code: string, receipt = false) {
 export async function listOrderAssets(code: string): Promise<OrderAsset[]> {
   const { payload, order, staff } = await context(z.string().min(1).parse(code))
   const found = await payload.find({ collection: 'order-assets', where: { order: { equals: order.id } }, limit: 0, depth: 0, overrideAccess: true })
-  return found.docs.filter(a => staff || (a.kind === 'original' ? canReadOriginal(order) : a.version < order.version || a.version === order.version && customerPreviewVisible(order.jobState)))
-    .map(a => ({ id: a.id, label: a.label, kind: a.kind, version: a.version, filename: a.filename, mimeType: a.mimeType, filesize: a.filesize, durationSec: a.durationSec }))
+  // Agent drafts are internal: only staff ever see them, whatever their version.
+  return found.docs.filter(a => staff || a.kind !== 'agent-draft' && (a.kind === 'original' ? canReadOriginal(order) : a.version < order.version || a.version === order.version && customerPreviewVisible(order.jobState)))
+    .map(a => ({ id: a.id, label: a.label, kind: a.kind, version: a.version, filename: a.filename, mimeType: a.mimeType, filesize: a.filesize, durationSec: a.durationSec, ...(staff && a.kind === 'agent-draft' ? { source: String(a.origin?.path ?? '') } : {}) }))
 }
 export async function getOrderAssetUrl(input: unknown) {
   const data = z.object({ code: z.string().min(1), asset: z.string().min(1) }).parse(input)
   const { payload, order, staff } = await context(data.code)
   const asset = await payload.findByID({ collection: 'order-assets', id: data.asset, depth: 0, overrideAccess: true })
   if (asset.order !== order.id || !asset.storagePath) throw new APIError('Không tìm thấy tệp.', 404)
+  if (!staff && asset.kind === 'agent-draft') throw new APIError('Không tìm thấy tệp.', 404)
   if (!staff && (asset.kind === 'original' ? !canReadOriginal(order) : asset.version > order.version || asset.version === order.version && !customerPreviewVisible(order.jobState))) throw new APIError('Tệp chưa được mở để bàn giao.', 403)
   return { url: await payload.signedUrl(asset.storagePath, 300, asset.kind === 'original' ? asset.filename : undefined) }
 }
@@ -46,6 +48,28 @@ export async function uploadOrderAsset(input: unknown) {
   const asset = await payload.create({ collection: 'order-assets', data: { order: order.id, label: data.label, kind: data.kind, version, ...(mime === 'video/mp4' && data.durationSec !== undefined ? { durationSec: data.durationSec } : {}) }, file: { data: bytes, name: data.upload.name.replace(/[^a-zA-Z0-9._-]/g, '_'), mimetype: mime, size: bytes.length }, overrideAccess: true })
   if (data.kind === 'original') await payload.update({ collection: 'orders', id: order.id, data: {}, user, overrideAccess: false, depth: 0 })
   return { id: asset.id }
+}
+/** Staff turn an agent-written file into the next draft version (still internal until the review round is sent). */
+export async function promoteAgentDraftAsset(input: unknown) {
+  const data = z.object({ code: z.string().min(1), asset: z.string().min(1), label: z.string().trim().min(2).max(160).optional() }).parse(input)
+  const { payload, order, user } = await context(data.code)
+  if (!hasStaffPermission(user, 'work.manage')) throw new APIError('Bạn không có quyền dùng tệp của agent.', 403)
+  const asset = await payload.findByID({ collection: 'order-assets', id: data.asset, depth: 0, overrideAccess: true })
+  if (asset.order !== order.id || asset.kind !== 'agent-draft') throw new APIError('Không tìm thấy tệp của agent.', 404)
+  if (order.status === 'canceled' || order.status === 'awaiting_deposit' || !['queued', 'assigned', 'running', 'revision_requested'].includes(order.jobState)) throw new APIError('Bản nháp đang chờ duyệt hoặc đơn không ở bước sản xuất.', 409)
+  if (!deliveryMimeTypes.includes(asset.mimeType)) throw new APIError('Định dạng tệp không dùng được làm bản nháp.', 400)
+  await payload.update({ collection: 'order-assets', id: asset.id, data: { kind: 'preview', version: (order.version ?? 0) + 1, label: data.label ?? String(asset.label).replace(/^Agent · /, ''), promotedBy: user.id, promotedAt: new Date().toISOString() }, overrideAccess: true, depth: 0 })
+  return { ok: true }
+}
+/** Staff discard an agent-written file. */
+export async function discardAgentDraftAsset(input: unknown) {
+  const data = z.object({ code: z.string().min(1), asset: z.string().min(1) }).parse(input)
+  const { payload, order, user } = await context(data.code)
+  if (!hasStaffPermission(user, 'work.manage')) throw new APIError('Bạn không có quyền bỏ tệp của agent.', 403)
+  const asset = await payload.findByID({ collection: 'order-assets', id: data.asset, depth: 0, overrideAccess: true })
+  if (asset.order !== order.id || asset.kind !== 'agent-draft') throw new APIError('Không tìm thấy tệp của agent.', 404)
+  await payload.delete({ collection: 'order-assets', id: asset.id, overrideAccess: true })
+  return { ok: true }
 }
 export async function submitOrderDraft(code: string) {
   const { payload, order, user } = await context(code)

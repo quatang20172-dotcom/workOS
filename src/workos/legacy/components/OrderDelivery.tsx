@@ -1,7 +1,7 @@
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
 import { readVideoDuration } from '../lib/video-metadata'
 import { useEffect, useRef, useState } from 'react'
-import { assignOrderReviewer, getOrderAssetUrl, listOrderAssets, submitOrderDraft, uploadOrderAsset } from '@/workos/actions/delivery'
+import { assignOrderReviewer, discardAgentDraftAsset, getOrderAssetUrl, listOrderAssets, submitOrderDraft, uploadOrderAsset, promoteAgentDraftAsset } from '@/workos/actions/delivery'
 import { listReviewAgents, sendReviewToAgent } from '@/workos/actions/review'
 import type { OrderAsset } from '@/workos/lib/order-delivery'
 import { canStaff, useStore, type Order } from '../store'
@@ -25,6 +25,33 @@ export function OrderFileList({ o, kind, version }: { o: Order; kind: 'preview' 
   const selected = files.filter(f => f.kind === kind && (version === undefined || f.version === version))
   return <section className="grid gap-3">{error && <p role="alert" className="text-xs text-warn">{error} Bạn có thể chọn tệp để thử lại.</p>}
     {!selected.length ? <Empty text={kind === 'preview' ? 'Chưa có bản nháp được gửi duyệt.' : 'Studio chưa tải tệp bàn giao.'} cta={<a className="inline-flex items-center min-h-11 text-accent" href={db.session.admin ? "#/admin/viec" : "#/app/chat"}>{db.session.admin ? "Mở Sản xuất" : "Mở Trợ lý"}</a>} /> : <ul className="divide-y divide-line border-y border-line">{selected.map(f => <li key={f.id} className="flex items-center gap-3 py-3"><Icon name="file" /><span className="flex-1 min-w-0"><span className="block text-sm break-words">{f.label}</span><span className="text-xs text-ink-3">v{f.version} · {(f.filesize / 1024).toFixed(0)} KB · {f.filename}</span></span><Btn size="s" disabled={Boolean(busy)} onClick={async () => { setBusy(f.id); setError(''); try { const result = await getOrderAssetUrl({ code: o.code, asset: f.id }); if (kind === 'preview') window.open(result.url, '_blank', 'noopener,noreferrer'); else { const link = document.createElement('a'); link.href = result.url; link.download = f.filename; link.click() } } catch (e) { setError(e instanceof Error ? e.message : 'Không mở được tệp.') } finally { setBusy('') } }}><Icon name={kind === 'preview' ? 'eye' : 'down'} />{kind === 'preview' ? 'Xem bản nháp' : 'Tải về'}</Btn></li>)}</ul>}
+  </section>
+}
+
+/** Files an AgentRun run wrote back. Internal only: staff open, promote to the next draft, or discard. */
+export function AgentDraftList({ o, canUse, onChanged }: { o: Order; canUse: boolean; onChanged: () => void }) {
+  const [files, setFiles] = useState<OrderAsset[] | undefined>()
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let alive = true
+    void listOrderAssets(o.code).then(result => { if (alive) setFiles(result.filter(f => f.kind === 'agent-draft')) }, () => { if (alive) setFiles([]) })
+    return () => { alive = false }
+  }, [o.code, o.version, o.job, attempt])
+  if (!files?.length) return null
+  const act = async (id: string, fn: () => Promise<unknown>) => { setBusy(id); setError(''); try { await fn(); setAttempt(n => n + 1); onChanged() } catch (e) { setError(e instanceof Error ? e.message : 'Không thực hiện được.') } finally { setBusy('') } }
+  return <section className="grid gap-2 rounded-r2 border border-line bg-soft/60 p-3" aria-label="Tệp agent tạo">
+    <header><h4 className="text-sm font-medium">Tệp agent tạo ({files.length})</h4><p className="text-xs text-ink-3">Chỉ Studio thấy. Khách chỉ nhận khi bạn dùng tệp làm bản nháp và gửi duyệt.</p></header>
+    {error && <p role="alert" className="text-xs text-warn">{error}</p>}
+    <ul className="divide-y divide-line border-y border-line">{files.map(f => <li key={f.id} className="grid gap-2 py-2.5 sm:flex sm:items-center">
+      <span className="flex min-w-0 flex-1 items-start gap-2"><Icon name="file" /><span className="min-w-0"><span className="block text-sm break-words">{f.filename || f.label}</span><span className="block text-xs text-ink-3 break-all">{f.source && f.source !== f.filename ? `${f.source} · ` : ''}{Math.max(1, Math.round(f.filesize / 1024)).toLocaleString('vi-VN')} KB · {f.mimeType}</span></span></span>
+      <span className="flex flex-wrap gap-1.5 sm:shrink-0">
+        <Btn size="s" disabled={Boolean(busy)} onClick={() => void act(f.id, async () => { const r = await getOrderAssetUrl({ code: o.code, asset: f.id }); window.open(r.url, '_blank', 'noopener,noreferrer') })}><Icon name="eye" />Xem</Btn>
+        {canUse && <Btn size="s" kind="primary" disabled={Boolean(busy)} onClick={() => void act(f.id, () => promoteAgentDraftAsset({ code: o.code, asset: f.id }))}>Dùng làm bản nháp</Btn>}
+        <Btn size="s" kind="danger" disabled={Boolean(busy)} onClick={() => void act(f.id, () => discardAgentDraftAsset({ code: o.code, asset: f.id }))}>Bỏ</Btn>
+      </span>
+    </li>)}</ul>
   </section>
 }
 
@@ -117,6 +144,7 @@ export default function OrderDelivery({ o }: { o: Order }) {
     {canSubmit && <Btn kind="primary" disabled={busy || syncFailed} onClick={() => void submitDraft()}><Icon name="eye" />Gửi bản nháp chờ duyệt</Btn>}
     {error && <p role="alert" className="text-xs text-warn">{error}</p>}{notice && <p role="status" className="text-xs text-ok">{notice}</p>}
     {aiStatus && <p role="status" className="text-xs text-ink-2">{aiStatus}</p>}{aiError && <p role="alert" className="text-xs text-warn">{aiError}</p>}
+    <AgentDraftList key={`${refresh}-agent`} o={o} canUse={canSubmit} onChanged={() => setRefresh(n => n + 1)} />
     <OrderFileList key={`${refresh}-preview`} o={o} kind="preview" /><OrderFileList key={`${refresh}-original`} o={o} kind="original" />
   </section>
 }

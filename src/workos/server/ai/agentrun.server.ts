@@ -106,6 +106,8 @@ export async function cancelAgentRunRemote(base: string | undefined, token: stri
 }
 export async function executeAgentRun(input: {
   base?: string; token?: string; maxCostUsd?: number; agentId: string; instructions: string; prompt: string
+  /** Ready AgentRun file ids (brief, brand, context pack) attached to this run. */
+  fileIds?: string[]
   active?: () => Promise<boolean>
   onRun?: (id: string, cost?: number) => Promise<void>
 }) {
@@ -115,7 +117,7 @@ export async function executeAgentRun(input: {
   const send = await agentRunConnection(input.base, input.token)
   const deadline = Date.now() + 110000
   const created = z.object({ run_id: remoteId }).safeParse(await send(`/agents/${encodeURIComponent(input.agentId)}/runs`, {
-    method: 'POST', body: JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, effort: 'low', max_cost_usd: Math.min(agentRunMaxCost(), input.maxCostUsd ?? Infinity) }),
+    method: 'POST', body: JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, ...(input.fileIds?.length ? { file_ids: [...new Set(input.fileIds)].slice(0, 100) } : {}), effort: 'low', max_cost_usd: Math.min(agentRunMaxCost(), input.maxCostUsd ?? Infinity) }),
   }))
   if (!created.success) throw new Error('AgentRun chưa trả run_id hợp lệ; kiểm tra bảng điều khiển trước khi thử lại.')
   const runId = created.data.run_id
@@ -154,5 +156,54 @@ export async function executeAgentRun(input: {
     if (!terminal) { try { await send(`/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST', body: '{}' }); stopped = true } catch { /* Report uncertain cancellation explicitly. */ } }
     const message = error instanceof Error ? error.message : 'Lượt chạy AgentRun bị gián đoạn.'
     throw new Error(`${message} Remote run ID: ${runId}. ${stopped ? 'Lượt chạy đã kết thúc hoặc đã gửi hủy thành công.' : 'Chưa xác nhận hủy; kiểm tra AgentRun trước khi chạy lại.'}`)
+  }
+}
+
+// ── Run files (POST /files → RunCreate.file_ids; GET /runs/{id}/files) ──────────────────────────────────────
+const fileIdSchema = z.object({ file: z.object({ file_id: remoteId, status: z.enum(['pending', 'ready']) }) })
+const runFilesSchema = z.object({ files: z.array(z.object({ path: z.string().min(1).max(1024), size_bytes: z.number().int().nonnegative(), content_type: z.string().nullable().optional(), unreadable: z.boolean().optional(), modified_at: z.string().optional() })), complete: z.boolean(), truncated: z.boolean().optional() })
+/** File transport for one AgentRun account. Errors never include provider bodies or the key. */
+export async function agentRunFiles(baseUrl?: string, token?: string) {
+  let base: string
+  try { base = runtimeAddress({ gatewayUrl: baseUrl || process.env.AGENTRUN_BASE_URL || 'https://api.agentrun.ai' }) } catch { throw new Error('AgentRun cần URL HTTPS công khai hợp lệ, không chứa thông tin đăng nhập.') }
+  const key = token || (baseUrl ? '' : process.env.AGENTRUN_API_KEY?.trim())
+  if (!key) throw new Error('Chưa cấu hình khóa AgentRun Cloud.')
+  try { await verifyRuntimeHost(base) } catch { throw new Error('Không xác minh được địa chỉ máy chủ AgentRun công khai.') }
+  const call = async (path: string, init: RequestInit & { accept?: string } = {}) => {
+    let response: Response
+    try {
+      response = await fetch(`${base}/v2${path}`, { ...init, headers: { Authorization: `Bearer ${key}`, Accept: init.accept ?? 'application/json', ...(init.body ? { 'Content-Type': 'application/octet-stream' } : {}) }, redirect: 'manual', signal: init.signal ?? AbortSignal.timeout(60000) })
+    } catch { throw new Error('Không nhận được phản hồi AgentRun khi chuyển tệp.') }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      throw new Error(response.status === 413 ? 'AgentRun từ chối tệp quá lớn.' : response.status === 415 ? 'AgentRun không nhận định dạng tệp này.' : response.status === 402 ? 'AgentRun yêu cầu gói trả phí hoặc thêm credit cho thao tác tệp.' : response.status === 401 || response.status === 403 ? 'AgentRun từ chối truy cập tệp; kiểm tra API key.' : `AgentRun trả lỗi HTTP ${response.status} khi chuyển tệp.`)
+    }
+    return response
+  }
+  const json = async (response: Response) => { const raw = await response.text(); if (raw.length > 2_000_000) throw new Error('Phản hồi AgentRun vượt giới hạn.'); try { return JSON.parse(raw) as unknown } catch { throw new Error('AgentRun trả dữ liệu tệp không hợp lệ.') } }
+  const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+  return {
+    async upload(path: string, data: Uint8Array, contentType: string) {
+      const sha = createHash('sha256').update(data).digest('hex')
+      const query = new URLSearchParams({ path, content_type: contentType || 'application/octet-stream', sha256: sha })
+      const parsed = fileIdSchema.safeParse(await json(await call(`/files?${query}`, { method: 'POST', body: data as unknown as BodyInit })))
+      if (!parsed.success || parsed.data.file.status !== 'ready') throw new Error('AgentRun chưa xác nhận tệp sẵn sàng.')
+      return parsed.data.file.file_id
+    },
+    async list(runId: string) {
+      if (!remoteId.safeParse(runId).success) throw new Error('Run ID không hợp lệ.')
+      const parsed = runFilesSchema.safeParse(await json(await call(`/runs/${encodeURIComponent(runId)}/files`)))
+      if (!parsed.success) throw new Error('Danh sách tệp AgentRun không hợp lệ.')
+      return parsed.data
+    },
+    async download(runId: string, path: string, maxBytes: number) {
+      if (!remoteId.safeParse(runId).success) throw new Error('Run ID không hợp lệ.')
+      const response = await call(`/runs/${encodeURIComponent(runId)}/files/${encodePath(path)}?download=1`, { accept: '*/*' })
+      const declared = Number(response.headers.get('content-length') || 0)
+      if (declared > maxBytes) { await response.body?.cancel().catch(() => {}); throw new Error('Tệp kết quả vượt giới hạn.') }
+      const data = new Uint8Array(await response.arrayBuffer())
+      if (data.byteLength > maxBytes) throw new Error('Tệp kết quả vượt giới hạn.')
+      return data
+    },
   }
 }

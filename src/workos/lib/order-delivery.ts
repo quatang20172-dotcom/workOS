@@ -8,4 +8,5 @@ export const deliveryInput = z.object({
 export const canReadOriginal = (order: { status: string; paid: number; total: number }) => order.status === 'completed' && order.paid >= order.total
 export const customerPreviewVisible = (state: string) => ['client_review', 'revision_requested', 'accepted', 'completed'].includes(state)
 export const deliveryMimeTypes = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'application/zip', 'video/mp4', 'text/plain']
-export type OrderAsset = { id: string; label: string; kind: 'preview' | 'original'; version: number; filename: string; mimeType: string; filesize: number; durationSec?: number; url?: string }
+/** 'agent-draft': a file an agent run wrote. Internal only; staff promote it to a 'preview' before any review. */
+export type OrderAsset = { id: string; label: string; kind: 'preview' | 'original' | 'agent-draft'; source?: string; version: number; filename: string; mimeType: string; filesize: number; durationSec?: number; url?: string }

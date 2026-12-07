@@ -358,6 +358,16 @@ export class Payload {
     return doc
   }
 
+  /** Bytes of a stored upload, read server-side only (never exposed to the browser). */
+  async readUpload(storagePath: string, maxBytes = 10_000_000): Promise<Uint8Array> {
+    const db = await getBackendAdmin()
+    const { data, error } = await db.storage.from('app-media').download(storagePath)
+    if (error || !data) throw new APIError('Không đọc được tệp đã lưu.', 500)
+    const bytes = new Uint8Array(await (data as Blob).arrayBuffer())
+    if (bytes.byteLength > maxBytes) throw new APIError('Tệp vượt giới hạn.', 413)
+    return bytes
+  }
+
   /** Signed URL for a stored upload (private bucket). */
   async signedUrl(storagePath: string, seconds = 3600, download?: string) {
     const db = await getBackendAdmin()

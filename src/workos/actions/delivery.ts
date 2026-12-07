@@ -6,3 +6,5 @@ export const uploadOrderAsset: typeof S.uploadOrderAsset = (...args) => rpc('del
 export const submitOrderDraft: typeof S.submitOrderDraft = (...args) => rpc('delivery', 'submitOrderDraft', args)
 export const assignOrderReviewer: typeof S.assignOrderReviewer = (...args) => rpc('delivery', 'assignOrderReviewer', args)
 export const getOrderReceipt: typeof S.getOrderReceipt = (...args) => rpc('delivery', 'getOrderReceipt', args)
+export const promoteAgentDraftAsset: typeof S.promoteAgentDraftAsset = (...args) => rpc('delivery', 'promoteAgentDraftAsset', args)
+export const discardAgentDraftAsset: typeof S.discardAgentDraftAsset = (...args) => rpc('delivery', 'discardAgentDraftAsset', args)
