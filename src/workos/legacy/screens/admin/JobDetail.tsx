@@ -55,7 +55,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
   return (
     <Page max={1100}>
       <a href={canReadWork ? "#/admin/viec/bang-viec" : "#/admin/viec/don-hang"} className="text-sm text-accent">← {canReadWork ? "Bảng việc" : "Đơn & thanh toán"}</a>
-      <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={<span className="inline-flex items-center gap-2 flex-wrap">Trạng thái: <StatusBadge {...orderStatus(o)} /></span>} />
+      <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={<span>Trạng thái: <StatusBadge {...orderStatus(o)} /></span>} />
       {canReadWork || canStaff(db, 'orders.read') ? <OrderAcceptances key={o.code} code={o.code} staff /> : null}
       <Tabs label="Chi tiết việc" value={current} items={tabs.map(t => ({ id: t.slug, label: t.label, href: jobHref(o.code, t.slug) }))} />
       <section aria-label={tabs.find(t => t.slug === current)?.label} className="grid gap-3 min-w-0 content-start">
