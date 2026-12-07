@@ -20,7 +20,7 @@ function Summary() {
   return <section aria-label="Tóm tắt pipeline" className="border border-line rounded-r2 bg-white min-w-0">
     <header className="flex items-center gap-2 px-4 max-sm:px-3 py-1">
       <h2 className="text-sm flex-1">Pipeline bán hàng{data ? <span className="text-ink-3 tabular-nums font-normal"> · {total}</span> : null}</h2>
-      <a className="inline-flex items-center min-h-11 text-ui text-accent" href="#/admin/viec/pipeline-ban-hang">Mở pipeline</a>
+      <a className="inline-flex items-center min-h-11 text-ui text-accent" href="#/admin/ban-hang/pipeline-ban-hang">Mở pipeline</a>
     </header>
     <div aria-live="polite" className="text-sm">{error ? <p className="p-4 text-ink-3">Chưa tải được pipeline. Bạn hãy mở pipeline để tải lại.</p> : !data ? <p className="p-4 text-ink-3">Đang tải pipeline…</p> : <ul className="grid grid-cols-3 max-lg:grid-cols-2 gap-x-6 max-sm:gap-x-4 px-4 max-sm:px-3 pb-1">{commercialStages.map(stage => {
       const cards = data.cards.filter(card => card.stage === stage)

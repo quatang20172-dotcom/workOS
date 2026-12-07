@@ -6,7 +6,7 @@ export type NavItem = { id: string; href: string; label: string; short: string; 
 export type NavDB = Pick<DB, 'session' | 'staff' | 'me' | 'sales'> & { hasResourceProducts?: boolean; hasSalesAgent?: boolean }
 const tab = (slug: string, label: string, component: string, ...permissions: StaffPermission[]): NavTab => ({ slug, label, component, permissions })
 // Bottom-tab labels on phones must fit one line (~70px), so long section names get a short form.
-const SHORT: Record<string, string> = { viec: 'Sản xuất', 'dich-vu': 'Dịch vụ', agent: 'Studio AI' }
+const SHORT: Record<string, string> = { 'dich-vu': 'Dịch vụ', agent: 'Studio AI' }
 const item = (id: string, label: string, group: string, icon: string, tabs: NavTab[], permissions: StaffPermission[] = []): NavItem =>
   ({ id, label, short: SHORT[id] ?? label, group, icon, tabs, permissions, href: '#/admin' + (id ? '/' + id : '') })
 const inbox: StaffPermission[] = ['conversations.manage', 'work.read', 'work.manage', 'approvals.manage', 'agents.manage', 'settings.manage']
@@ -17,15 +17,17 @@ export const ADMIN_NAV: NavItem[] = [
     tab('hoi-thoai', 'Hội thoại', 'Inbox', 'conversations.manage'),
     tab('duyet', 'Kiểm tra chất lượng', 'Approvals', 'approvals.manage'),
   ]),
-  item('viec', 'Quy trình & Pipeline', 'Vận hành', 'box', [
-    tab('pipeline-ban-hang', 'Pipeline bán hàng', 'SalesPipeline', 'work.read'),
-    tab('pipeline-san-xuat', 'Pipeline sản xuất', 'ProductionPipeline', 'work.read'),
-    tab('mau-quy-trinh', 'Mẫu quy trình', 'Workflows', 'work.read', 'settings.manage'),
+  item('viec', 'Sản xuất', 'Vận hành', 'box', [
     tab('bang-viec', 'Bảng việc', 'Jobs', 'work.read', 'work.manage', 'approvals.manage'),
+    tab('pipeline-san-xuat', 'Pipeline sản xuất', 'ProductionPipeline', 'work.read'),
     tab('don-hang', 'Đơn & thanh toán', 'AdminOrders', 'orders.read'),
+    tab('doi-tac', 'Đối tác', 'ModulePartners', 'partners.manage'),
+    tab('mau-quy-trinh', 'Mẫu quy trình', 'Workflows', 'work.read', 'settings.manage'),
+  ]),
+  item('ban-hang', 'Bán hàng', 'Vận hành', 'file', [
+    tab('pipeline-ban-hang', 'Pipeline bán hàng', 'SalesPipeline', 'work.read'),
     tab('bao-gia', 'Báo giá', 'AdminQuotes', 'work.read', 'approvals.manage'),
     tab('viec-qua-chat', 'Việc qua chat', 'WorkRequests', 'work.read', 'work.manage', 'approvals.manage'),
-    tab('doi-tac', 'Đối tác', 'ModulePartners', 'partners.manage'),
   ]),
   item('khach-hang', 'Khách hàng', 'Kinh doanh', 'user', [
     tab('danh-sach', 'Danh sách', 'Customers', 'customers.read'),
@@ -71,8 +73,8 @@ export const CLIENT_NAV: NavItem[] = [
 
 const roleSections: Record<StaffRole, string[]> = {
   admin: ADMIN_NAV.map(n => n.id),
-  manager: ['', 'hop-thu', 'viec', 'khach-hang', 'tai-chinh', 'agent'],
-  specialist: ['', 'hop-thu', 'viec', 'khach-hang'],
+  manager: ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'tai-chinh', 'agent'],
+  specialist: ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang'],
   finance: ['', 'tai-chinh', 'viec', 'khach-hang'],
 }
 export function canNav(db: NavDB, permissions: StaffPermission[]) {
@@ -108,17 +110,20 @@ export function isTabSlug(section: string, slug: string) {
   return [...ADMIN_NAV, ...CLIENT_NAV].some(n => n.id === section && n.tabs.some(t => t.slug === slug))
 }
 export const ROUTE_PERMISSION = Object.fromEntries(ADMIN_NAV.map(n => [n.id, n.tabs.length ? n.tabs.flatMap(t => t.permissions) : n.permissions])) as Record<string, StaffPermission[]>
+const SALES_TABS = ['pipeline-ban-hang', 'bao-gia', 'viec-qua-chat']
 export function resolveAlias(parts: readonly string[]): string[] | null {
   const [portal, section, ...tail] = parts
   if (portal === 'app' && section === 'tai-khoan' && (!tail.length || tail[0] === 'ho-so')) return ['ho-so', 'ca-nhan']
   if (portal === 'app' && section === 'tai-khoan' && tail[0] === 'bao-mat') return ['ho-so', 'bao-mat']
   if (portal === 'admin' && section === 'dich-vu' && tail[0] === 'quy-trinh') return [portal, 'viec', 'mau-quy-trinh', ...tail.slice(1)]
   if (portal === 'admin' && section === 'cai-dat' && tail[0] === 'chung') return [portal, section, 'doanh-nghiep', ...tail.slice(1)]
+  // Sales tabs moved out of the old "Quy trình & Pipeline" hub (#/admin/viec/*) into #/admin/ban-hang/*.
+  if (portal === 'admin' && section === 'viec' && SALES_TABS.includes(tail[0])) return [portal, 'ban-hang', ...tail]
   // Old/printed links used #/admin/san-xuat/*; the production hub lives at #/admin/viec/*.
   if (portal === 'admin' && section === 'san-xuat') return [portal, 'viec', ...(tail[0] === 'viec' ? ['bang-viec', ...tail.slice(1)] : tail)]
   if (portal === 'app' && section === 'don-hang' && tail.length === 2 && ['sua', 'ban-nhap'].includes(tail[1])) return [portal, section, tail[0], 'duyet']
   const aliases: Record<string, string[]> = portal === 'admin' ? {
-    duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'bao-gia': ['viec', 'bao-gia'], 'doi-tac': ['viec', 'doi-tac'],
+    duyet: ['hop-thu', 'duyet'], 'don-hang': ['viec', 'don-hang'], 'bao-gia': ['ban-hang', 'bao-gia'], 'doi-tac': ['viec', 'doi-tac'],
     'trung-tam-agent': ['agent', 'agent'], 'bao-cao': ['tai-chinh', 'bao-cao'],
     'kho-tai-nguyen': ['dich-vu', 'kho'], 'agent-khach': ['khach-hang', 'tro-ly-ban-hang'], 'nhan-su': ['cai-dat', 'nhan-su'],
   } : portal === 'app' ? { 'goi-dich-vu': ['dat-viec'], goi: ['tai-khoan', 'goi-thang'], 'viec-cua-toi': ['don-hang'], ...(!tail.length ? { 'bao-gia': ['don-hang', 'bao-gia'] } : {}) } : {}

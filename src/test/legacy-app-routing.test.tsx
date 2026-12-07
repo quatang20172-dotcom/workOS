@@ -87,7 +87,7 @@ describe('Legacy hub routing', () => {
     expect(screen.getByText('Đang tải…')).toBeVisible()
     expect(screen.getByRole('searchbox')).toBeVisible()
     expect((await screen.findByTestId('Approvals')).textContent).toContain('AIS-1')
-    expect(screen.getByRole('link', { name: 'Kiểm tra chất lượng' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getAllByRole('link', { name: 'Kiểm tra chất lượng' }).every(link => link.getAttribute('aria-current') === 'page')).toBe(true)
   })
   it('renders NoAccess for an explicit tab without permission', () => {
     state.db.session.staff = 'manager'

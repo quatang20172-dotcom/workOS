@@ -30,7 +30,7 @@ export default function AdminQuotes({ selected }: { selected?: string }) {
     const quote = db.quotes.find(x => x.code === selected)
     if (!quote && appLoading) return <Page><p role="status">Đang tải báo giá…</p></Page>
     if (!quote && appLoadError) return <Page><p role="alert">{appLoadError}</p><Btn onClick={() => { void syncApp().catch(() => undefined) }}>Thử lại</Btn></Page>
-    return <Page max={1280}>{quote ? <QuotePanel key={quote.code} quote={quote} /> : <Empty text={`Không tìm thấy báo giá ${selected}.`} cta={<Btn onClick={() => navigate('/admin/viec/bao-gia')}>Về danh sách báo giá</Btn>} />}</Page>
+    return <Page max={1280}>{quote ? <QuotePanel key={quote.code} quote={quote} /> : <Empty text={`Không tìm thấy báo giá ${selected}.`} cta={<Btn onClick={() => navigate('/admin/ban-hang/bao-gia')}>Về danh sách báo giá</Btn>} />}</Page>
   }
   const now = Date.now()
   const customer = (id: string) => db.customers.find(c => c.id === id)
@@ -99,7 +99,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
     ['Đơn hàng', order ? <a className="text-accent font-mono" href={`#/admin/viec/${order.code}`}>{order.code}</a> : 'Chưa tạo đơn (tạo khi khách chấp nhận và cọc)'],
     ['Lượt sửa miễn phí', String(x.includedRevisions)],
   ]
-  return <DetailLayout title={`Báo giá ${x.code}`} back={() => navigate('/admin/viec/bao-gia')} status={<StatusBadge {...quoteStatus(s)} />}>
+  return <DetailLayout title={`Báo giá ${x.code}`} back={() => navigate('/admin/ban-hang/bao-gia')} status={<StatusBadge {...quoteStatus(s)} />}>
     <div className="grid grid-cols-[minmax(0,1fr)_320px] max-lg:grid-cols-1 gap-6">
       <div className="grid gap-5 content-start min-w-0">
         <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Yêu cầu của khách</h2>

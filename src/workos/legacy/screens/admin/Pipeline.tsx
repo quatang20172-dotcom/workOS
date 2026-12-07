@@ -136,7 +136,7 @@ export default function Pipeline({ production = false }: { production?: boolean 
       })}
     </div>
     </>}
-    {!loading && data && !visible.length && <p className="text-sm">Chưa có mục phù hợp. Bạn có thể bỏ bộ lọc hoặc <a className="underline" href={production ? "#/admin/viec/bang-viec" : "#/admin/viec/bao-gia"}>{production ? 'mở bảng việc' : 'mở báo giá'}</a>.</p>}
+    {!loading && data && !visible.length && <p className="text-sm">Chưa có mục phù hợp. Bạn có thể bỏ bộ lọc hoặc <a className="underline" href={production ? "#/admin/viec/bang-viec" : "#/admin/ban-hang/bao-gia"}>{production ? 'mở bảng việc' : 'mở báo giá'}</a>.</p>}
     {!production && <p className="text-xs text-ink-3">Yêu cầu mới gồm công việc qua chat đang chờ tiếp nhận (cần quyền hội thoại và agent). Bản nháp yêu cầu chỉ hiện khi khách chủ động chia sẻ với Studio; bản nháp riêng vẫn nằm trên thiết bị của khách. Dấu ≈ là tuổi ước tính khi thiếu lịch sử chuyển giai đoạn.</p>}
     {draftCard && <Modal title="Bản nháp yêu cầu đã chia sẻ" onClose={() => setDraftCard(null)}><h2>{draftCard.brand} · {draftCard.serviceName}</h2><p className="text-sm text-ink-3">Yêu cầu chưa hoàn tất; chưa có báo giá hay cam kết sản xuất.</p><p className="text-sm whitespace-pre-wrap break-words">{draftCard.draftBrief}</p><Btn onClick={() => setDraftCard(null)}>Đóng bản nháp</Btn></Modal>}
     {selection && data && <ConfirmDialog title={`Chuyển bước · ${selection.card.code}`} cancelLabel="Giữ nguyên" busy={busy} error={error || undefined}

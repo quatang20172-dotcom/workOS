@@ -8,7 +8,6 @@ import { findService } from './lib/catalog'
 import { getResourceStorefront } from '@/workos/actions/resources'
 import { getModules } from '@/workos/actions/modules'
 import PendingWork, { usePendingWork } from './components/PendingWork'
-import { logoutAppUser } from '@/workos/actions/appAuth'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { navigate, useRoute } from './router'
 import { canStaff, StoreProvider, useMine, useStore } from './store'
@@ -16,6 +15,7 @@ import { ROLE_LABELS } from '@/workos/lib/staffPermissions'
 import { Btn, Page, HubPage, CountBadge, Icon, when } from './ui'
 import Landing from './screens/Landing'
 import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead, ADMIN_NOTIFICATION_HINT, notificationBellLabel } from './lib/admin-notifs'
+import { attentionCounts } from './lib/attention'
 import { quoteSearchText, quoteStatusLabel } from './lib/quote-status'
 import ResetPassword, { isPasswordRecoveryUrl } from './screens/ResetPassword'
 
@@ -153,7 +153,8 @@ function RouteContent() {
     if (a === 'viec' && id && !definition.tabs.some(t => t.slug === id)) {
       const allowed = canStaff(db, 'work.read') || canStaff(db, 'work.manage') || canStaff(db, 'approvals.manage') || canStaff(db, 'orders.read')
       const order = db.orders.find(o => o.code === id)
-      return <Shell admin active={a}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={r[3]} /> : <NotFound key={r.join('/')} admin />}</Shell>
+      const crumbs = order ? [{ label: definition.label, href: '#/admin/viec' }, { label: 'Bảng việc', href: '#/admin/viec/bang-viec' }, { label: order.code }] : undefined
+      return <Shell admin active={a} crumbs={allowed ? crumbs : undefined}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={r[3]} /> : <NotFound key={r.join('/')} admin />}</Shell>
     }
     const explicit = definition.tabs.find(t => t.slug === id)
     // Non-tab identifiers retain the legacy detail route semantics.
@@ -186,7 +187,11 @@ function RouteContent() {
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />
       : key === 'KnowledgeLibrary' ? <KnowledgeLibrary />
       : key === 'Settings' ? <Settings section={selectedTab.slug} /> : key === 'Team' ? <Team /> : <NotFound />
-    return <Shell admin active={a}>{a === 'hop-thu'
+    const detailLabel = !selected ? '' : a === 'khach-hang' ? db.customers.find(c => c.id === selected)?.name || 'Khách hàng'
+      : a === 'hop-thu' ? (() => { const t = db.threads.find(x => x.id === selected); return t ? db.customers.find(c => c.id === t.customer)?.name || 'Hội thoại' : selected })()
+      : /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(selected) ? 'Chi tiết' : selected
+    const crumbs = detailLabel && a !== 'cai-dat' && a !== 'hop-thu' && selected !== 'viec' ? [{ label: definition.label, href: '#/admin/' + a }, { label: selectedTab.label, href: `#/admin/${a}/${selectedTab.slug}` }, { label: detailLabel }] : undefined
+    return <Shell admin active={a} crumbs={crumbs}>{a === 'hop-thu'
       ? <AttentionHub tabs={tabs} value={selectedTab.slug}>{content}</AttentionHub>
       : a === 'cai-dat' ? <SettingsLayout tabs={tabs} value={selectedTab.slug}>{content}</SettingsLayout>
       : <HubPage title={definition.label} base={'#/admin/' + a} tabs={tabs} value={selectedTab.slug}>{content}</HubPage>}</Shell>
@@ -209,7 +214,9 @@ function RouteContent() {
     : a === 'kien-thuc' ? <Page><KnowledgeLibrary portal /></Page>
     : a === 'tai-khoan' ? <HubPage title="Tài khoản" base="#/app/tai-khoan" tabs={CLIENT_NAV.find(n => n.id === 'tai-khoan')!.tabs} value={id ?? 'ho-so'}>{!id || id === 'ho-so' ? <Account /> : id === 'goi-thang' ? <Plans /> : id === 'bao-mat' ? <PasswordPage /> : <NotFound />}</HubPage>
     : <NotFound />
-  return <Shell active={a ?? ''}>{v}</Shell>
+  const crumbs = a === 'don-hang' && id && !['don', 'bao-gia', 'viec-qua-chat'].includes(id) ? [{ label: 'Đơn hàng', href: '#/app/don-hang' }, { label: 'Đơn', href: '#/app/don-hang/don' }, { label: id }]
+    : a === 'bao-gia' && id ? [{ label: 'Đơn hàng', href: '#/app/don-hang' }, { label: 'Báo giá', href: '#/app/don-hang/bao-gia' }, { label: id }] : undefined
+  return <Shell active={a ?? ''} crumbs={crumbs}>{v}</Shell>
 }
 
 
@@ -227,22 +234,44 @@ function orderHubTabs(db: Parameters<typeof customerOrderCounts>[0]) {
 function AttentionHub({ tabs, value, children }: { tabs: NavTab[]; value: string; children: ReactNode }) {
   const { db } = useStore()
   const { data } = usePendingWork()
-  const counts: Record<string, number> = {
-    'viec-cho': data?.items.filter(item => item.responsible === data?.userId).length ?? 0,
-    'hoi-thoai': db.threads.reduce((sum, thread) => sum + thread.unread, 0),
-    duyet: db.orders.filter(order => order.job === 'pending_approval' || order.status === 'active' && order.plan?.status === 'pending').length,
-  }
+  const attention = attentionCounts(db, data)
+  const counts: Record<string, number | undefined> = { 'viec-cho': attention.pending ?? undefined, 'hoi-thoai': attention.unread, duyet: attention.qc }
   return <HubPage title="Cần xử lý" base="#/admin/hop-thu" tabs={tabs.map(tab => ({ ...tab, count: counts[tab.slug] }))} value={value}>{children}</HubPage>
 }
 
-type NavItem = { id: string; href: string; label: string; short: string; icon: string; count?: number; hot?: boolean }
+type NavItem = { id: string; href: string; label: string; short: string; icon: string; group?: string; tabs?: NavTab[]; count?: number; hot?: boolean }
+export type Crumb = { label: string; href?: string }
 
-function Shell({ admin = false, active, flush = false, children }: { admin?: boolean; active: string; flush?: boolean; children: ReactNode }) {
-  const { db, logout } = useStore()
+const COLLAPSE_KEY = 'workos:sidebar-collapsed'
+const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } }
+
+/** Hub tab that a route shows: the explicit tab slug, or the hub's detail tab for an id route (#/admin/viec/AIS-1 → Bảng việc). */
+function currentTab(section: { id: string; tabs?: NavTab[] } | undefined, slug?: string) {
+  if (!section?.tabs?.length) return undefined
+  if (slug && section.tabs.some(t => t.slug === slug)) return slug
+  const detail: Record<string, string> = { 'hop-thu': 'hoi-thoai', viec: 'bang-viec', 'khach-hang': 'danh-sach' }
+  return slug ? detail[section.id] : section.tabs[0].slug
+}
+
+export function Breadcrumbs({ items }: { items: Crumb[] }) {
+  if (items.length < 2) return null
+  return <nav aria-label="Đường dẫn" className="px-4 pt-3 max-md:pt-2 text-xs text-ink-3 min-w-0">
+    <ol className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap">{items.map((c, i) => <li key={i} className="flex items-center gap-1 min-w-0">
+      {i > 0 && <span aria-hidden="true">›</span>}
+      {c.href && i < items.length - 1 ? <a href={c.href} className="hover:text-ink hover:underline underline-offset-4 inline-flex items-center min-h-8">{c.label}</a> : <span aria-current={i === items.length - 1 ? 'page' : undefined} className="text-ink-2 truncate max-w-[40ch]">{c.label}</span>}
+    </li>)}</ol>
+  </nav>
+}
+
+function Shell({ admin = false, active, flush = false, crumbs, children }: { admin?: boolean; active: string; flush?: boolean; crumbs?: Crumb[]; children: ReactNode }) {
+  const { db } = useStore()
   const me = useMine()
   const { data: pendingWork } = usePendingWork()
-  const pendingCount = pendingWork?.items.filter(item => !admin || item.responsible === pendingWork?.userId).length ?? 0
+  const attention = attentionCounts(db, pendingWork)
+  const pendingCount = admin ? attention.pending ?? 0 : pendingWork?.items.length ?? 0
   const [more, setMore] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const route = useRoute()
   const orderCounts = customerOrderCounts(db)
   const termsReq = db.sales.filter((a) => a.termsRequested).length
   const newLeads = me.sales?.leads.filter((l) => l.status === 'new').length ?? 0
@@ -261,52 +290,67 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
     }).catch(() => {})
     return () => { alive = false }
   }, [admin, db.me])
+  const toggleCollapsed = () => setCollapsed(v => { const next = !v; try { localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0') } catch { /* storage unavailable */ } return next })
   const navDB = { ...db, ...utilities }
   const counts: Record<string, number> = admin
-    ? { 'hop-thu': pendingCount, viec: overdue, 'khach-hang': termsReq }
+    ? { 'hop-thu': attention.total, viec: overdue, 'khach-hang': termsReq }
     : { '': pendingCount, 'don-hang': orderCounts.total, agent: newLeads }
-  const flat = menuFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))
-  const groups: [string, NavItem[]][] = [...new Set(flat.map(n => n.group))].map(g => [g, flat.filter(n => n.group === g)])
+  const tabCounts: Record<string, number | undefined> = admin ? { 'viec-cho': attention.pending ?? undefined, 'hoi-thoai': attention.unread, duyet: attention.qc } : {}
+  const flat = menuFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0, tabs: n.tabs.map(t => ({ ...t, count: n.id === 'hop-thu' ? tabCounts[t.slug] : undefined })) }))
+  const groups: [string, typeof flat][] = [...new Set(flat.map(n => n.group))].map(g => [g, flat.filter(n => n.group === g)])
   const tabs = mobileTabsFor(navDB).map(n => ({ ...n, count: counts[n.id], hot: (counts[n.id] ?? 0) > 0 }))
   const rest = flat.filter(n => !tabs.some(t => t.id === n.id))
-  const navLink = (n: NavItem) => (
-    <a key={n.id} href={n.href} aria-current={active === n.id ? 'page' : undefined} className={`flex items-center gap-2.5 w-full min-h-8 max-md:min-h-11 px-2 py-1.5 rounded-r text-[13px] transition-colors ${active === n.id ? 'bg-hover text-ink font-medium [&>svg]:text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink'}`}>
-      <Icon name={n.icon} />{n.label}
-      <span className="ml-auto"><CountBadge count={n.count} /></span>
-    </a>
-  )
+  const tabNow = currentTab(flat.find(n => n.id === active), route[0] === (admin ? 'admin' : 'app') ? route[2] : undefined)
+  const navLink = (n: typeof flat[number]) => {
+    const on = active === n.id
+    const subs = on && !collapsed && n.tabs.length > 1 ? n.tabs : []
+    return <div key={n.id} className="grid gap-0.5">
+      <a href={n.href} aria-current={on && !subs.length ? 'page' : undefined} title={collapsed ? n.label : undefined} aria-label={collapsed ? n.label : undefined}
+        className={`relative flex items-center gap-2.5 w-full min-h-9 px-2 py-1.5 rounded-r text-ui transition-colors ${collapsed ? 'justify-center' : ''} ${on ? 'bg-accent-soft text-accent font-medium before:absolute before:left-[-10px] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r before:bg-accent' : 'text-ink-2 hover:bg-hover hover:text-ink'}`}>
+        <Icon name={n.icon} />{!collapsed && <span className="truncate">{n.label}</span>}
+        {collapsed ? ((n.count ?? 0) > 0 && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-accent" />) : <span className="ml-auto"><CountBadge count={n.count} /></span>}
+      </a>
+      {subs.length > 0 && <ul aria-label={`Các mục trong ${n.label}`} className="grid gap-0.5 ml-[17px] pl-3 border-l border-line">{subs.map(t => <li key={t.slug}>
+        <a href={`${n.href}/${t.slug}`} aria-current={tabNow === t.slug ? 'page' : undefined} className={`flex items-center gap-2 min-h-8 px-2 rounded-r text-ui ${tabNow === t.slug ? 'text-ink font-medium bg-hover' : 'text-ink-3 hover:text-ink hover:bg-hover'}`}>
+          <span className="truncate">{t.label}</span><span className="ml-auto"><CountBadge count={t.count} /></span>
+        </a>
+      </li>)}</ul>}
+    </div>
+  }
+  const person = admin ? staffOf(db) : { name: me.customer.name || 'Khách mới', role: me.credit > 0 ? `Credit ${me.credit.toLocaleString('vi-VN')}đ` : 'Khách hàng', initials: (me.customer.name || 'K').split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase() }
 
   return (
-    <div className="grid grid-cols-[232px_minmax(0,1fr)] max-md:grid-cols-1 min-h-dvh">
-      <aside className="bg-side border-r border-line px-2.5 py-3.5 flex flex-col gap-0.5 sticky top-0 h-dvh max-md:hidden" aria-label="Điều hướng">
-        <a href="#/" className="flex items-center gap-2.5 px-2 pt-1 pb-3.5">
-          <span className="size-6 rounded-r bg-ink text-white grid place-items-center"><Icon name="spark" size={14} /></span>
-          <div><p className="font-medium text-sm leading-tight">AI Studio</p><p className="text-xs text-ink-3">{admin ? `${staffOf(db).role} studio` : 'Studio sáng tạo AI'}</p></div>
-        </a>
-        <nav className="grid gap-0.5 overflow-auto">
-          {groups.map(([g, items]) => <div key={g} className="grid gap-0.5"><p className="text-xs text-ink-3 px-2 pt-3.5 pb-1">{g}</p>{items.map(navLink)}</div>)}
-        </nav>
-        {!admin && <a href="#/app/dat-viec" className="mt-3 mx-1 inline-flex items-center justify-center gap-1.5 min-h-8 rounded-r bg-accent text-white text-[13px] font-medium hover:bg-accent-ink"><Icon name="plus" size={14} /> Đặt việc mới</a>}
-        <div className="flex-1" />
-        <div className="flex items-center gap-2.5 px-2 pt-3 border-t border-line">
-          <span className="size-7 rounded-full bg-hover grid place-items-center text-xs font-medium text-ink-2 flex-none">{admin ? staffOf(db).initials : (me.customer.name || 'K').split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>
-          <div className="min-w-0"><p className="font-medium text-[13px] leading-tight truncate">{admin ? staffOf(db).name : me.customer.name || 'Khách mới'}</p><p className="text-xs text-ink-3">{admin ? staffOf(db).role : me.credit > 0 ? `Credit ${me.credit.toLocaleString('vi-VN')}đ` : 'Khách hàng'}</p></div>
-          {admin && <a href="#/doi-mat-khau" className="text-xs text-accent">Đổi mật khẩu</a>}
-          <button type="button" title="Đăng xuất" aria-label="Đăng xuất" onClick={async () => { await logoutAppUser(); logout(); navigate(admin ? '/admin/dang-nhap' : '/dang-nhap') }} className="ml-auto text-xs text-ink-3 hover:text-ink">Đăng xuất</button>
+    <div className={`grid ${collapsed ? 'grid-cols-[64px_minmax(0,1fr)]' : 'grid-cols-[232px_minmax(0,1fr)]'} max-md:grid-cols-1 min-h-dvh`}>
+      <aside className="bg-side border-r border-line px-2.5 py-3.5 flex flex-col gap-0.5 sticky top-0 h-dvh max-md:hidden min-w-0" aria-label="Điều hướng">
+        <div className={`flex items-center gap-2 pb-3 ${collapsed ? 'flex-col' : ''}`}>
+          <a href="#/" className="flex items-center gap-2.5 px-2 pt-1 min-w-0 flex-1" aria-label={collapsed ? 'AI Studio' : undefined}>
+            <span className="size-6 rounded-r bg-ink text-white grid place-items-center flex-none"><Icon name="spark" size={14} /></span>
+            {!collapsed && <div className="min-w-0"><p className="font-medium text-sm leading-tight">AI Studio</p><p className="text-xs text-ink-3 truncate">{admin ? `${staffOf(db).role} studio` : 'Studio sáng tạo AI'}</p></div>}
+          </a>
+          <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} aria-expanded={!collapsed} className="size-8 grid place-items-center rounded-r text-ink-3 hover:bg-hover hover:text-ink flex-none"><Icon name={collapsed ? 'expand' : 'collapse'} /></button>
         </div>
+        <nav className="grid gap-0.5 overflow-y-auto overflow-x-hidden -mx-2.5 px-2.5" aria-label="Các khu vực">
+          {groups.map(([g, items]) => <div key={g} className="grid gap-0.5">{collapsed ? <hr className="my-2 border-line" /> : <p className="text-2xs uppercase tracking-wide text-ink-3 px-2 pt-3.5 pb-1">{g}</p>}{items.map(navLink)}</div>)}
+        </nav>
+        {!admin && <a href="#/app/dat-viec" aria-label={collapsed ? 'Đặt việc mới' : undefined} className="mt-3 mx-1 inline-flex items-center justify-center gap-1.5 min-h-8 rounded-r bg-accent text-white text-ui font-medium hover:bg-accent-ink"><Icon name="plus" size={14} />{!collapsed && ' Đặt việc mới'}</a>}
+        <div className="flex-1" />
+        <a href="#/ho-so" title={collapsed ? `${person.name} · ${person.role}` : 'Hồ sơ của tôi'} className={`flex items-center gap-2.5 px-2 pt-3 border-t border-line min-w-0 rounded-r hover:text-ink ${collapsed ? 'justify-center' : ''}`}>
+          <span className="size-7 rounded-full bg-hover grid place-items-center text-xs font-medium text-ink-2 flex-none">{person.initials}</span>
+          {!collapsed && <span className="min-w-0 flex-1"><span className="block font-medium text-ui leading-tight truncate">{person.name}</span><span className="block text-xs text-ink-3 truncate">{person.role}</span></span>}
+        </a>
       </aside>
 
       <div className="min-w-0 flex flex-col">
         <header className="flex items-center gap-3 max-sm:gap-2 h-[53px] max-md:h-14 px-6 max-md:px-3 border-b border-line bg-white sticky top-0 z-30">
           <a href="#/" className="md:hidden size-11 rounded-r bg-ink text-white grid place-items-center" aria-label="Trang chủ"><Icon name="spark" size={15} /></a>
           <Search admin={admin} pages={flat} />
-          {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
+          {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 whitespace-nowrap ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
           <div className="ml-auto flex items-center gap-1 shrink-0">
             <ProfileMenu />
             <Bell admin={admin} />
           </div>
         </header>
-        <main className={`flex-1 ${flush ? '' : 'max-md:pb-24'}`}><Suspense fallback={<ScreenFallback />}>{children}</Suspense></main>
+        <main className={`flex-1 min-w-0 ${flush ? '' : 'max-md:pb-24'}`}>{crumbs && <Breadcrumbs items={crumbs} />}<Suspense fallback={<ScreenFallback />}>{children}</Suspense></main>
       </div>
 
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 grid bg-white border-t border-line px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]" aria-label="Điều hướng chính" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
@@ -318,7 +362,7 @@ function Shell({ admin = false, active, flush = false, children }: { admin?: boo
         ))}
         <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`grid justify-items-center content-center gap-0.5 min-h-[52px] min-w-0 py-1.5 text-2xs ${rest.some((n) => n.id === active) ? 'text-accent font-medium' : 'text-ink-3'}`}><Icon name="more" size={20} /><span className="whitespace-nowrap">Thêm</span></button>
       </nav>
-      {more && <MobileMoreSheet items={rest} active={active} admin={admin} onClose={() => setMore(false)} />}
+      {more && <MobileMoreSheet items={flat} primary={tabs.map(t => t.id)} active={active} activeTab={tabNow} admin={admin} onClose={() => setMore(false)} />}
     </div>
   )
 }

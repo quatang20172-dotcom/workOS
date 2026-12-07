@@ -11,9 +11,9 @@ export function fixture(role: StaffRole = 'admin', custom?: StaffPermission[]): 
 }
 describe('Role navigation', () => {
   it.each([
-    ['admin', ['', 'hop-thu', 'viec', 'khach-hang', 'dich-vu', 'tai-chinh', 'agent', 'cai-dat']],
-    ['manager', ['', 'hop-thu', 'viec', 'khach-hang', 'tai-chinh', 'agent']],
-    ['specialist', ['', 'hop-thu', 'viec', 'khach-hang']],
+    ['admin', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'dich-vu', 'tai-chinh', 'agent', 'cai-dat']],
+    ['manager', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang', 'tai-chinh', 'agent']],
+    ['specialist', ['', 'hop-thu', 'viec', 'ban-hang', 'khach-hang']],
     ['finance', ['', 'khach-hang', 'tai-chinh', 'viec']],
   ] as [StaffRole, string[]][])('filters sections for %s', (role, expected) => {
     expect(menuFor(fixture(role)).map(n => n.id).sort()).toEqual([...expected].sort())
@@ -24,18 +24,21 @@ describe('Role navigation', () => {
   })
   it('filters custom permissions at both section and tab level', () => {
     const db = fixture('manager', ['approvals.manage'])
-    expect(menuFor(db).map(n => n.id)).toEqual(['hop-thu', 'viec'])
+    expect(menuFor(db).map(n => n.id)).toEqual(['hop-thu', 'viec', 'ban-hang'])
     expect(menuFor(db)[0].tabs.map(t => t.slug)).toEqual(['viec-cho', 'duyet'])
     const conversations = ADMIN_NAV.find(n => n.id === 'hop-thu')!.tabs.find(t => t.slug === 'hoi-thoai')!
     expect(canNav(db, conversations.permissions)).toBe(false)
   })
   it('discovers pipeline for work.read and limits template editing entry to sensible permissions', () => {
     const reader = menuFor(fixture('specialist', ['work.read'])).find(n => n.id === 'viec')!
-    expect(reader.label).toBe('Quy trình & Pipeline')
-    expect(reader.tabs.slice(0, 3).map(t => t.slug)).toEqual(['pipeline-ban-hang', 'pipeline-san-xuat', 'mau-quy-trinh'])
+    expect(reader.label).toBe('Sản xuất')
+    expect(reader.tabs.map(t => t.slug)).toEqual(['bang-viec', 'pipeline-san-xuat', 'mau-quy-trinh'])
+    const sales = menuFor(fixture('specialist', ['work.read'])).find(n => n.id === 'ban-hang')!
+    expect(sales.label).toBe('Bán hàng')
+    expect(sales.tabs.map(t => t.slug)).toEqual(['pipeline-ban-hang', 'bao-gia', 'viec-qua-chat'])
     const config = menuFor(fixture('specialist', ['settings.manage'])).find(n => n.id === 'viec')!
     expect(config.tabs.map(t => t.slug)).toEqual(['mau-quy-trinh'])
-    expect(menuFor(fixture('manager', ['approvals.manage'])).find(n => n.id === 'viec')?.tabs.some(t => t.slug.startsWith('pipeline'))).toBe(false)
+    expect(menuFor(fixture('manager', ['approvals.manage'])).flatMap(n => n.tabs).some(t => t.slug.startsWith('pipeline'))).toBe(false)
     expect(ADMIN_NAV.find(n => n.id === 'dich-vu')?.tabs.some(t => t.component === 'Workflows')).toBe(false)
   })
   it('shows six customer entries and adds only confirmed utilities', () => {
@@ -62,6 +65,11 @@ describe('Legacy aliases', () => {
     ['admin/duyet', 'admin/hop-thu/duyet'],
     ['admin/duyet/AIS-1', 'admin/hop-thu/duyet/AIS-1'],
     ['admin/don-hang', 'admin/viec/don-hang'],
+    ['admin/bao-gia', 'admin/ban-hang/bao-gia'],
+    ['admin/bao-gia/BG-1', 'admin/ban-hang/bao-gia/BG-1'],
+    ['admin/viec/bao-gia/BG-1', 'admin/ban-hang/bao-gia/BG-1'],
+    ['admin/viec/pipeline-ban-hang', 'admin/ban-hang/pipeline-ban-hang'],
+    ['admin/viec/viec-qua-chat/req-1', 'admin/ban-hang/viec-qua-chat/req-1'],
     ['admin/doi-tac/viec/id', 'admin/viec/doi-tac/viec/id'],
     ['admin/trung-tam-agent/call', 'admin/agent/agent/call'],
     ['admin/bao-cao', 'admin/tai-chinh/bao-cao'],
@@ -94,7 +102,7 @@ describe('Mobile bottom tabs', () => {
   it('uses short one-line labels for long section names', () => {
     const tabs = mobileTabsFor(fixture('admin'))
     expect(tabs.find(n => n.id === 'viec')?.short).toBe('Sản xuất')
-    expect(tabs.find(n => n.id === 'viec')?.label).toBe('Quy trình & Pipeline')
+    expect(tabs.find(n => n.id === 'viec')?.label).toBe('Sản xuất')
     expect(tabs.every(n => n.short.length <= 10)).toBe(true)
     expect(mobileTabsFor(fixture('specialist'))[0].short).toBe('Việc của tôi')
   })

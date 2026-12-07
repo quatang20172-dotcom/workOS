@@ -37,7 +37,7 @@ describe('admin routes and month picker', () => {
     expect(resolveAlias(['admin', 'san-xuat', 'viec'])).toEqual(['admin', 'viec', 'bang-viec'])
     expect(resolveAlias(['admin', 'san-xuat', 'doi-tac'])).toEqual(['admin', 'viec', 'doi-tac'])
     expect(resolveAlias(['admin', 'san-xuat'])).toEqual(['admin', 'viec'])
-    expect(resolveAlias(['admin', 'bao-gia', 'BG-1'])).toEqual(['admin', 'viec', 'bao-gia', 'BG-1'])
+    expect(resolveAlias(['admin', 'bao-gia', 'BG-1'])).toEqual(['admin', 'ban-hang', 'bao-gia', 'BG-1'])
   })
   it('labels months in Vietnamese regardless of browser locale', () => {
     expect(monthLabel('2026-11')).toBe('Tháng 11/2026')

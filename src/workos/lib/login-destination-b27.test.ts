@@ -12,3 +12,8 @@ it('ignores staff return paths for other roles and rejects non-local or login pa
     expect(staffReturnDestination('admin', path)).toBe('/admin')
   }
 })
+it('returns customers to the workspace link they opened before signing in', () => {
+  expect(staffReturnDestination('customer', '#/app/don-hang/AIS-1/duyet')).toBe('/app/don-hang/AIS-1/duyet')
+  expect(staffReturnDestination('customer', '#/app/dang-nhap')).toBe('/app')
+  expect(staffReturnDestination('customer', '#/application')).toBe('/app')
+})
