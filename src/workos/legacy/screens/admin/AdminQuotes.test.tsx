@@ -98,7 +98,7 @@ it('shows the settled manual receipt, staff, time and exact journal link after r
   expect(receipt).toHaveTextContent('THU-CONG-AIS-1-X')
   expect(receipt).toHaveTextContent('Người xác nhận: Long')
   expect(receipt.querySelector('time')?.textContent).toBeTruthy()
-  expect(within(receipt).getByRole('link')).toHaveAttribute('href', '#/admin/viec/AIS-1/nhat-ky?event=manual-deposit-p1')
+  expect(within(receipt).getByRole('link')).toHaveAttribute('href', '#/admin/viec/AIS-1?tab=nhat-ky&event=manual-deposit-p1')
   expect(screen.queryByRole('button', { name: 'Xác nhận đã nhận cọc thủ công' })).toBeNull()
 })
 
@@ -115,7 +115,7 @@ it('keeps a slow manual confirmation disabled with visible progress, then toasts
   render(<AdminQuotes selected="BG-C97FF07F" />)
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận cọc thủ công' }))
   const dialog = screen.getByRole('dialog')
-  expect(dialog).toHaveTextContent('xếp hàng chờ điều phối; chưa bắt đầu sản xuất')
+  expect(dialog).toHaveTextContent('“Xếp hàng” chờ điều phối; chưa bắt đầu sản xuất')
   fireEvent.change(within(dialog).getByLabelText('Mã tham chiếu'), { target: { value: 'FT123' } })
   fireEvent.change(within(dialog).getByLabelText('Lý do xác nhận thủ công'), { target: { value: 'Đã đối chiếu sao kê' } })
   fireEvent.click(within(dialog).getByRole('checkbox'))

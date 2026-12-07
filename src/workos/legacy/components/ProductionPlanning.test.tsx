@@ -51,7 +51,7 @@ it('keeps the server suggestion order and reasons and refreshes after assignment
     'Chọn chuyên viên', 'An · Đúng kỹ năng dịch vụ · 2/5 điểm · Còn sức chứa', 'Bình · Chưa có kỹ năng dịch vụ · 0/5 điểm · Còn sức chứa',
   ])
   expect(screen.getByRole('button', { name: 'Phân công' })).toBeDisabled()
-  expect(screen.getByText('SLA: Trễ')).toBeInTheDocument()
+  expect(screen.getByText('Nguy cơ trễ')).toBeInTheDocument()
   fireEvent.change(select, { target: { value: 's' } })
   fireEvent.click(screen.getByRole('button', { name: 'Phân công' }))
   await waitFor(() => expect(m.assign).toHaveBeenCalledWith('AIS-1', 's'))
@@ -61,7 +61,7 @@ it('keeps the server suggestion order and reasons and refreshes after assignment
 it('does not offer assignment to read-only staff and shows mutation failures', async () => {
   data.canAssign = false
   const { unmount } = render(<ProductionAssignment code="AIS-1" onSaved={async () => {}} />)
-  await screen.findByText('SLA: Trễ')
+  await screen.findByText('Nguy cơ trễ')
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   unmount()
   data.canAssign = true

@@ -1,6 +1,7 @@
 import { agentStage } from '@/workos/lib/agent-settings'
 import type { AgentConfig, AgentRun } from '@/workos/lib/modules'
 import type { Order, Payment } from '../store'
+import { JOB_STAGE_LABELS } from './job-machine'
 
 const fold = (value: string) => value.trim().toLocaleLowerCase('vi-VN')
 export function secondaryName(primary: string, secondary?: string) {
@@ -9,7 +10,10 @@ export function secondaryName(primary: string, secondary?: string) {
 
 export const ACTIVE_ORDER_LABEL = 'Đang vận hành (gồm xếp hàng)'
 export const isActiveOrder = (o: Pick<Order, 'status' | 'job'>) => o.status === 'active' && o.job !== 'completed'
-export const MANUAL_DEPOSIT_HINT = 'Đơn được kích hoạt và xếp hàng chờ điều phối; chưa bắt đầu sản xuất.'
+/** After a confirmed deposit the server activates the order with job state `queued`; copy names that exact status so dialog, toast and job agree. */
+export const DEPOSIT_RESULT_STATUS = JOB_STAGE_LABELS.queued
+export const MANUAL_DEPOSIT_HINT = `Đơn được kích hoạt ở trạng thái “${DEPOSIT_RESULT_STATUS}” chờ điều phối; chưa bắt đầu sản xuất.`
+export const MANUAL_DEPOSIT_DONE = `Đã xác nhận nhận cọc. Đơn ở trạng thái “${DEPOSIT_RESULT_STATUS}” chờ điều phối.`
 
 export function manualDepositEntries(order: Order | undefined, payments: Payment[]) {
   if (!order) return []
@@ -44,6 +48,17 @@ export function defaultJobAgent(agents: AgentConfig[], job: Order['job'], servic
 }
 
 /** Preserve provider units; neither credits nor USD imply a VND charge. */
+/** VND equivalent of the per-run USD estimate (cap or history range) at the studio's reference rate; null when no USD figure exists. */
+export function jobRunEstimateVnd(runs: AgentRun[], agent: string, capUsd: number | undefined, usdVndRate: number | undefined): string | null {
+  if (!usdVndRate || !Number.isFinite(usdVndRate) || usdVndRate <= 0) return null
+  const vnd = (usd: number) => (Math.round(usd * usdVndRate / 100) * 100).toLocaleString('vi-VN') + ' ₫'
+  if (typeof capUsd === 'number' && Number.isFinite(capUsd) && capUsd > 0) return `≤ ${vnd(capUsd)}`
+  const dollars = runs.filter(r => r.agent === agent && ['completed', 'failed'].includes(r.status)).flatMap(r => typeof r.remoteCostUsd === 'number' && Number.isFinite(r.remoteCostUsd) && r.remoteCostUsd >= 0 ? [r.remoteCostUsd] : [])
+  if (!dollars.length) return null
+  const lo = Math.min(...dollars), hi = Math.max(...dollars)
+  return lo === hi ? `≈ ${vnd(lo)}` : `≈ ${vnd(lo)}–${vnd(hi)}`
+}
+
 export function jobRunEstimate(runs: AgentRun[], agent: string, capUsd?: number): string {
   const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 6 })
   if (typeof capUsd === 'number' && Number.isFinite(capUsd) && capUsd > 0) return `Trần chi phí mỗi lượt: ≤ $${number(capUsd)} (USD).`

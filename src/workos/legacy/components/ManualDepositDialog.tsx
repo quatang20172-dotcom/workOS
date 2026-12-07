@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { MANUAL_DEPOSIT_HINT } from '../lib/admin-presentation'
+import { MANUAL_DEPOSIT_DONE, MANUAL_DEPOSIT_HINT } from '../lib/admin-presentation'
 import { useState } from 'react'
 import { confirmManualDeposit } from '@/workos/actions/payment'
 import { useStore } from '../store'
@@ -31,7 +31,7 @@ export function ManualDepositDialog({ quoteCode, orderCode, amount, onClose, onD
     try {
       const result = await confirmManualDeposit({ quoteCode, orderCode, reference: reference.trim(), reason: reason.trim() })
       if (!result.ok) { setError(result.error); return }
-      toast.success(result.alreadyPaid ? 'Khoản cọc đã được ghi nhận trước đó.' : 'Đã xác nhận nhận cọc. Đơn đang xếp hàng chờ điều phối.')
+      toast.success(result.alreadyPaid ? 'Khoản cọc đã được ghi nhận trước đó.' : MANUAL_DEPOSIT_DONE)
       await syncApp().catch(() => { toast.warning('Đã ghi nhận cọc nhưng chưa tải lại được dữ liệu. Hãy làm mới trang.') })
       onClose()
       onDone?.(result.orderCode)

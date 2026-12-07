@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { assignProductionOrder, getProductionPlanning, saveProductionSettings } from '@/workos/actions/productionPlanning'
-import { SLA_LABELS, type ProductionPlanning, type ProductionOrder, type ProductionSettings, type WorkSize } from '@/workos/lib/production-planning'
-import { Btn, useLoadTimeout } from '../ui'
+import { type ProductionPlanning, type ProductionOrder, type ProductionSettings, type WorkSize } from '@/workos/lib/production-planning'
+import { Btn, StatusBadge, useLoadTimeout } from '../ui'
+import { hoursLabel, slaRiskBadge } from '../lib/work-card'
 
 export function useProductionPlanning(code?: string, disabled = false) {
   const [data, setData] = useState<ProductionPlanning | null>(null)
@@ -31,14 +32,23 @@ export function useProductionPlanning(code?: string, disabled = false) {
 }
 type PlanningState = ReturnType<typeof useProductionPlanning>
 export function SlaBadge({ order }: { order?: ProductionOrder }) {
-  if (!order) return null
-  return <span className={`text-xs ${order.risk === 'late' ? 'text-warn' : order.risk === 'tight' ? 'text-accent' : 'text-ink-3'}`}
-    title="Ước lượng theo stage và giờ làm việc; Trễ cũng bao gồm không đủ giờ để hoàn thành.">
-    SLA: {SLA_LABELS[order.risk]}
-  </span>
+  const badge = slaRiskBadge(order?.risk)
+  if (!badge) return null
+  return <span title="Ước lượng theo bước và giờ làm việc; “Nguy cơ trễ” gồm cả việc không còn đủ giờ để hoàn thành."><StatusBadge tone={badge.tone}>{badge.label}</StatusBadge></span>
 }
-export function WorkloadPanel({ state }: { state: PlanningState }) {
+export function WorkloadPanel({ state, collapsible = false }: { state: PlanningState; collapsible?: boolean }) {
   const { data, error, refresh } = state
+  if (collapsible) {
+    const over = data?.staff.filter(s => s.points > s.capacity).length ?? 0
+    return <details aria-label="Tải việc" className="group border border-line rounded-r2 bg-white">
+      <summary className="flex items-center gap-2 min-h-11 px-4 cursor-pointer list-none text-ui">
+        <span aria-hidden="true" className="text-ink-3 transition-transform group-open:rotate-90">›</span><h2 className="text-ui font-medium">Tải việc chuyên viên</h2>
+        <span className="text-xs text-ink-3">{data ? `${data.staff.length} người${over ? ` · ${over} quá tải` : ''}` : error ? 'Lỗi tải' : 'Đang tải…'}</span>
+        {over > 0 && <StatusBadge tone="warn" className="ml-auto">Quá tải</StatusBadge>}
+      </summary>
+      <div className="px-4 pb-4"><WorkloadPanel state={state} /></div>
+    </details>
+  }
   return <section aria-label="Tải việc" className="grid gap-3 border border-line rounded-r2 p-4">
     <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">Tải việc</h2><Btn onClick={refresh}>Làm mới tải việc</Btn></div>
     {error && <p role="alert">{error} <Btn onClick={refresh}>Thử lại</Btn></p>}
@@ -73,11 +83,11 @@ export function ProductionAssignment({ code, onSaved }: { code: string; onSaved:
   const [message, setMessage] = useState('')
   const [saveError, setSaveError] = useState('')
   const order = data?.orders.find(o => o.code === code)
-  return <section aria-label="SLA và phân công" className="border border-line rounded-r p-3 grid gap-2 text-sm">
+  return <section id="job-assign" aria-label="SLA và phân công" className="scroll-mt-40 border border-line rounded-r p-3 grid gap-2 text-sm">
     <h3>SLA và phân công chuyên viên</h3>
     {error && <p role="alert">{error} <Btn onClick={refresh}>Thử lại</Btn></p>}
     {!data && !error && <p role="status">Đang tải dữ liệu tải việc…</p>}
-    {order && <><SlaBadge order={order} /><p>Ước lượng cần {order.remainingHours.toFixed(1)} giờ · Còn {order.availableHours === null ? 'chưa rõ' : order.availableHours.toFixed(1)} giờ làm việc.</p>
+    {order && <><SlaBadge order={order} /><p>Ước lượng cần {hoursLabel(order.remainingHours)} · còn {order.availableHours === null ? 'chưa rõ giờ' : hoursLabel(order.availableHours)} làm việc trước hạn.</p>
       {order.unassignedSince && <p className="text-warn">Chưa phân công sau hơn 4 giờ nhận cọc.</p>}</>}
     {data?.canAssign && data.suggestions.length > 0 && <>
       <label className="grid gap-1">Người phụ trách — gợi ý theo kỹ năng và tải thấp

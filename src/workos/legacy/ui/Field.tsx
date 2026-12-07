@@ -47,3 +47,13 @@ export function DateInput({ value, className = '', ...p }: Omit<InputHTMLAttribu
     <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-3 flex items-center text-ui peer-focus:hidden ${shown ? 'text-ink' : 'text-ink-3'}`}>{shown || 'dd/mm/yyyy'}</span>
   </span>
 }
+
+/** Từ ngày – Đến ngày filter (dd/mm/yyyy display, Vietnam calendar days). Empty ends are open. */
+export function DateRange({ from, to, onChange, label = 'Khoảng ngày', idPrefix = 'range' }: { from: string; to: string; onChange: (range: { from: string; to: string }) => void; label?: string; idPrefix?: string }) {
+  return <fieldset className="flex items-end gap-2 min-w-0 max-sm:grid max-sm:grid-cols-[1fr_1fr_auto]">
+    <legend className="sr-only">{label}</legend>
+    <label className="grid gap-1 text-xs text-ink-3 min-w-0" htmlFor={`${idPrefix}-from`}>Từ ngày<DateInput id={`${idPrefix}-from`} value={from} max={to || undefined} onChange={e => onChange({ from: e.target.value, to })} className="w-36 max-sm:w-auto" /></label>
+    <label className="grid gap-1 text-xs text-ink-3 min-w-0" htmlFor={`${idPrefix}-to`}>Đến ngày<DateInput id={`${idPrefix}-to`} value={to} min={from || undefined} onChange={e => onChange({ from, to: e.target.value })} className="w-36 max-sm:w-auto" /></label>
+    {(from || to) && <button type="button" onClick={() => onChange({ from: '', to: '' })} className="min-h-11 px-2 text-ui text-accent hover:underline">Xóa</button>}
+  </fieldset>
+}

@@ -5,6 +5,7 @@ import { MobileMoreSheet } from './components/MobileMoreSheet'
 import { PasswordBoundary, PasswordPage } from './components/PasswordSecurity'
 import { ADMIN_NAV, CLIENT_NAV, canNav, menuFor, mobileTabsFor, routeHash, ROUTE_PERMISSION, type NavItem as NavMenuItem, type NavTab } from './nav'
 import { findService } from './lib/catalog'
+import { routeJobTab } from './lib/job-detail'
 import { getResourceStorefront } from '@/workos/actions/resources'
 import { getModules } from '@/workos/actions/modules'
 import PendingWork, { usePendingWork } from './components/PendingWork'
@@ -154,7 +155,7 @@ function RouteContent() {
       const allowed = canStaff(db, 'work.read') || canStaff(db, 'work.manage') || canStaff(db, 'approvals.manage') || canStaff(db, 'orders.read')
       const order = db.orders.find(o => o.code === id)
       const crumbs = order ? [{ label: definition.label, href: '#/admin/viec' }, { label: 'Bảng việc', href: '#/admin/viec/bang-viec' }, { label: order.code }] : undefined
-      return <Shell admin active={a} crumbs={allowed ? crumbs : undefined}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={r[3]} /> : <NotFound key={r.join('/')} admin />}</Shell>
+      return <Shell admin active={a} crumbs={allowed ? crumbs : undefined}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={routeJobTab(r[3], location.hash)} /> : <NotFound key={r.join('/')} admin />}</Shell>
     }
     const explicit = definition.tabs.find(t => t.slug === id)
     // Non-tab identifiers retain the legacy detail route semantics.

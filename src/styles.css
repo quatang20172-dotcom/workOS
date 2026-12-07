@@ -284,6 +284,8 @@
 /* DataTable: header labels for narrow screens come from data-label (no duplicated text nodes on desktop). */
 .ui-data-table th[data-align='end'], .ui-data-table td[data-align='end'] { text-align: end; }
 .ui-data-table td[data-nowrap] { white-space: nowrap; }
+/* nowrap cells must widen their column instead of spilling into the next one. */
+.ui-data-table td[data-nowrap] > div { min-width: max-content; }
 .ui-data-table { min-width: var(--dt-min, 0); }
 .ui1-table tr { border-bottom: 1px solid var(--color-line); }
 .ui1-table tbody tr:hover { background: var(--color-side); }
@@ -307,6 +309,7 @@
   .ui-data-table td[data-label]::before { content: attr(data-label); color: var(--color-ink-3); font-size: 12px; font-family: var(--font-sans); }
   .ui-data-table td[data-align='end'] { text-align: start; }
   .ui-data-table td[data-nowrap] { white-space: normal; }
+  .ui-data-table td[data-nowrap] > div { min-width: 0; }
   /* Phone cards: no outer frame (each row is its own card), compact rows, title cell without label. */
   .ui-data-table { min-width: 0; }
   .ui-data-wrap { border: 0; background: transparent; border-radius: 0; overflow: visible; }
