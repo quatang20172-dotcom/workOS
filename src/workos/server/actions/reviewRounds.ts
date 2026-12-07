@@ -11,20 +11,19 @@ import { isReviewOverdue, type ReviewRound } from '../collections/review-round-p
 
 async function reviewContext(code: string, acceptance = false) {
   const orderCode = z.string().trim().min(1).max(100).parse(code)
-  const user = await appAuth.currentUser()
+  // The session lookup and the (cached) Payload client are independent: start both together.
+  const [user, payload] = await Promise.all([appAuth.currentUser(), getPayloadClient()])
   if (!user || user.collection !== 'users' || user.active === false) throw new APIError('Vui lòng đăng nhập.', 401)
   const staff = hasStaffPermission(user, 'work.read') || hasStaffPermission(user, 'work.manage') ||
     hasStaffPermission(user, 'approvals.manage') || (acceptance && hasStaffPermission(user, 'orders.read'))
   if (!staff && user.role !== 'customer') throw new APIError('Bạn không có quyền xem vòng duyệt.', 403)
-  const payload = await getPayloadClient()
+  // Partner/shop identities are refused before any order lookup; the membership checks run together.
   if (!staff) {
-    for (const collection of ['partner-memberships', 'shop-memberships', ...(acceptance ? ['agent-memberships'] : [])]) {
-      const memberships = await payload.find({
-        collection, where: { userId: { equals: user.id }, active: { equals: true } },
-        overrideAccess: true, depth: 0, limit: 1,
-      })
-      if (memberships.docs.length) throw new APIError('Dùng tài khoản khách hàng để xem vòng duyệt.', 403)
-    }
+    const memberships = await Promise.all(['partner-memberships', 'shop-memberships', ...(acceptance ? ['agent-memberships'] : [])].map(collection => payload.find({
+      collection, where: { userId: { equals: user.id }, active: { equals: true } },
+      overrideAccess: true, depth: 0, limit: 1,
+    })))
+    if (memberships.some(found => found.docs.length)) throw new APIError('Dùng tài khoản khách hàng để xem vòng duyệt.', 403)
   }
   const orders = await payload.find({
     collection: 'orders', where: { code: { equals: orderCode } },
@@ -61,9 +60,10 @@ function projectRound(round: ReviewRound): ReviewRound {
 const roundInput = z.object({ code: z.string().trim().min(1).max(100), roundId: z.string().min(1).max(300) })
 const canManage = (user: Parameters<typeof hasStaffPermission>[0]) => hasStaffPermission(user, 'work.manage') || hasStaffPermission(user, 'approvals.manage')
 async function roundContext(input: z.infer<typeof roundInput>, acceptance = false) {
-  const ctx = await reviewContext(input.code, acceptance)
-  const round = await ctx.payload.findByID({ collection: 'review-rounds', id: input.roundId, overrideAccess: true, depth: 0 })
-  if (String(round.order) !== String(ctx.order.id)) throw new APIError('Không tìm thấy vòng duyệt.', 404)
+  // Fetch the round alongside the access check; it is only returned once the order check passes.
+  const roundLookup = getPayloadClient().then(payload => payload.findByID({ collection: 'review-rounds', id: input.roundId, overrideAccess: true, depth: 0 })).then(round => round, () => null)
+  const [ctx, round] = await Promise.all([reviewContext(input.code, acceptance), roundLookup])
+  if (!round || String(round.order) !== String(ctx.order.id)) throw new APIError('Không tìm thấy vòng duyệt.', 404)
   return { ...ctx, round }
 }
 async function transaction(name: string, args: Record<string, unknown>): Promise<ReviewRound> {
