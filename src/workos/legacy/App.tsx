@@ -199,7 +199,7 @@ function RouteContent() {
       : key === 'QualityAgents' ? <QualityScorecard key="quality-ai" focus="agents" switchable={false} />
       : key === 'ModuleAgents' ? <ModuleAgents selectedCall={selected} />
       : key === 'ModuleAgentsRuntime' ? <ModuleAgents runtime />
-      : key === 'KnowledgeLibrary' ? <KnowledgeLibrary />
+      : key === 'KnowledgeLibrary' ? <Page max={1280}><KnowledgeLibrary /></Page>
       : key === 'Settings' ? <Settings section={selectedTab.slug} /> : key === 'Team' ? <Team /> : <NotFound />
     const detailLabel = !selected ? '' : a === 'khach-hang' ? db.customers.find(c => c.id === selected)?.name || 'Khách hàng'
       : a === 'hop-thu' ? (() => { const t = db.threads.find(x => x.id === selected); return t ? db.customers.find(c => c.id === t.customer)?.name || 'Hội thoại' : selected })()

@@ -9,12 +9,32 @@ export const sourceInput = z.object({
   body: z.string().trim().max(100000).default(''), url: z.string().max(2000).optional(),
   fileName: z.string().max(160).optional(), previousId: z.string().max(100).optional(),
 })
+export const KNOWLEDGE_FILE_MAX_BYTES = 8 * 1024 * 1024
+export const knowledgeFileAccept = '.pdf,.docx,.xlsx,.txt,.md,.csv'
+export const knowledgeImportInput = z.object({
+  scope: z.enum(knowledgeScopes), ownerId: z.string().trim().min(1).max(100),
+  agentIds: z.array(z.string().min(1).max(100)).max(100).default([]),
+  title: z.string().trim().max(160).optional(),
+  fileName: z.string().trim().min(1).max(160).regex(/\.(pdf|docx|xlsx|txt|md|csv)$/i, 'Chỉ nhận PDF, DOCX, XLSX, TXT, MD hoặc CSV.'),
+  dataBase64: z.string().min(1).max(Math.ceil(KNOWLEDGE_FILE_MAX_BYTES / 3) * 4 + 4),
+})
+/** Server-written metadata for a source imported from an uploaded document. */
+export type KnowledgeFileMeta = { name: string; format: 'pdf' | 'docx' | 'xlsx' | 'text'; size: number; sha256: string; pages?: number; sheets?: string[]; truncated: boolean; chars: number }
 export type KnowledgeChunk = { sourceId: string; idx: number; text: string; tokensApprox: number }
 export type KnowledgeSource = z.infer<typeof sourceInput> & {
   id: string; rootId: string; customerId?: string; version: number;
   status: 'proposed' | 'approved' | 'rejected' | 'archived';
   createdBy: string; approvedBy?: string; updatedAt: string; chunks: KnowledgeChunk[];
   test?: { question: string; version: number; by: string; at: string; matched: boolean }
+  file?: KnowledgeFileMeta
+}
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+/** Keyword filter for the library list: every word must appear (accents ignored) in title, file name, ids or body. */
+export function matchesKnowledgeSearch(source: KnowledgeSource, query: string) {
+  const terms = fold(query).split(/\s+/).filter(Boolean)
+  if (!terms.length) return true
+  const hay = fold([source.title, source.fileName, source.file?.name, source.url, source.id, source.ownerId, source.body].filter(Boolean).join('\n'))
+  return terms.every(t => hay.includes(t))
 }
 export type KnowledgeScope = { customerId?: string; brandId?: string; agentId?: string }
 export type KnowledgeHit = KnowledgeChunk & { title: string; version: number; score: number }

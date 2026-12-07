@@ -5,3 +5,4 @@ export const saveKnowledgeSource: typeof S.saveKnowledgeSource = (...args) => rp
 export const testKnowledgeSource: typeof S.testKnowledgeSource = (...args) => rpc('knowledge', 'testKnowledgeSource', args)
 export const reviewKnowledgeSource: typeof S.reviewKnowledgeSource = (...args) => rpc('knowledge', 'reviewKnowledgeSource', args)
 export const testKnowledgeRetrieval: typeof S.testKnowledgeRetrieval = (...args) => rpc('knowledge', 'testKnowledgeRetrieval', args)
+export const importKnowledgeDocument: typeof S.importKnowledgeDocument = (...args) => rpc('knowledge', 'importKnowledgeDocument', args)

@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const m = vi.hoisted(() => ({ currentUser: vi.fn(), find: vi.fn(), findByID: vi.fn(), create: vi.fn(), update: vi.fn() }))
 vi.mock('@/workos/lib/app-auth', () => ({ appAuth: { currentUser: m.currentUser } }))
 vi.mock('@/workos/lib/payload', () => ({ getPayloadClient: async () => m }))
-import { listKnowledgeSources, reviewKnowledgeSource, saveKnowledgeSource, testKnowledgeSource } from './knowledge'
+import { importKnowledgeDocument, listKnowledgeSources, reviewKnowledgeSource, saveKnowledgeSource, testKnowledgeSource } from './knowledge'
 import type { KnowledgeSource } from '@/workos/lib/knowledge'
 let docs: KnowledgeSource[]
 beforeEach(() => {
@@ -39,4 +39,38 @@ it('rejects inactive users, memberships and binary PDFs', async () => {
   await expect(listKnowledgeSources()).rejects.toThrow('tài khoản khách hàng')
   m.currentUser.mockResolvedValue({ id: 'a', collection: 'users', role: 'customer', active: false })
   await expect(listKnowledgeSources()).rejects.toThrow('đăng nhập')
+})
+
+const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
+const upload = { scope: 'customer', ownerId: 'a', fileName: 'Bang-gia.md', dataBase64: b64('# Bảng giá\nLogo 2.000.000đ') }
+it('imports a document as a proposed file version with file details', async () => {
+  const r = await importKnowledgeDocument(upload)
+  expect(r.status).toBe('created')
+  expect(r.source).toMatchObject({ kind: 'file', status: 'proposed', version: 1, title: 'Bang-gia', fileName: 'Bang-gia.md', body: '# Bảng giá\nLogo 2.000.000đ', customerId: 'a' })
+  expect(r.source.file).toMatchObject({ name: 'Bang-gia.md', format: 'text', size: 30, truncated: false, chars: 26 })
+  expect(r.source.file!.sha256).toMatch(/^[0-9a-f]{64}$/)
+  expect(r.source.chunks.length).toBe(1)
+  expect(r.message).toContain('v1 chờ duyệt')
+})
+it('versions the same file name in the same scope and skips identical content', async () => {
+  const first = (await importKnowledgeDocument(upload)).source
+  const same = await importKnowledgeDocument({ ...upload, fileName: 'bang-gia.MD' })
+  expect(same.status).toBe('unchanged'); expect(same.message).toContain('không thay đổi'); expect(same.source.id).toBe(first.id)
+  expect(docs).toHaveLength(1)
+  const next = await importKnowledgeDocument({ ...upload, dataBase64: b64('# Bảng giá\nLogo 2.500.000đ') })
+  expect(next.source).toMatchObject({ status: 'proposed', version: 2, rootId: first.id, previousId: first.id })
+  m.findByID.mockImplementation(async ({ id }) => ({ id, role: 'customer', customer: 'a' }))
+  const brand = await importKnowledgeDocument({ ...upload, scope: 'brand', ownerId: 'kit1' })
+  expect(brand.source).toMatchObject({ version: 1, rootId: brand.source.id })
+  docs.find(d => d.id === next.source.id)!.status = 'rejected'
+  expect((await importKnowledgeDocument({ ...upload, dataBase64: b64('# Bảng giá\nLogo 2.500.000đ') })).source.version).toBe(3)
+})
+it('rejects oversize, unsupported, unreadable and foreign uploads', async () => {
+  await expect(importKnowledgeDocument({ ...upload, fileName: 'a.exe' })).rejects.toThrow('Chỉ nhận PDF')
+  await expect(importKnowledgeDocument({ ...upload, dataBase64: 'A'.repeat(12_000_000) })).rejects.toThrow('8 MB')
+  await expect(importKnowledgeDocument({ ...upload, fileName: 'a.pdf' })).rejects.toThrow('không phải PDF')
+  await expect(importKnowledgeDocument({ ...upload, dataBase64: '!!!' })).rejects.toThrow('chọn lại tệp')
+  await expect(importKnowledgeDocument({ ...upload, ownerId: 'b' })).rejects.toThrow()
+  await expect(importKnowledgeDocument({ ...upload, scope: 'studio', ownerId: 'studio' })).rejects.toThrow('Khách chỉ được')
+  expect(docs).toHaveLength(0)
 })
