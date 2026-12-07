@@ -1,4 +1,4 @@
-import { ResponsiveTable, TableCell } from '../../ui/ResponsiveTable'
+import { quoteStatus } from '../../lib/status'
 import { manualDepositEntries, secondaryName, vietnameseRole } from '../../lib/admin-presentation'
 import { jobHref } from '../../lib/job-detail'
 import { useState, type ReactNode } from 'react'
@@ -11,7 +11,7 @@ import { findService } from '../../lib/catalog'
 import { QUOTE_STATUS_HINT, QUOTE_STATUS_LABEL, effectiveQuoteStatus, quoteSearchText, type QuoteStatusLike } from '../../lib/quote-status'
 import { navigate } from '../../router'
 import { canStaff, useStore, type Quote } from '../../store'
-import { Btn, DetailLayout, Empty, ListToolbar, Modal, Page, PageHead, StatusDot, day, left, vnd, when } from '../../ui'
+import { Btn, DataTable, DetailLayout, Empty, EmptyState, FilterChips, ListToolbar, Modal, Page, PageHead, StatusBadge, StatusDot, controlClass, day, left, vnd, when, type DataColumn } from '../../ui'
 
 const fold = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 const FILTERS: { id: 'all' | QuoteStatusLike; label: string }[] = [
@@ -38,27 +38,21 @@ export default function AdminQuotes({ selected }: { selected?: string }) {
     .filter(x => filter === 'all' || effectiveQuoteStatus(x, now) === filter)
     .filter(x => !q.trim() || fold([quoteSearchText(x.code), x.brand, customer(x.customer)?.name, customer(x.customer)?.email, findService(x.service)?.name].filter(Boolean).join(' ')).includes(fold(q.trim())))
   const count = (id: 'all' | QuoteStatusLike) => id === 'all' ? db.quotes.length : db.quotes.filter(x => effectiveQuoteStatus(x, now) === id).length
+  const columns: DataColumn<(typeof rows)[number]>[] = [
+    { key: 'code', header: 'Mã', minWidth: 130, nowrap: true, render: x => <a href={adminQuoteHref(x.code)} className="font-mono font-medium text-accent hover:underline">{x.code}</a> },
+    { key: 'customer', header: 'Khách', minWidth: 170, render: x => customer(x.customer)?.name || 'Khách', secondary: x => secondaryName(customer(x.customer)?.name || 'Khách', x.brand) || null },
+    { key: 'service', header: 'Dịch vụ', minWidth: 150, render: x => vietnameseRole(x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service) },
+    { key: 'status', header: 'Trạng thái', minWidth: 150, render: x => <StatusBadge {...quoteStatus(effectiveQuoteStatus(x, now))} />, secondary: x => x.orderCode ? <a className="text-accent hover:underline" href={`#/admin/viec/${encodeURIComponent(x.orderCode)}`}>Đơn {x.orderCode}</a> : null },
+    { key: 'total', header: 'Tổng', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: x => vnd(x.price.total) },
+    { key: 'deposit', header: 'Cọc', align: 'end', nowrap: true, minWidth: 110, className: 'tabular-nums', render: x => vnd(x.price.depositAmount) },
+    { key: 'expiry', header: 'Hiệu lực', align: 'end', nowrap: true, minWidth: 130, className: 'text-xs text-ink-3', render: x => effectiveQuoteStatus(x, now) === 'sent' ? left(x.expiresAt - now) : `Hết hạn ${day(x.expiresAt)}` },
+  ]
   return <Page max={1280}>
     <PageHead title="Báo giá" sub={`${db.quotes.length} báo giá · ${count('sent')} đang chờ khách`} />
-    <ListToolbar search={<input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm báo giá" placeholder="Tìm mã BG-…, khách, thương hiệu…" className="min-h-11 px-2.5 border border-line rounded-r text-[13px] w-full" />}
-      filters={<div role="group" aria-label="Lọc trạng thái báo giá" className="flex gap-1 flex-wrap">{FILTERS.map(f => <Btn key={f.id} size="s" kind={filter === f.id ? 'primary' : 'plain'} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} · {count(f.id)}</Btn>)}</div>} />
-    {rows.length === 0 ? <Empty text={db.quotes.length ? 'Không có báo giá khớp bộ lọc.' : 'Chưa có báo giá.'} hint="Báo giá xuất hiện khi khách yêu cầu hoặc Studio gửi báo giá trong hội thoại." /> : <div className="overflow-x-auto">
-      <ResponsiveTable label="Báo giá">
-        <thead role="rowgroup"><tr role="row" className="text-left text-xs text-ink-3 border-b border-line [&>th]:font-normal [&>th]:py-2 [&>th]:pr-3"><th scope="col">Mã</th><th scope="col">Khách</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col" className="text-right">Tổng</th><th scope="col" className="text-right">Cọc</th><th scope="col" className="text-right">Hiệu lực</th></tr></thead>
-        <tbody role="rowgroup">{rows.map(x => {
-          const s = effectiveQuoteStatus(x, now)
-          return <tr role="row" key={x.code}>
-            <TableCell label="Mã"><a href={adminQuoteHref(x.code)} onClick={e => e.stopPropagation()} className="font-mono font-medium text-accent">{x.code}</a></TableCell>
-            <TableCell label="Khách">{customer(x.customer)?.name || 'Khách'}<span className="block text-xs text-ink-3">{secondaryName(customer(x.customer)?.name || 'Khách', x.brand)}</span></TableCell>
-            <TableCell label="Dịch vụ">{vietnameseRole(x.packageSnapshot?.name ?? findService(x.service)?.name ?? x.service)}</TableCell>
-            <TableCell label="Trạng thái"><StatusDot status={tone(s)}>{QUOTE_STATUS_LABEL[s]}</StatusDot>{x.orderCode && <span className="block text-xs text-ink-3">Đơn {x.orderCode}</span>}</TableCell>
-            <TableCell label="Tổng" className="text-right tabular-nums">{vnd(x.price.total)}</TableCell>
-            <TableCell label="Cọc" className="text-right tabular-nums">{vnd(x.price.depositAmount)}</TableCell>
-            <TableCell label="Hiệu lực" className="text-right text-xs text-ink-3">{s === 'sent' ? left(x.expiresAt - now) : day(x.expiresAt)}</TableCell>
-          </tr>
-        })}</tbody>
-      </ResponsiveTable>
-    </div>}
+    <ListToolbar search={<input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm báo giá" placeholder="Tìm mã BG-…, khách, thương hiệu…" className={controlClass} />}
+      filters={<FilterChips label="Lọc trạng thái báo giá" value={filter} onChange={setFilter} items={FILTERS.map(f => ({ id: f.id, label: f.label, count: count(f.id) }))} />} />
+    <DataTable label="Báo giá" columns={columns} rows={rows} rowKey={x => x.code}
+      empty={<EmptyState title={db.quotes.length ? 'Không có báo giá khớp bộ lọc.' : 'Chưa có báo giá.'} hint={db.quotes.length ? 'Bạn thử đổi bộ lọc trạng thái hoặc từ khóa.' : 'Báo giá xuất hiện khi khách yêu cầu hoặc Studio gửi báo giá trong hội thoại.'} />} />
   </Page>
 }
 
@@ -105,7 +99,7 @@ function QuotePanel({ quote: x }: { quote: Quote }) {
     ['Đơn hàng', order ? <a className="text-accent font-mono" href={`#/admin/viec/${order.code}`}>{order.code}</a> : 'Chưa tạo đơn (tạo khi khách chấp nhận và cọc)'],
     ['Lượt sửa miễn phí', String(x.includedRevisions)],
   ]
-  return <DetailLayout title={`Báo giá ${x.code}`} back={() => navigate('/admin/viec/bao-gia')} status={<StatusDot status={tone(s)}>{QUOTE_STATUS_LABEL[s]}</StatusDot>}>
+  return <DetailLayout title={`Báo giá ${x.code}`} back={() => navigate('/admin/viec/bao-gia')} status={<StatusBadge {...quoteStatus(s)} />}>
     <div className="grid grid-cols-[minmax(0,1fr)_320px] max-lg:grid-cols-1 gap-6">
       <div className="grid gap-5 content-start min-w-0">
         <section className="border border-line rounded-r2 p-4 grid gap-2"><h2 className="text-sm">Yêu cầu của khách</h2>

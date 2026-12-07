@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { addCouponCodes, deleteAdminProduct, listAdminProducts, saveAdminProduct, type AdminProduct, type ProductInput } from '@/workos/actions/resourceAdmin'
-import { Btn, Empty, FileInput, ListToolbar, Modal, Page, PageHead, SkRows, vnd } from '../../ui'
+import { Btn, DateInput, Empty, FileInput, ListToolbar, Modal, Page, PageHead, SkRows, vnd } from '../../ui'
 
 type Upload = { name: string; type: string; dataUrl: string }
 const typeLabel = { file: 'Tệp tải xuống', coupon: 'Coupon / mã ưu đãi', deal: 'Deal / liên kết' } as const
@@ -76,7 +76,7 @@ function Editor({ value, services, onClose, onSaved }: { value: ProductInput & {
         <L t="Mô tả chi tiết"><textarea rows={3} className={`${input} h-auto py-2 resize-none`} value={f.description} onChange={(e) => set({ description: e.target.value })} /></L>
         <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-3">
           <L t="Thẻ (cách nhau bằng dấu phẩy)"><input className={input} value={f.tags.join(', ')} onChange={(e) => set({ tags: e.target.value.split(',').map((s) => s.trim()) })} /></L>
-          <L t="Hết hạn (tuỳ chọn)"><input type="date" className={input} value={(f.validUntil ?? '').slice(0, 10)} onChange={(e) => set({ validUntil: e.target.value })} /></L>
+          <L t="Hết hạn (tuỳ chọn)"><DateInput aria-label="Hết hạn (tuỳ chọn)" value={(f.validUntil ?? '').slice(0, 10)} onChange={(e) => set({ validUntil: e.target.value })} /></L>
         </div>
         <L t="Ảnh bìa">
           <div className="flex items-center gap-3">{(cover?.dataUrl || f.coverUrl) && <img src={cover?.dataUrl || f.coverUrl} alt="" className="size-14 rounded-r object-cover border border-line" />}<FileInput accept="image/*" onChange={async (e) => { const x = e.target.files?.[0]; if (x) setCover(await read(x)) }} className="text-[13px]" /></div>

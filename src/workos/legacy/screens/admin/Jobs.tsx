@@ -2,11 +2,10 @@ import { SlaBadge, WorkloadPanel, useProductionPlanning } from '../../components
 import type { ProductionOrder } from '@/workos/lib/production-planning'
 import { ReviewRoundSummary } from '../../components/ReviewRoundPanel'
 import { useEffect, useState } from 'react'
-import { ListToolbar } from '../../components/ListToolbar'
 import { findService, personas } from '../../lib/catalog'
 import { navigate } from '../../router'
 import { adminLabel, customerName, useStore, type Order } from '../../store'
-import { Avatar, Btn, Icon, Page, PageHead, day, left, vnd } from '../../ui'
+import { Avatar, Btn, FilterChips, Icon, ListToolbar, Page, PageHead, day, left, vnd } from '../../ui'
 import { JOB_STAGE_LABELS } from '../../lib/job-machine'
 
 const COLS: { name: string; note: string; states: string[]; tone: string }[] = [
@@ -64,11 +63,10 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
         <div className="p-4 grid gap-1 bg-white"><dt className="text-xs text-ink-3">Giá trị đang chạy</dt><dd className="text-2xl font-medium tabular-nums">{vnd(active.filter((o) => !['accepted', 'completed'].includes(o.job)).reduce((sum, o) => sum + o.price.total, 0))}</dd><dd className="text-xs text-ink-3">tổng giá trị đơn chưa hoàn tất</dd></div>
       </dl>
       <WorkloadPanel state={planning} />
-      <ListToolbar filters={filters} value={filter} onChange={setFilter}>
+      <ListToolbar filters={<div className="flex items-center gap-2 flex-wrap"><FilterChips label="Lọc bảng việc" items={filters} value={filter} onChange={setFilter} />
         <select aria-label="Dịch vụ" value={service} onChange={e => setService(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi dịch vụ</option>{serviceOptions.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select>
         <select aria-label="Người phụ trách" value={assignee} onChange={e => setAssignee(e.target.value)} className="h-10 border border-line rounded-r bg-white px-2 text-sm"><option value="all">Mọi người phụ trách</option><option value="unassigned">Chưa phân công</option>{db.staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        <span className="text-xs text-ink-3">{orders.length} việc</span>
-      </ListToolbar>
+        <span className="text-xs text-ink-3">{orders.length} việc</span></div>} />
       {view === 'board' ? (
         <div className="grid gap-4">
           <div className="grid grid-cols-5 max-xl:grid-cols-none max-xl:grid-flow-col max-xl:auto-cols-64 gap-3 overflow-x-auto pb-3 items-start">

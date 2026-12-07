@@ -33,7 +33,7 @@ export default function ModuleAgentConsole({ id }: { id?: string }) {
       <div className="md:hidden flex gap-1 overflow-x-auto p-2 border-b border-line no-scrollbar">{data?.portal === 'staff' && <a href="#/admin/trung-tam-agent" className="whitespace-nowrap text-[13px] px-2.5 min-h-9 inline-flex items-center text-ink-3">← Studio</a>}{data?.agents.map(x => <a key={x.id} href={`#/agent/${x.id}`} className={`whitespace-nowrap text-[13px] px-2.5 min-h-9 inline-flex items-center rounded-r ${x.id === a?.id ? 'bg-ink text-white' : 'text-ink-2'}`}>{x.name}</a>)}</div>
       <div className="max-w-[1000px] mx-auto px-6 max-md:px-4 py-6 grid gap-5">
         <div className="flex justify-end gap-2"><ProfileMenu /><Btn onClick={async () => { await logoutAppUser(); logout(); navigate('/agent/dang-nhap') }}>Đăng xuất</Btn></div>
-        <ModuleState error={error} busy={busy} loading={!data} />
+        <ModuleState error={error} busy={busy} loading={!data} onRetry={() => void reload().catch(() => undefined)} />
         {data && !a && <p className="text-[13px] text-ink-3">Chưa có agent. Thêm agent ở mục Runtime & agent.</p>}
         {a && <>
           <div className="flex items-start gap-3"><div className="flex-1 min-w-0"><h1 className="text-xl">{a.name}</h1><p className="text-[13px] text-ink-3">{[a.role, purpose[a.purpose]].filter(Boolean).join(' · ')}</p></div><RefreshModules reload={reload} /></div>

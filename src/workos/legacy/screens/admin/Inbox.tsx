@@ -231,7 +231,7 @@ function QuoteComposer({ threadId, onClose }: { threadId: string; onClose: () =>
         <div className="bg-side rounded-r2 p-3"><QuoteLines price={p} compact /></div>
         <p className="text-xs text-ink-3">Giá tính từ engine theo bảng giá hiện hành — không sửa tay được.</p>
       </div>
-      {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
+      {error && <p role="alert" className="text-danger-ink text-sm">{error}</p>}
       <div className="flex gap-2 justify-end"><Btn disabled={busy || uploading} onClick={onClose}>Hủy</Btn><Btn kind="primary" disabled={busy || uploading || (!svc.briefForm && style.trim().length < 3)} onClick={async () => {
         const nextErrors = svc.briefForm ? validateBrief(svc.briefForm, answers) : {}
         setErrors(nextErrors); setError('')

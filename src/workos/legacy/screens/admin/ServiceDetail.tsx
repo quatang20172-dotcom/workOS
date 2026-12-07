@@ -74,7 +74,7 @@ export default function ServiceDetail({ row, tab = 'gia', backTab = 'dich-vu' }:
           <div><Btn disabled={f.options.length >= 30} onClick={() => { setF({ ...f, options: [...f.options, { code: `opt-${crypto.randomUUID().slice(0, 8)}`, label: '', price: 0 }] }); setSaved(false) }}><Icon name="plus" />Thêm tùy chọn</Btn></div>
         </div>}
         <p className="text-xs text-ink-3">{pack ? `Cọc gói SME: ${pack.depositPct}%` : `Cọc theo cài đặt chung: ${db.settings.depositPct}% (đơn dưới ${vnd(db.settings.smallOrder)} trả 100%)`}</p>
-        {reason && <p role="alert" className="text-[13px] text-red-600">{reason}</p>}
+        {reason && <p role="alert" className="text-[13px] text-danger-ink">{reason}</p>}
       </fieldset>
       <div hidden={currentTab !== 'brief'}><BriefFormBuilder code={row.code} initial={brief} onSaved={syncApp} /></div>
       {currentTab === 'xem-truoc' && <div className="grid gap-5">

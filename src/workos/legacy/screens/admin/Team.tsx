@@ -42,7 +42,7 @@ export default function Team() {
         {db.staff.map((m) => (
           <li key={m.id} className="flex items-center gap-3 p-4 max-md:flex-wrap">
             <span className="size-8 rounded-full bg-hover grid place-items-center text-xs font-medium">{m.name.slice(0, 2).toUpperCase()}</span>
-            <div className="flex-1 min-w-0"><p className="text-[13px] font-medium">{m.name} {!m.active && <span className="text-xs text-red-600">· đã khóa</span>}</p><p className="text-xs text-ink-3">{m.email} · tham gia {when(m.createdAt)}</p></div>
+            <div className="flex-1 min-w-0"><p className="text-[13px] font-medium">{m.name} {!m.active && <span className="text-xs text-danger-ink">· đã khóa</span>}</p><p className="text-xs text-ink-3">{m.email} · tham gia {when(m.createdAt)}</p></div>
             <span className={`text-xs rounded px-2 py-0.5 ${m.role === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}><span className="sr-only">Vai trò: </span>{ROLE_LABELS[m.role]}<span className="sr-only">,</span></span>
             <span className="text-xs text-ink-3 w-44">{m.skills.map((s) => CATALOG.find((c) => c.code === s)?.short).join(', ')}{m.skills.length > 0 && <span className="sr-only">,</span>}</span>
             <span className="text-xs w-24 text-right">{permissionsFor(m.role, m.permissions).length} quyền<span className="sr-only">,</span></span>

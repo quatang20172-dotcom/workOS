@@ -3,7 +3,7 @@ import { OwnerInvoices } from '../components/BillingPanel'
 import { acceptSalesTerms, removeSalesKnowledge, replySalesHelp, salesChat, saveSalesKnowledge, sendSalesTerms, startSalesWorkspace, submitSalesHelp, testSalesKnowledge, updateSalesLead, updateSalesWorkspace, inviteShopStaff, setShopStaff, type Knowledge, type SalesWorkspace } from '@/workos/actions/modules'
 import { knowledgeKinds, knowledgeVersion, salesReady } from '@/workos/lib/modules'
 import { moduleArea, moduleField, ModuleState, RefreshModules, useModules } from '../components/ModuleWorkspace'
-import { Btn, Empty, Icon, Modal, Page, PageHead, Tabs, vnd } from '../ui'
+import { Btn, Empty, EmptyState, Icon, Modal, Page, PageHead, Tabs, vnd } from '../ui'
 import { navigate } from '../router'
 
 const kinds = { profile: 'Doanh nghiệp', product: 'Sản phẩm', faq: 'Câu hỏi thường gặp', scenario: 'Tình huống', limit: 'Giới hạn' }
@@ -28,15 +28,15 @@ export default function ModuleSales({ staff = false, customer }: { staff?: boole
   useEffect(() => { if (a) setSettings({ name: a.name, tone: a.tone, webEnabled: a.webEnabled }) }, [a?.name, a?.tone, a?.webEnabled])
   if (staff && !customer) return <Page max={1280}>
     <PageHead title="Trợ lý bán hàng của khách" sub={`${data?.sales.length ?? 0} khách hàng đã đăng ký`} end={<RefreshModules reload={reload} />} />
-    <ModuleState error={error} busy={busy} loading={!data} />
-    <ul className="divide-y divide-line border-y border-line">{data?.sales.map(s => <li key={s.id}><a href={`#/admin/agent-khach/${s.customer}`} className="py-4 flex gap-4 flex-wrap items-center"><div className="flex-1 min-w-0"><h2 className="text-sm">{s.name}</h2><p className="text-xs text-ink-3">{status[s.status]} · {s.knowledge.filter(k => k.status === 'approved').length} kiến thức đã duyệt · {s.help.filter(h => !h.reply).length} yêu cầu hỗ trợ</p></div><span className="text-[13px] font-mono">{s.conversations} hội thoại · {s.leads.length} lead</span><span className="text-[13px]">{s.terms ? `${vnd(s.terms.monthly)}/tháng · ${s.terms.acceptedAt ? 'đã chấp nhận' : 'chờ chấp nhận'}` : 'Chưa có điều khoản'}</span><Icon name="arrow" /></a></li>)}</ul>
-    {data?.sales.length === 0 && <Empty text="Chưa có khách đăng ký agent bán hàng." cta={<a className="inline-flex items-center min-h-11 text-accent" href={staff ? "#/admin/khach-hang/tro-ly-ban-hang" : "#/app/chat"}>{staff ? "Xem danh sách khách" : "Mở Trợ lý"}</a>} />}
+    <ModuleState error={error} busy={busy} loading={!data} onRetry={() => void reload().catch(() => undefined)} />
+    {!!data?.sales.length && <ul className="divide-y divide-line border-y border-line">{data.sales.map(s => <li key={s.id}><a href={`#/admin/agent-khach/${s.customer}`} className="py-4 flex gap-4 flex-wrap items-center"><div className="flex-1 min-w-0"><h2 className="text-sm">{s.name}</h2><p className="text-xs text-ink-3">{status[s.status]} · {s.knowledge.filter(k => k.status === 'approved').length} kiến thức đã duyệt · {s.help.filter(h => !h.reply).length} yêu cầu hỗ trợ</p></div><span className="text-[13px] font-mono">{s.conversations} hội thoại · {s.leads.length} lead</span><span className="text-[13px]">{s.terms ? `${vnd(s.terms.monthly)}/tháng · ${s.terms.acceptedAt ? 'đã chấp nhận' : 'chờ chấp nhận'}` : 'Chưa có điều khoản'}</span><Icon name="arrow" /></a></li>)}</ul>}
+    {data?.sales.length === 0 && <EmptyState title="Chưa có khách nào dùng Trợ lý bán hàng." hint="Trợ lý bán hàng là chatbot trả lời khách mua hàng thay cho shop của khách hàng. Khách tự bật trong cổng khách hàng (mục Trợ lý); khi đó shop sẽ hiện ở đây kèm số hội thoại, khách quan tâm và yêu cầu hỗ trợ." action={<a className="inline-flex items-center min-h-11 text-accent" href="#/admin/khach-hang/danh-sach">Xem danh sách khách hàng</a>} />}
   </Page>
   const saveSettings = (state: SalesWorkspace['status'] = a?.status ?? 'setup') => updateSalesWorkspace({ ...settings, status: state })
   const lead = a?.leads.find(l => l.id === selectedLead)
   return <Page max={1180}>
     <PageHead title={a?.name ?? 'Trợ lý bán hàng cho shop'} sub={a ? `${status[a.status]} · ${a.conversations} hội thoại` : undefined} back={staff ? () => navigate('/admin/agent-khach') : undefined} end={<RefreshModules reload={reload} />} />
-    <ModuleState error={error} busy={busy} loading={!data} />
+    <ModuleState error={error} busy={busy} loading={!data} onRetry={() => void reload().catch(() => undefined)} />
     {!a ? <Empty text={staff ? 'Không tìm thấy agent.' : 'Chưa có Trợ lý bán hàng cho shop.'} cta={staff ? <a href="#/admin/agent-khach" className="inline-flex items-center min-h-11 text-accent">Xem danh sách khách</a> : <Btn kind="primary" disabled={busy} onClick={() => void perform(startSalesWorkspace)}>Bắt đầu thiết lập</Btn>} /> : <>
       <Tabs value={tab} onChange={setTab} items={[
         { id: 'overview', label: 'Tổng quan & kênh' }, { id: 'knowledge', label: `Kiến thức (${a.knowledge.length})` },

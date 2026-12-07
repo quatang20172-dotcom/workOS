@@ -44,7 +44,7 @@ export function BriefFields({ form, answers, onChange, errors = {}, customer, ki
                 if (field.type === 'number' && e.target.value === '') { const next = { ...answers }; delete next[field.key]; onChange(next) }
                 else set(field.key, field.type === 'number' ? Number(e.target.value) : e.target.value)
               }} />}
-      {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="text-sm text-danger-ink">{error}</p>}
     </div>
   })}</div>
 }

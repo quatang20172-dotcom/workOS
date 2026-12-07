@@ -29,7 +29,7 @@ export default function SpecialistHome() {
       <PageHead title={`Chào ${me?.name ?? 'bạn'}`} sub={items.length ? `${items.length} việc cần bạn · ${late ? `${late} việc quá hạn SLA` : 'chưa có việc quá hạn'}` : 'Hàng việc trống — agent đang tự chạy.'} end={<Btn onClick={() => navigate('/admin/trung-tam-agent')}><Icon name="spark" size={14} /> Xem agent đang làm gì</Btn>} />
       <dl className="grid grid-cols-3 border border-line rounded-r2 divide-x divide-line [&>div]:p-4">
         <div><dt className="text-xs text-ink-3">Cần xử lý</dt><dd className="text-2xl font-medium tabular-nums">{items.length}</dd></div>
-        <div><dt className="text-xs text-ink-3">Quá hạn SLA</dt><dd className={`text-2xl font-medium tabular-nums ${late ? 'text-red-600' : ''}`}>{late}</dd></div>
+        <div><dt className="text-xs text-ink-3">Quá hạn SLA</dt><dd className={`text-2xl font-medium tabular-nums ${late ? 'text-danger-ink' : ''}`}>{late}</dd></div>
         <div><dt className="text-xs text-ink-3">Bạn đã xử lý hôm nay</dt><dd className="text-2xl font-medium tabular-nums">{doneToday}</dd></div>
       </dl>
       <section className="grid gap-2">
@@ -40,7 +40,7 @@ export default function SpecialistHome() {
               <li key={i.k} className="flex items-center gap-3 px-4 py-3 max-sm:flex-wrap">
                 <span className={`text-xs w-32 shrink-0 ${i.kind.startsWith('Khách') ? 'text-accent font-medium' : 'text-ink-3'}`}>{i.kind}</span>
                 <div className="flex-1 min-w-0"><p className="text-[13px] font-medium truncate">{i.title}</p><p className="text-xs text-ink-3 truncate">{i.sub}</p></div>
-                <span className={`font-mono text-xs w-24 text-right ${i.due < now ? 'text-red-600' : 'text-ink-3'}`}>{i.due < now ? 'quá hạn' : left(i.due - now)}</span>
+                <span className={`font-mono text-xs w-24 text-right ${i.due < now ? 'text-danger-ink' : 'text-ink-3'}`}>{i.due < now ? 'quá hạn' : left(i.due - now)}</span>
                 <Btn size="s" kind="primary" onClick={() => navigate(i.href)}>{i.cta}</Btn>
               </li>
             ))}

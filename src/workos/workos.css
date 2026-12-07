@@ -16,6 +16,32 @@
   --color-ok: #16a34a;
   --color-warn: #d97706;
   --color-idle: #a3a3a3;
+  /*
+   * Design tokens (internal UI, Phase 1). Use these instead of raw Tailwind palette colours.
+   * Status tones: ok (done/paid), warn (waiting/at risk), danger (failed/late/destructive),
+   * info (informational), accent (in progress), idle (queued/neutral).
+   *   text-*        strong colour for icons, dots and large text
+   *   text-*-ink    AA-contrast colour for small text on white
+   *   bg-*-soft     tinted background for badges, callouts and danger zones
+   * Text sizes: text-2xs 11px (meta only), text-xs 12px, text-ui 13px (default UI text),
+   *   text-sm 14px, text-base 16px, text-xl 20px (page title, one H1 per page), text-2xl 24px (KPI values).
+   * Spacing rhythm: page gap 24px (gap-6), card padding 16px (p-4), table/list row 12px (py-3).
+   */
+  --color-ok-ink: #15803d;
+  --color-ok-soft: #f0fdf4;
+  --color-warn-ink: #b45309;
+  --color-warn-soft: #fffbeb;
+  --color-danger: #dc2626;
+  --color-danger-ink: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-info: #2563eb;
+  --color-info-ink: #1d4ed8;
+  --color-info-soft: #eff6ff;
+  --color-accent-soft: #eeeefd;
+  --text-2xs: 11px;
+  --text-2xs--line-height: 1rem;
+  --text-ui: 13px;
+  --text-ui--line-height: 1.25rem;
   --color-studio-dark: #11120f;
   --color-studio-paper: #f4f0e8;
   --color-studio-muted: #aaa9a3;
@@ -238,8 +264,11 @@
 .ui1-portal-summary::marker { content: ''; }
 .ui1-portal-summary::-webkit-details-marker { display: none; }
 .ui1-cell-label { display: none; }
-.ui1-table :where(th, td) { padding: 0.75rem; }
-.ui1-table th { text-align: start; font-weight: 400; color: var(--color-ink-3); }
+.ui1-table :where(th, td) { padding: 0.75rem; vertical-align: top; }
+.ui1-table th { text-align: start; font-weight: 400; color: var(--color-ink-3); white-space: nowrap; }
+/* DataTable: header labels for narrow screens come from data-label (no duplicated text nodes on desktop). */
+.ui-data-table th[data-align='end'], .ui-data-table td[data-align='end'] { text-align: end; }
+.ui-data-table td[data-nowrap] { white-space: nowrap; }
 .ui1-table tr { border-bottom: 1px solid var(--color-line); }
 .ui1-table tbody tr:hover { background: var(--color-side); }
 @media (width < 40rem) {
@@ -259,6 +288,9 @@
     gap: 0.75rem; padding: 0; min-width: 0; text-align: start;
   }
   .ui1-cell-label { display: block; color: var(--color-ink-3); font-size: 12px; font-family: var(--font-sans); }
+  .ui-data-table td[data-label]::before { content: attr(data-label); color: var(--color-ink-3); font-size: 12px; font-family: var(--font-sans); }
+  .ui-data-table td[data-align='end'] { text-align: start; }
+  .ui-data-table td[data-nowrap] { white-space: normal; }
 }
 
 /* Status dots retain their tokens; small status text needs stronger contrast on white. */

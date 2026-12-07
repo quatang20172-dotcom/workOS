@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { BillingPanel } from '@/workos/legacy/components/BillingPanel'
@@ -28,6 +28,8 @@ vi.mock('@/workos/legacy/ui', () => ({
   Btn: ({ children, onClick, disabled }: { children: ReactNode; onClick?: () => void; disabled?: boolean }) => <button onClick={onClick} disabled={disabled}>{children}</button>,
   Page: ({ children }: { children: ReactNode }) => <div>{children}</div>, PageHead: () => null, Empty: () => null, Icon: () => null, StatRow: () => null,
   vnd: (n: number) => String(n), day: () => '', when: () => '',
+  ConfirmDialog: ({ title, children, confirmLabel, acknowledge, onConfirm, onClose }: { title: ReactNode; children?: ReactNode; confirmLabel: string; acknowledge?: string; onConfirm: () => void; onClose: () => void }) =>
+    <div role="dialog" aria-label={String(title)}>{children}{acknowledge && <label><input type="checkbox" />{acknowledge}</label>}<button onClick={onClose}>Hủy</button><button onClick={onConfirm}>{confirmLabel}</button></div>,
 }))
 
 beforeEach(() => {
@@ -42,6 +44,14 @@ beforeEach(() => {
   mocks.close.mockResolvedValue({ period: '2026-10', runs: 3, tokens: 1500, estimatedCredits: 0.2, confirmedCredits: 0.1, unknownRuns: 1 })
 })
 afterEach(() => { cleanup(); delete window.__lovableEvents })
+
+/** Month close is irreversible: open the confirmation, acknowledge the consequence, confirm. */
+function confirmMonthClose() {
+  fireEvent.click(screen.getByRole('button', { name: /^Chốt tháng/ }))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.click(within(dialog).getByRole('checkbox'))
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Chốt tháng/ }))
+}
 
 describe('workflow success analytics', () => {
   it('records a successful credit deposit, without payment or customer identifiers', async () => {
@@ -75,7 +85,7 @@ describe('workflow success analytics', () => {
   it('records closing with separate estimated and confirmed credit totals', async () => {
     render(<BillingPanel canManage />)
     await screen.findByRole('button', { name: 'Lập hóa đơn' })
-    fireEvent.click(screen.getByRole('button', { name: /^Chốt tháng/ }))
+    confirmMonthClose()
     await waitFor(() => expect(mocks.track).toHaveBeenCalledExactlyOnceWith('project.agent_credit_closed', { period: '2026-10', runs: 3, estimated_credits: 0.2, confirmed_credits: 0.1, unknown_runs: 1 }))
   })
   it.each(['issue', 'paid', 'close'] as const)('does not record a failed %s action', async action => {
@@ -83,7 +93,8 @@ describe('workflow success analytics', () => {
     render(<BillingPanel canManage />)
     await screen.findByRole('button', { name: 'Lập hóa đơn' })
     if (action === 'paid') fireEvent.change(screen.getByRole('textbox', { name: 'Mã chứng từ' }), { target: { value: 'PRIVATE-RECEIPT' } })
-    fireEvent.click(screen.getByRole('button', { name: action === 'issue' ? 'Lập hóa đơn' : action === 'paid' ? 'Ghi nhận đã thu' : /^Chốt tháng/ }))
+    if (action === 'close') confirmMonthClose()
+    else fireEvent.click(screen.getByRole('button', { name: action === 'issue' ? 'Lập hóa đơn' : 'Ghi nhận đã thu' }))
     await screen.findByRole('alert')
     expect(mocks.track).not.toHaveBeenCalled()
   })

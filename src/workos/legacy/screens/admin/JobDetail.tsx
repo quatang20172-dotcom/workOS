@@ -20,8 +20,12 @@ import { canTransition } from '../../lib/job-machine'
 import { JOB_TABS, jobHref, resolveJobTab } from '../../lib/job-detail'
 import { printOrderReceipt } from '../../lib/receipt'
 import { navigate } from '../../router'
-import { adminLabel, canStaff, customerName, stepIndex, STEPS, useStore, type Order } from '../../store'
-import { Btn, Icon, Modal, Page, PageHead, day, vnd, when } from '../../ui'
+import { canStaff, customerName, stepIndex, STEPS, useStore, type Order } from '../../store'
+import { Btn, ConfirmDialog, Icon, Page, PageHead, StatusBadge, Tabs, day, vnd, when } from '../../ui'
+import { orderStatus } from '../../lib/status'
+
+/** STEPS is customer wording; staff read who acts at each step. */
+const staffStepLabel = (label: string) => label === 'Bạn duyệt' ? 'Khách duyệt' : label
 
 export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
   const { db, hold, resume, cancelOrder, grantRevision, extendDue, syncApp } = useStore()
@@ -51,16 +55,14 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
   return (
     <Page max={1100}>
       <a href={canReadWork ? "#/admin/viec/bang-viec" : "#/admin/viec/don-hang"} className="text-sm text-accent">← {canReadWork ? "Bảng việc" : "Đơn & thanh toán"}</a>
-      <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={`Trạng thái: ${o.status === 'awaiting_deposit' ? 'Chờ cọc' : o.status === 'canceled' ? 'Đã hủy' : adminLabel(o.job)}`} />
+      <PageHead title={`${o.code} · ${vietnameseRole(svc.name)} · ${o.brand}`} sub={<span className="inline-flex items-center gap-2 flex-wrap">Trạng thái: <StatusBadge {...orderStatus(o)} /></span>} />
       {canReadWork || canStaff(db, 'orders.read') ? <OrderAcceptances key={o.code} code={o.code} staff /> : null}
-      <nav aria-label="Chi tiết việc" className="flex gap-2 overflow-x-auto border-b border-line pb-2">
-        {tabs.map(t => <a key={t.slug} href={jobHref(o.code, t.slug)} aria-current={current === t.slug ? 'page' : undefined} className={`px-3 py-2 whitespace-nowrap rounded-r text-sm ${current === t.slug ? 'bg-hover font-medium' : 'text-ink-2'}`}>{t.label}</a>)}
-      </nav>
+      <Tabs label="Chi tiết việc" value={current} items={tabs.map(t => ({ id: t.slug, label: t.label, href: jobHref(o.code, t.slug) }))} />
       <section aria-label={tabs.find(t => t.slug === current)?.label} className="grid gap-3 min-w-0 content-start">
         {current === 'tong-quan' && <>
           {canReadWork && <WorkflowTimeline key={'workflow:' + o.code} code={o.code} />}
           {canReadWork && <ProductionAssignment key={o.code} code={o.code} onSaved={syncApp} />}
-          <ol aria-label="Tiến độ việc" className="flex gap-3 overflow-x-auto text-xs">{STEPS.map((label, i) => <li key={label} aria-current={o.status !== 'canceled' && stepIndex(o) === i ? 'step' : undefined} className={`p-2 whitespace-nowrap rounded-r ${o.status !== 'canceled' && i <= stepIndex(o) ? 'bg-accent/10 text-accent' : 'bg-side text-ink-3'}`}>{i + 1}. {label}</li>)}</ol>
+          <ol aria-label="Tiến độ việc" className="flex gap-3 overflow-x-auto text-xs">{STEPS.map((label, i) => <li key={label} aria-current={o.status !== 'canceled' && stepIndex(o) === i ? 'step' : undefined} className={`p-2 whitespace-nowrap rounded-r ${o.status !== 'canceled' && i <= stepIndex(o) ? 'bg-accent-soft text-accent-ink' : 'bg-side text-ink-3'} ${o.status !== 'canceled' && stepIndex(o) === i ? 'font-medium ring-1 ring-accent' : ''}`}>{i + 1}. {staffStepLabel(label)}</li>)}</ol>
           <dl className="grid grid-cols-2 max-sm:grid-cols-1 gap-3 text-sm">
             {[
               ['Khách', customerName(db, o.customer)], ['Người phụ trách', reviewer?.name ?? 'Chưa phân công'],
@@ -80,7 +82,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
             {canStaff(db, 'work.cancel') && <Btn disabled={updating} onClick={() => mutate({ type: 'grant-revision' }, () => grantRevision(o.code))}>Tặng 1 lượt sửa</Btn>}
             {canStaff(db, 'work.manage') && <Btn disabled={updating} onClick={() => mutate({ type: 'extend', days: 1 }, () => extendDue(o.code, 1))}>Gia hạn +1 ngày</Btn>}
           </div></section>}
-          {canCancel && canStaff(db, 'work.cancel') && o.status !== 'canceled' && <section aria-label="Nguy hiểm" className="flex items-center justify-between gap-2 border border-red-200 rounded-r p-3"><h3 className="text-sm text-red-700">Nguy hiểm: Hủy việc</h3><Btn className="!border-red-300 text-red-700" onClick={() => setCancel(true)}>Hủy việc</Btn></section>}
+          {canCancel && canStaff(db, 'work.cancel') && o.status !== 'canceled' && <section aria-label="Nguy hiểm" className="flex items-center justify-between gap-2 border border-danger/30 bg-danger-soft rounded-r p-3"><div><h3 className="text-sm text-danger-ink">Hủy việc</h3><p className="text-xs text-ink-3">Không hoàn tác được. Khách được thông báo đơn đã hủy.</p></div><Btn kind="danger" onClick={() => setCancel(true)}>Hủy việc…</Btn></section>}
           {updateError && <p role="alert" className="text-xs text-warn">{updateError}</p>}
           {o.input && <section className="border border-line rounded-r p-3 text-sm"><h3>Hỏi/đáp khách hàng</h3><p>{o.input.q}</p><p className="text-ink-2">{o.input.a ?? 'Chưa có câu trả lời.'}</p></section>}
           {canStaff(db, 'work.manage') && <OrderExecutionPanel key={o.code} o={o} />}
@@ -105,18 +107,19 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
         </section>}
       </section>
       {cancel && (
-        <Modal title={`Hủy ${o.code}?`} onClose={() => setCancel(false)}>
-          <p className="text-[13px] text-ink-2">{o.paid > 0 ? `Khách đã trả ${vnd(o.paid)} — cần ghi nhận hoàn tiền thủ công qua cổng thanh toán.` : 'Đơn chưa có thanh toán.'}</p>
-          {cancelError && <p role="alert" className="text-xs text-warn">{cancelError}</p>}
-          <div className="flex gap-2 justify-end"><Btn onClick={() => setCancel(false)} disabled={canceling}>Giữ lại</Btn><Btn kind="primary" disabled={canceling} onClick={() => startCanceling(async () => {
+        <ConfirmDialog danger title={`Hủy việc ${o.code}?`} confirmLabel="Hủy việc" cancelLabel="Giữ lại" busy={canceling} error={cancelError || undefined}
+          acknowledge="Tôi hiểu việc hủy không hoàn tác được."
+          onClose={() => setCancel(false)}
+          onConfirm={() => startCanceling(async () => {
             setCancelError('')
             const result = await cancelManagedOrder(o.code)
             if (!result.ok) { setCancelError(result.error); return }
             cancelOrder(o.code, 'Studio hủy việc', 'owner')
             await syncApp()
             setCancel(false)
-          })}>{canceling ? 'Đang hủy…' : 'Hủy việc'}</Btn></div>
-        </Modal>
+          })}>
+          <p>{o.paid > 0 ? `Khách đã trả ${vnd(o.paid)} — cần ghi nhận hoàn tiền thủ công qua cổng thanh toán.` : 'Đơn chưa có thanh toán.'}</p>
+        </ConfirmDialog>
       )}
     </Page>
   )

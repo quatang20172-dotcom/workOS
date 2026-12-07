@@ -51,6 +51,6 @@ export default function BriefFormBuilder({ code, initial, onSaved }: { code: str
       } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được form.') }
       finally { inFlight.current = false; setBusy(false) }
     })() }} />
-    {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}{message && <p role="status" className="text-sm">{message}</p>}
+    {error && <p role="alert" className="text-danger-ink text-sm">{error}</p>}{message && <p role="status" className="text-sm">{message}</p>}
   </div>
 }

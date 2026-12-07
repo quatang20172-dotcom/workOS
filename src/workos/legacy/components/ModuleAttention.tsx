@@ -15,7 +15,7 @@ export default function ModuleAttention() {
   ]
   return <><PendingWork /><section className="grid gap-3 border-y border-line py-4">
     <div className="flex gap-2 items-center flex-wrap"><h2 className="text-sm flex-1">Đối tác & kết nối ({items.length})</h2><RefreshModules reload={reload} /></div>
-    <ModuleState error={error} busy={busy} loading={!data} />
+    <ModuleState error={error} busy={busy} loading={!data} onRetry={() => void reload().catch(() => undefined)} />
     {items.length > 4 && <input aria-label="Tìm việc cần xử lý" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Tìm việc cần xử lý…" className="w-full h-10 border border-line rounded-r px-3 text-[13px] bg-background" />}
     <ul className="divide-y divide-line">{items.filter(i => i.text.toLowerCase().includes(filter.toLowerCase())).map(i => <li key={i.id}><a href={i.href} className="flex items-center gap-3 py-3 text-[13px]"><Icon name="clock" className="text-warn" /><span className="flex-1 break-words min-w-0">{i.text}</span><Icon name="arrow" /></a></li>)}</ul>
     {data && !items.length && <Empty text="Không có việc đối tác hoặc agent cần xử lý." hint="Các mục sẽ xuất hiện khi có yêu cầu mới từ đối tác hoặc agent." />}

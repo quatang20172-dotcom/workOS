@@ -2,6 +2,17 @@ import { useDialogFocus } from './lib/use-dialog-focus'
 import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { personas } from './lib/catalog'
 import type { Tone } from './store'
+import { Button, type ButtonVariant } from './ui/Button'
+import { StatusBadge } from './ui/StatusBadge'
+import { legacyTone } from './lib/status'
+
+export { Button, IconBtn, buttonClass, type ButtonVariant } from './ui/Button'
+export { StatusBadge } from './ui/StatusBadge'
+export { FilterChips, type FilterChip } from './ui/FilterChips'
+export { Field, Input, Select, Textarea, DateInput, controlClass, formatDateVi } from './ui/Field'
+export { DataTable, type DataColumn } from './ui/DataTable'
+export { AsyncState, LoadingState, EmptyState, ErrorState, useLoadTimeout, LOAD_TIMEOUT_MS } from './ui/AsyncState'
+export { ConfirmDialog } from './ui/ConfirmDialog'
 
 const paths: Record<string, ReactNode> = {
   search: <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>,
@@ -44,24 +55,15 @@ export function Icon({ name, size = 16, className = '' }: { name: keyof typeof p
   )
 }
 
-export function Btn({ kind = 'ghost', size = 'm', className = '', ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'ghost' | 'plain'; size?: 's' | 'm' | 'l' }) {
-  const k = {
-    primary: 'bg-accent text-white hover:bg-accent-ink',
-    ghost: 'bg-white border-line text-ink hover:bg-soft',
-    plain: 'text-ink-2 hover:bg-soft hover:text-ink',
-  }[kind]
-  const s = { s: 'min-h-11 px-2.5', m: 'min-h-11 px-3', l: 'min-h-11 px-4 text-sm' }[size]
-  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-1.5 rounded-r border border-transparent text-[13px] font-medium whitespace-normal text-center [overflow-wrap:anywhere] transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${k} ${s} ${className}`} />
+/** Legacy action button: `ghost` is the bordered secondary style and `plain` the borderless one. New code may use Button. */
+export function Btn({ kind = 'ghost', size = 'm', ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'ghost' | 'plain' | 'secondary' | 'danger' | 'link'; size?: 's' | 'm' | 'l' }) {
+  const variant: ButtonVariant = kind === 'ghost' ? 'secondary' : kind === 'plain' ? 'ghost' : kind
+  return <Button variant={variant} size={size} {...p} />
 }
 
-const stColor: Record<Tone, string> = { run: 'bg-accent', done: 'bg-ok', wait: 'bg-warn', queue: 'bg-idle', stop: 'bg-red-500' }
+/** Legacy dot status; renders the shared StatusBadge so status looks the same everywhere. */
 export function StatusDot({ status, children }: { status: Tone; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-[7px] text-[13px] text-ink-2 whitespace-nowrap">
-      <span className={`size-1.5 rounded-full ${stColor[status]}`} />
-      {children}
-    </span>
-  )
+  return <StatusBadge tone={legacyTone[status]}>{children}</StatusBadge>
 }
 
 export function Avatar({ id, size = 28 }: { id?: string | null; size?: number }) {
@@ -132,22 +134,27 @@ export function SkRows({ n = 3 }: { n?: number }) {
   )
 }
 
-// Inside a HubPage the hub name is the page h1, so screen titles render as h2 (same visual size).
-const HubHeadingContext = createContext(false)
+// Inside a HubPage the hub name is the page h1, so screen titles render as h2 — and are hidden when they only repeat the hub or tab name.
+type HubHeading = { inHub: boolean; names: string[] }
+const HubHeadingContext = createContext<HubHeading>({ inHub: false, names: [] })
+const headingKey = (v: unknown) => typeof v === 'string' ? v.replace(/\s*\(\d+\)\s*$/, '').replace(/&/g, 'và').trim().toLowerCase() : null
 
 export function PageHead({ title, sub, end, back, level }: { title: ReactNode; sub?: ReactNode; end?: ReactNode; back?: () => void; level?: 1 | 2 }) {
-  const inHub = useContext(HubHeadingContext)
-  const heading = level === 2 ? <h2 className="text-sm font-medium">{title}</h2> : level === 1 || !inHub ? <h1 className="text-xl">{title}</h1> : <h2 className="text-xl">{title}</h2>
+  const hub = useContext(HubHeadingContext)
+  const key = headingKey(title)
+  const repeatsHub = hub.inHub && level === undefined && key !== null && hub.names.includes(key)
+  const heading = repeatsHub ? null : level === 2 ? <h2 className="text-sm font-medium">{title}</h2> : level === 1 || !hub.inHub ? <h1 className="text-xl">{title}</h1> : <h2 className="text-base">{title}</h2>
+  if (repeatsHub && !sub && !end && !back) return null
   return (
     <div className="flex items-end gap-4 flex-wrap">
       <div className="min-w-0">
         {back && (
-          <button type="button" onClick={back} className="inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink mb-1.5 -ml-1 min-h-11">
+          <button type="button" onClick={back} className="inline-flex items-center gap-1 text-ui text-ink-3 hover:text-ink mb-1.5 -ml-1 min-h-11">
             <Icon name="back" size={14} /> Quay lại
           </button>
         )}
         {heading}
-        {sub && <p className="text-[13px] text-ink-3 mt-0.5">{sub}</p>}
+        {sub && <p className="text-ui text-ink-3 mt-0.5">{sub}</p>}
       </div>
       {end && <div className="ml-auto max-sm:ml-0 max-sm:w-full flex gap-2 max-sm:[&>*]:flex-1">{end}</div>}
     </div>
@@ -165,6 +172,12 @@ export function left(ms: number) {
   return h ? `còn ${h} giờ ${m} phút` : `còn ${m} phút`
 }
 
+/** 1 ngày 4 giờ / 3 giờ 20 phút — readable instead of decimal hours. */
+export function duration(ms: number) {
+  const totalMin = Math.round(ms / 60000), d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
+  return d ? `${d} ngày${h ? ` ${h} giờ` : ''}` : h ? `${h} giờ${m ? ` ${m} phút` : ''}` : `${m} phút`
+}
+
 export function Modal({ title, children, onClose, wide = false }: { title: ReactNode; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useDialogFocus(onClose)
   const titleId = useId()
@@ -179,11 +192,19 @@ export function Modal({ title, children, onClose, wide = false }: { title: React
   )
 }
 
-export function Tabs<T extends string>({ value, items, onChange }: { value: T; items: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
+/** Tabs: `underline` for page sections, `segmented` for view switches. Give items an `href` for URL-synced tabs. */
+export function Tabs<T extends string>({ value, items, onChange, variant = 'underline', label }: { value: T; items: { id: T; label: ReactNode; href?: string; count?: number }[]; onChange?: (v: T) => void; variant?: 'underline' | 'segmented'; label?: string }) {
+  const linked = items.some(i => i.href)
+  const cls = (on: boolean) => variant === 'segmented'
+    ? `inline-flex items-center gap-1.5 min-h-9 max-md:min-h-11 px-3 rounded-r text-ui whitespace-nowrap ${on ? 'bg-white text-ink font-medium shadow-sm' : 'text-ink-2 hover:text-ink'}`
+    : `relative inline-flex items-center gap-1.5 pb-2.5 pt-1 text-ui whitespace-nowrap min-h-9 max-md:min-h-11 ${on ? 'text-ink font-medium after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-ink-3 hover:text-ink'}`
+  const wrap = variant === 'segmented' ? 'inline-flex gap-0.5 p-0.5 rounded-r bg-soft overflow-x-auto no-scrollbar max-w-full' : 'flex gap-5 border-b border-line overflow-x-auto no-scrollbar'
+  const content = (i: { label: ReactNode; count?: number }) => <>{i.label}<CountBadge count={i.count} /></>
+  if (linked) return <nav aria-label={label ?? 'Các mục'} className={wrap}>{items.map(i => <a key={i.id} href={i.href} aria-current={value === i.id ? 'page' : undefined} onClick={() => onChange?.(i.id)} className={cls(value === i.id)}>{content(i)}</a>)}</nav>
   return (
-    <div role="tablist" className="flex gap-5 border-b border-line overflow-x-auto no-scrollbar">
+    <div role="tablist" aria-label={label} className={wrap}>
       {items.map((i) => (
-        <button key={i.id} role="tab" type="button" aria-selected={value === i.id} onClick={() => onChange(i.id)} className={`relative pb-2.5 pt-1 text-[13px] whitespace-nowrap min-h-9 max-md:min-h-11 ${value === i.id ? 'text-ink font-medium after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-ink' : 'text-ink-3 hover:text-ink'}`}>{i.label}</button>
+        <button key={i.id} role="tab" type="button" aria-selected={value === i.id} onClick={() => onChange?.(i.id)} className={cls(value === i.id)}>{content(i)}</button>
       ))}
     </div>
   )
@@ -207,10 +228,12 @@ export function SectionTabs({ base, tabs, value }: { base: string; tabs: { slug:
 }
 
 export function HubPage({ title, base, tabs, value, children }: { title: string; base: string; tabs: { slug: string; label: string; count?: number }[]; value: string; children: ReactNode; hasPageHeading?: boolean }) {
+  const tabLabel = tabs.find(tab => tab.slug === value)?.label
+  const names = [title, tabLabel].map(headingKey).filter((v): v is string => Boolean(v))
   return <div className="min-w-0">
-    <div className="px-4 pt-4 pb-2"><h1 className="text-sm font-medium">{title}</h1></div>
+    <div className="px-4 pt-5 pb-2"><h1 className="text-xl">{title}</h1></div>
     <SectionTabs base={base} tabs={tabs} value={value} />
-    <HubHeadingContext.Provider value={true}>{children}</HubHeadingContext.Provider>
+    <HubHeadingContext.Provider value={{ inHub: true, names }}>{children}</HubHeadingContext.Provider>
   </div>
 }
 
@@ -227,6 +250,7 @@ export function FileInput({ onChange, className, ...rest }: Omit<InputHTMLAttrib
 }
 
 
+/** Layout row for list screens: [search][filters…][spacer][actions]. Use FilterChips inside `filters`. */
 export function ListToolbar({ search, filters, actions }: { search?: ReactNode; filters?: ReactNode; actions?: ReactNode }) {
   return <div className="flex items-center flex-wrap gap-3 min-w-0"><div className="min-w-0 flex-1">{search}</div>{filters}<div className="ml-auto flex flex-wrap gap-2">{actions}</div></div>
 }

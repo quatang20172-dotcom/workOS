@@ -2,7 +2,7 @@ import { formatUsd } from './AiSpendStatus'
 import { useCallback, useEffect, useState } from 'react'
 import { closeAgentCreditPeriod, issueSalesInvoice, listAgentCreditClosings, listSalesInvoices, markSalesInvoicePaid, previewSalesBilling } from '@/workos/actions/billing'
 import type { AgentCreditClosing, SalesInvoice } from '@/workos/lib/billing'
-import { Btn, vnd } from '../ui'
+import { Btn, ConfirmDialog, vnd } from '../ui'
 import { moduleField } from './ModuleWorkspace'
 
 const lastMonth = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7) }
@@ -35,6 +35,7 @@ export function OwnerInvoices() {
 
 export function BillingPanel({ canManage }: { canManage: boolean }) {
   const [period, setPeriod] = useState(lastMonth)
+  const [confirmClose, setConfirmClose] = useState(false)
   const [preview, setPreview] = useState<Preview>([])
   const [invoices, setInvoices] = useState<SalesInvoice[]>([])
   const [closings, setClosings] = useState<AgentCreditClosing[]>([])
@@ -56,11 +57,16 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
       const result = await markSalesInvoicePaid({ id, reference })
       if (result.ok) window.__lovableEvents?.track?.('project.monthly_invoice_paid', { period: invoice.period, amount_vnd: invoice.total, payment_method: 'bank_transfer' })
     }) : undefined} /></div>
-    <div className="grid gap-2"><div className="flex items-center gap-2"><h3 className="text-[13px] font-medium">Chốt credit agent</h3>{canManage && !closings.some(c => c.period === period) && <Btn size="s" className="ml-auto" disabled={busy} onClick={() => void perform(async () => {
-      if (!window.confirm(`Chốt ${monthLabel(period).toLowerCase()}? Số liệu credit đã chốt sẽ không đổi khi có lượt chạy mới.`)) return
-      const closing = await closeAgentCreditPeriod(period)
-      window.__lovableEvents?.track?.('project.agent_credit_closed', { period: closing.period, runs: closing.runs, estimated_credits: closing.estimatedCredits, confirmed_credits: closing.confirmedCredits, unknown_runs: closing.unknownRuns })
-    })}>Chốt {monthLabel(period).toLowerCase()}</Btn>}</div>
+    <div className="grid gap-2"><div className="flex items-center gap-2"><h3 className="text-[13px] font-medium">Chốt credit agent</h3>{canManage && !closings.some(c => c.period === period) && <Btn size="s" kind="danger" className="ml-auto" disabled={busy} onClick={() => setConfirmClose(true)}>Chốt {monthLabel(period).toLowerCase()}…</Btn>}</div>
+      {confirmClose && <ConfirmDialog danger title={`Chốt ${monthLabel(period).toLowerCase()}?`} confirmLabel={`Chốt ${monthLabel(period).toLowerCase()}`} busy={busy}
+        acknowledge="Tôi hiểu số liệu đã chốt không sửa lại được."
+        onClose={() => setConfirmClose(false)}
+        onConfirm={() => perform(async () => {
+          const closing = await closeAgentCreditPeriod(period)
+          window.__lovableEvents?.track?.('project.agent_credit_closed', { period: closing.period, runs: closing.runs, estimated_credits: closing.estimatedCredits, confirmed_credits: closing.confirmedCredits, unknown_runs: closing.unknownRuns })
+        }).finally(() => setConfirmClose(false))}>
+        <p>Studio lưu lại số lượt chạy, token và credit trợ lý AI của tháng này. Sau khi chốt, số liệu không đổi kể cả khi có lượt chạy mới được ghi nhận muộn.</p>
+      </ConfirmDialog>}
       {closings.length ? <ul className="divide-y divide-line">{closings.map(c => <li key={c.id} className="py-2 grid gap-1 text-[13px]"><div className="flex flex-wrap gap-2"><b>{monthLabel(c.period)}</b><span className="text-ink-3">{c.runs} lượt · {c.tokens.toLocaleString('vi-VN')} token</span><span className="ml-auto tabular-nums">~{c.estimatedCredits.toFixed(2)} credit ước tính{c.confirmedCredits ? ` · ${c.confirmedCredits.toFixed(2)} xác nhận` : ''}</span></div><p className="text-xs text-ink-3">{c.services.map(s => `${s.service}: ${s.runs} lượt`).join(' · ')}{c.remoteUsd !== undefined ? ` · USD ghi nhận: ${formatUsd(c.remoteUsd)}` : ''}{c.unknownRuns ? ` · ${c.unknownRuns} lượt chưa rõ chi phí` : ''} · Chốt {new Date(c.closedAt).toLocaleString('vi-VN')}</p></li>)}</ul> : <p className="text-[13px] text-ink-3">Chưa chốt tháng nào. Số đã chốt không đổi khi có lượt chạy mới.</p>}
     </div>
   </section>

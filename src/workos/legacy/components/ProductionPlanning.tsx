@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { assignProductionOrder, getProductionPlanning, saveProductionSettings } from '@/workos/actions/productionPlanning'
 import { SLA_LABELS, type ProductionPlanning, type ProductionOrder, type ProductionSettings, type WorkSize } from '@/workos/lib/production-planning'
-import { Btn } from '../ui'
+import { Btn, useLoadTimeout } from '../ui'
 
 export function useProductionPlanning(code?: string) {
   const [data, setData] = useState<ProductionPlanning | null>(null)
@@ -25,7 +25,8 @@ export function useProductionPlanning(code?: string) {
     window.addEventListener('focus', load)
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
   }, [code, revision])
-  return { data, error, refresh: () => setRevision(v => v + 1) }
+  const timedOut = useLoadTimeout(!data && !error, undefined, revision)
+  return { data, error: error || (timedOut ? 'Không tải được tải việc và SLA: máy chủ phản hồi quá lâu.' : ''), refresh: () => setRevision(v => v + 1) }
 }
 type PlanningState = ReturnType<typeof useProductionPlanning>
 export function SlaBadge({ order }: { order?: ProductionOrder }) {
@@ -40,7 +41,7 @@ export function WorkloadPanel({ state }: { state: PlanningState }) {
   return <section aria-label="Tải việc" className="grid gap-3 border border-line rounded-r2 p-4">
     <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">Tải việc</h2><Btn onClick={refresh}>Làm mới tải việc</Btn></div>
     {error && <p role="alert">{error} <Btn onClick={refresh}>Thử lại</Btn></p>}
-    {!data && !error && <p role="status">Đang tải tải việc…</p>}
+    {!data && !error && <p role="status">Đang tải dữ liệu tải việc…</p>}
     {data && <>
       <p className="text-xs text-ink-3">S=1, M=2, L=3 điểm. SLA ước lượng theo stage; “Trễ” gồm việc không còn đủ giờ làm việc để hoàn thành.</p>
       {!data.staff.length ? <p>Chưa có chuyên viên hoạt động.</p> : <div className="overflow-x-auto"><table className="w-full text-sm text-left">
@@ -74,7 +75,7 @@ export function ProductionAssignment({ code, onSaved }: { code: string; onSaved:
   return <section aria-label="SLA và phân công" className="border border-line rounded-r p-3 grid gap-2 text-sm">
     <h3>SLA và phân công chuyên viên</h3>
     {error && <p role="alert">{error} <Btn onClick={refresh}>Thử lại</Btn></p>}
-    {!data && !error && <p role="status">Đang tải tải việc…</p>}
+    {!data && !error && <p role="status">Đang tải dữ liệu tải việc…</p>}
     {order && <><SlaBadge order={order} /><p>Ước lượng cần {order.remainingHours.toFixed(1)} giờ · Còn {order.availableHours === null ? 'chưa rõ' : order.availableHours.toFixed(1)} giờ làm việc.</p>
       {order.unassignedSince && <p className="text-warn">Chưa phân công sau hơn 4 giờ nhận cọc.</p>}</>}
     {data?.canAssign && data.suggestions.length > 0 && <>

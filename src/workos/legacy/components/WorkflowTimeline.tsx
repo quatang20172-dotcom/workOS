@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { commandOrderWorkflow, getOrderWorkflow, initializeOrderWorkflow } from '@/workos/actions/workflow'
 import type { OrderWorkflowView } from '@/workos/server/actions/workflow'
 import { workflowStatusLabels } from '@/workos/lib/workflow'
-import { Btn } from '../ui'
+import { Btn, ErrorState, duration, useLoadTimeout } from '../ui'
 
 export function WorkflowTimeline({ code }: { code: string }) {
   const [data, setData] = useState<OrderWorkflowView | null>(null)
@@ -30,6 +30,7 @@ export function WorkflowTimeline({ code }: { code: string }) {
     } catch (e) { setError(e instanceof Error ? e.message : 'Không xử lý được bước.') }
     finally { setBusy(false) }
   }
+  const timedOut = useLoadTimeout(!data && !error, undefined, refresh)
   const run = data?.run
   const current = run?.steps.find(step => step.id === run.currentStep)
   const attempt = run?.stepRuns.filter(item => item.stepId === run.currentStep).at(-1)
@@ -55,12 +56,13 @@ export function WorkflowTimeline({ code }: { code: string }) {
   </section>
   return <section aria-label="Quy trình đơn hàng" className="border border-line rounded-r p-4 grid gap-3">
     <div className="flex items-center justify-between gap-2"><h2>Quy trình {run ? `· ${run.templateName} v${run.templateVersion}` : ''}</h2><Btn disabled={busy} onClick={() => setRefresh(n => n + 1)}>Làm mới</Btn></div>
-    {error && <p role="alert" className="text-sm text-warn">{error}</p>}
-    {!data && !error && <p role="status">Đang tải quy trình…</p>}
+    {error && (data ? <p role="alert" className="text-sm text-warn-ink">{error}</p> : <ErrorState message={error} onRetry={() => setRefresh(n => n + 1)} />)}
+    {timedOut && <ErrorState message="Không tải được quy trình: máy chủ phản hồi quá lâu." onRetry={() => setRefresh(n => n + 1)} />}
+    {!data && !error && !timedOut && <p role="status">Đang tải quy trình…</p>}
     {data && !run && <><p className="text-sm">Đơn chưa khởi tạo quy trình.</p>{data.canStart && <Btn disabled={busy} onClick={() => void perform()}>Khởi tạo quy trình</Btn>}</>}
     {run && <>
       {!run.currentStep && <p role="status" className="text-ok">Quy trình đã hoàn tất.</p>}
-      {due !== null && <p className={due < now ? 'text-warn text-sm' : 'text-sm'}>{due < now ? 'Quá hạn' : 'Còn'} {Math.abs((due - now) / 3600000).toFixed(1)} giờ · Hạn {new Date(due).toLocaleString('vi-VN')}</p>}
+      {due !== null && <p className={due < now ? 'text-warn text-sm' : 'text-sm'}>{due < now ? 'Quá hạn' : 'Còn'} {duration(Math.abs(due - now))} · Hạn {new Date(due).toLocaleString('vi-VN')}</p>}
       <ol className="grid gap-3">{run.steps.map((step, index) => {
         const attempts = run.stepRuns.filter(item => item.stepId === step.id)
         const latest = attempts.at(-1)

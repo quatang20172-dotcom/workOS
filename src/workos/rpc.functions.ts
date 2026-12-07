@@ -91,12 +91,24 @@ export const workosRpc = createServerFn({ method: 'POST' })
     }
   })
 
+/** Reads that hang (cold start, stalled connection) must end so screens can show an error with "Thử lại" instead of loading forever. */
+export const READ_RPC_TIMEOUT_MS = 25_000
+export const RPC_TIMEOUT_MESSAGE = 'Máy chủ phản hồi quá lâu. Bạn bấm Thử lại sau giây lát.'
+const isRead = (fn: string) => /^(get|list)[A-Z]/.test(fn)
+
+export function withReadTimeout<T>(fn: string, promise: Promise<T>, ms = READ_RPC_TIMEOUT_MS): Promise<T> {
+  if (!isRead(fn) || typeof window === 'undefined') return promise
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(RPC_TIMEOUT_MESSAGE)), ms) })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
 export async function rpc<T>(module: string, fn: string, args: unknown[]): Promise<T> {
   const localToken = getClientLocalToken()
-  const res = await workosRpc({
+  const res = await withReadTimeout(fn, workosRpc({
     data: { module, fn, args, ...(localToken ? { localToken } : {}) },
     ...(localToken ? { headers: { 'x-workos-local-token': localToken } } : {}),
-  })
+  }))
   if (!res.ok) throw new Error(res.error)
   return JSON.parse(res.json) as T
 }

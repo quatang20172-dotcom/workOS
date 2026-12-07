@@ -2,7 +2,7 @@ import { useEffect, useState, useTransition, type ReactNode } from 'react'
 import { changeOwnPassword, getAccountSecurity, logoutAppUser, resetUserPassword } from '@/workos/actions/appAuth'
 import { useStore } from '../store'
 import { navigate, useRoute } from '../router'
-import { Btn, Modal, Page, PageHead } from '../ui'
+import { Btn, ConfirmDialog, Modal, Page, PageHead } from '../ui'
 
 export function PasswordBoundary({ children }: { children: ReactNode }) {
   const route = useRoute().join('/')
@@ -64,15 +64,15 @@ export function ResetPasswordButton({ userId }: { userId: string }) {
   const [pending, start] = useTransition()
   const close = () => { if (!pending) { setOpen(false); setPassword(''); setError('') } }
   return <><Btn size="s" onClick={() => { setPassword(''); setError(''); setOpen(true) }}>Đặt mật khẩu tạm</Btn>
-    {open && <Modal title="Đặt mật khẩu tạm" onClose={close}>
-      {password ? <><p className="text-sm">Chỉ hiển thị lần này. Chuyển riêng cho người dùng; họ phải đổi khi đăng nhập.</p><output aria-label="Mật khẩu tạm" className="p-3 bg-soft font-mono break-all select-all">{password}</output><Btn onClick={close}>Đã ghi lại · Đóng</Btn></> : <>
-        <p className="text-sm">Mật khẩu hiện tại sẽ được thay thế. Người dùng phải đổi mật khẩu tạm trước khi sử dụng tài khoản.</p>
-        {error && <p role="alert" className="text-sm text-warn">{error}</p>}
-        <div className="flex gap-2"><Btn disabled={pending} onClick={close}>Hủy</Btn><Btn kind="primary" disabled={pending} onClick={() => start(async () => {
-          try { setError(''); const result = await resetUserPassword({ userId }); setPassword(result.temporaryPassword) }
-          catch (e) { setError(e instanceof Error ? e.message : 'Chưa thể cấp mật khẩu tạm.') }
-        })}>{pending ? 'Đang cấp…' : 'Xác nhận cấp mật khẩu tạm'}</Btn></div>
-      </>}
+    {open && password && <Modal title="Mật khẩu tạm đã cấp" onClose={close}>
+      <p className="text-sm">Chỉ hiển thị lần này. Chuyển riêng cho người dùng; họ phải đổi khi đăng nhập.</p><output aria-label="Mật khẩu tạm" className="p-3 bg-soft font-mono break-all select-all">{password}</output><Btn onClick={close}>Đã ghi lại · Đóng</Btn>
     </Modal>}
+    {open && !password && <ConfirmDialog danger title="Đặt mật khẩu tạm?" confirmLabel="Xác nhận cấp mật khẩu tạm" busy={pending} error={error || undefined} onClose={close}
+      onConfirm={() => start(async () => {
+        try { setError(''); const result = await resetUserPassword({ userId }); setPassword(result.temporaryPassword) }
+        catch (e) { setError(e instanceof Error ? e.message : 'Chưa thể cấp mật khẩu tạm.') }
+      })}>
+      <p>Mật khẩu hiện tại sẽ bị thay thế ngay và không khôi phục được. Người dùng phải đổi mật khẩu tạm trước khi sử dụng tài khoản.</p>
+    </ConfirmDialog>}
   </>
 }

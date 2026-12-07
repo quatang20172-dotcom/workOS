@@ -5,7 +5,7 @@ import { commandOrderWorkflow, initializeOrderWorkflow } from '@/workos/actions/
 import { commercialStages, commercialLabels, type PipelineCard, type PipelineView } from '@/workos/lib/pipeline'
 import { workflowStatusLabels } from '@/workos/lib/workflow'
 import { JOB_STAGE_LABELS } from '../../lib/job-machine'
-import { Btn, Modal, Page, PageHead, vnd } from '../../ui'
+import { Btn, ConfirmDialog, DateInput, FilterChips, Modal, Page, PageHead, duration, vnd } from '../../ui'
 
 type Command = 'start' | 'advance' | 'reject' | 'retry' | 'sync' | 'initialize'
 const commandLabels: Record<Command, string> = { start: 'Bắt đầu', advance: 'Duyệt', reject: 'Yêu cầu sửa', retry: 'Thử lại', sync: 'Đồng bộ AgentRun', initialize: 'Khởi tạo quy trình' }
@@ -98,10 +98,10 @@ export default function Pipeline({ production = false }: { production?: boolean 
         <p className="text-xs">Phụ trách: {card.workflow?.owner ?? card.assigneeName}</p>
         {card.workflow && <p className="text-xs">{card.workflow.kind === 'agent' ? 'AgentRun · ' : ''}{workflowStatusLabels[card.workflow.status]}{card.workflow.approval ? ' · Cần duyệt' : ''}</p>}
         {card.workflow?.agentState && <p className={`text-xs ${card.workflow.agentState === 'failed' ? 'text-warn' : 'text-ink-3'}`}>AgentRun: {{ running: 'Đang chạy', completed: 'Hoàn tất', failed: 'Thất bại hoặc đã dừng' }[card.workflow.agentState]}{card.workflow.status === 'running' && card.workflow.agentState !== 'running' ? ' · Cần đồng bộ trước khi chuyển bước' : ''}</p>}
-        <p className={`text-xs tabular-nums ${due !== null && due < now ? 'text-warn' : 'text-ink-3'}`}>{due === null ? 'SLA bắt đầu khi mở bước' : `${due < now ? 'Quá hạn' : 'SLA còn'} ${Math.abs((due - now) / 3600000).toFixed(1)} giờ`}</p>
+        <p className={`text-xs tabular-nums ${due !== null && due < now ? 'text-warn' : 'text-ink-3'}`}>{due === null ? 'SLA bắt đầu khi mở bước' : `${due < now ? 'Quá hạn' : 'SLA còn'} ${duration(Math.abs(due - now))}`}</p>
         {card.blocked && <p className="text-xs text-warn">Đơn đang tạm dừng hoặc chưa đủ điều kiện.</p>}
         {card.workflow?.kind === 'customer_review' && <a className="min-h-11 inline-flex items-center text-sm text-accent" href={card.href + '/duyet'}>Mở vòng khách duyệt</a>}
-        {commands.length > 0 && <Btn aria-label={`Chuyển bước ${card.code}`} disabled={busy} onClick={() => { setSelection({ card, command: commands[0] }); setReason('') }}>Chuyển bước</Btn>}
+        {commands.length > 0 && <Btn aria-label={`Chuyển bước ${card.code}`} disabled={busy} onClick={() => { setSelection({ card, command: commands[0] }); setReason('') }}>Chuyển bước: {commandLabels[commands[0]]}{commands.length > 1 ? '…' : ''}</Btn>}
       </>}
     </article>
   }
@@ -113,11 +113,11 @@ export default function Pipeline({ production = false }: { production?: boolean 
       <label className="grid gap-1 text-sm">Tìm kiếm<input name="pipeline-search" type="search" autoComplete="off" className={control} placeholder="Mã đơn, thương hiệu…" value={filters.search} onChange={e => filter({ search: e.target.value })} /></label>
       <label className="grid gap-1 text-sm">Dịch vụ<select className={control} value={filters.service} onChange={e => filter({ service: e.target.value })}><option value="">Mọi dịch vụ</option>{services.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="grid gap-1 text-sm">Người phụ trách<select className={control} value={filters.assignee} onChange={e => filter({ assignee: e.target.value })}><option value="">Mọi người</option><option value="_none">Chưa phân công</option>{assignees.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-      <label className="grid gap-1 text-sm">Tạo từ ngày (giờ Việt Nam)<input name="pipeline-date" type="date" className={control} value={filters.date} onChange={e => filter({ date: e.target.value })} /></label>
+      <div className="grid gap-1 text-sm"><label htmlFor="pipeline-date">Tạo từ ngày (giờ Việt Nam)</label><DateInput id="pipeline-date" name="pipeline-date" value={filters.date} onChange={e => filter({ date: e.target.value })} /></div>
     </div>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Dạng xem bảng theo dõi">
-      {(['board', 'list', 'calendar'] as const).map(value => <Btn key={value} aria-pressed={mode === value} onClick={() => setMode(value)}>{{ board: 'Bảng', list: 'Danh sách', calendar: 'Lịch' }[value]}</Btn>)}
-      <Btn disabled={!visible.length} onClick={exportCsv}>Xuất CSV dạng xem hiện tại</Btn>
+    <div className="flex flex-wrap items-center gap-2">
+      <FilterChips label="Dạng xem bảng theo dõi" value={mode} onChange={setMode} items={(['board', 'list', 'calendar'] as const).map(value => ({ id: value, label: { board: 'Bảng', list: 'Danh sách', calendar: 'Lịch' }[value] }))} />
+      <Btn className="ml-auto" disabled={!visible.length} onClick={exportCsv}>Xuất CSV dạng xem hiện tại</Btn>
     </div>
     <label className="grid gap-1 text-sm">Giai đoạn<select className={control} value={filters.stage} onChange={e => filter({ stage: e.target.value })}><option value="">Tất cả</option>{groups.map(group => <option key={group.id} value={group.id}>{group.label}</option>)}</select></label>
     {mode === 'list' && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visible.map(card => renderCard(card, 'h2'))}</div>}
@@ -139,13 +139,13 @@ export default function Pipeline({ production = false }: { production?: boolean 
     {!loading && data && !visible.length && <p className="text-sm">Chưa có mục phù hợp. Bạn có thể bỏ bộ lọc hoặc <a className="underline" href={production ? "#/admin/viec/bang-viec" : "#/admin/viec/bao-gia"}>{production ? 'mở bảng việc' : 'mở báo giá'}</a>.</p>}
     {!production && <p className="text-xs text-ink-3">Yêu cầu mới gồm công việc qua chat đang chờ tiếp nhận (cần quyền hội thoại và agent). Bản nháp yêu cầu chỉ hiện khi khách chủ động chia sẻ với Studio; bản nháp riêng vẫn nằm trên thiết bị của khách. Dấu ≈ là tuổi ước tính khi thiếu lịch sử chuyển giai đoạn.</p>}
     {draftCard && <Modal title="Bản nháp yêu cầu đã chia sẻ" onClose={() => setDraftCard(null)}><h2>{draftCard.brand} · {draftCard.serviceName}</h2><p className="text-sm text-ink-3">Yêu cầu chưa hoàn tất; chưa có báo giá hay cam kết sản xuất.</p><p className="text-sm whitespace-pre-wrap break-words">{draftCard.draftBrief}</p><Btn onClick={() => setDraftCard(null)}>Đóng bản nháp</Btn></Modal>}
-    {selection && data && <Modal title={`Chuyển bước · ${selection.card.code}`} onClose={() => { if (!busy) setSelection(null) }}>
+    {selection && data && <ConfirmDialog title={`Chuyển bước · ${selection.card.code}`} cancelLabel="Giữ nguyên" busy={busy} error={error || undefined}
+      confirmLabel={`Xác nhận ${commandLabels[selection.command].toLocaleLowerCase('vi')}`} confirmDisabled={selection.command === 'reject' && !reason.trim()}
+      onClose={() => setSelection(null)} onConfirm={() => perform()}>
       <label className="grid gap-1 text-sm">Thao tác<select disabled={busy} className={control} value={selection.command} onChange={e => setSelection({ ...selection, command: e.target.value as Command })}>{actions(selection.card, data).map(command => <option key={command} value={command}>{commandLabels[command]}</option>)}</select></label>
-      <p className="text-sm mt-3">Bạn xác nhận {commandLabels[selection.command].toLocaleLowerCase('vi')}? Server sẽ kiểm tra lại quyền và phiên bản trước khi xử lý.</p>
+      <p className="text-sm">Bạn xác nhận {commandLabels[selection.command].toLocaleLowerCase('vi')}? Hệ thống sẽ kiểm tra lại quyền và phiên bản trước khi xử lý.</p>
       {selection.command === 'retry' && <p className="text-sm">Thao tác đưa bước về chờ. Bạn bấm Bắt đầu để chạy lại.</p>}
-      {selection.command === 'reject' && <label className="grid gap-1 text-sm mt-3">Lý do sửa<textarea className={control} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} /></label>}
-      {error && <p role="alert" className="text-warn">{error}</p>}
-      <div className="flex flex-wrap gap-2 justify-end mt-4"><Btn disabled={busy} onClick={() => setSelection(null)}>Giữ nguyên</Btn><Btn kind="primary" disabled={busy || selection.command === 'reject' && !reason.trim()} onClick={() => void perform()}>{busy ? 'Đang xử lý…' : `Xác nhận ${commandLabels[selection.command].toLocaleLowerCase('vi')}`}</Btn></div>
-    </Modal>}
+      {selection.command === 'reject' && <label className="grid gap-1 text-sm">Lý do sửa<textarea className={control} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} /></label>}
+    </ConfirmDialog>}
   </Page>
 }

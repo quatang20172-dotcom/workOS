@@ -14,14 +14,14 @@ export function AiSpendStatus({ spend, compact = false }: { spend: NonNullable<M
   const { usedPct, activeAlertPct, warningLevel, monthlyAiBudgetUsd, usdVndRate } = spend
   const capped = usedPct !== null && usedPct + 1e-8 >= 100
   const critical = capped || warningLevel >= 3
-  const color = critical ? 'text-red-700' : warningLevel === 2 ? 'text-orange-700' : warningLevel ? 'text-warn' : 'text-ink-2'
+  const color = critical ? 'text-danger-ink' : warningLevel === 2 ? 'text-warn-ink' : warningLevel ? 'text-warn' : 'text-ink-2'
   const status = capped ? 'Đã chạm trần' : activeAlertPct !== null ? `Đã chạm ngưỡng ${activeAlertPct}%` : ''
   const summary = <>Chi phí AI tháng này: {formatUsd(spend.usd)}{usedPct === null ? ' / Không giới hạn' : ` / ${formatUsd(monthlyAiBudgetUsd)}`} (≈ {vnd.format(spend.usd * usdVndRate)} ₫){status ? ` · ${status}` : ''}</>
   if (compact) return <p className={`text-sm break-words ${color}`}><a className="underline" href="#/admin/agent">{summary}</a></p>
   const progress = Math.min(100, usedPct ?? 0)
   return <section className="min-w-0 grid gap-2 border border-line rounded-r2 p-4">
     <h2 className={`text-sm break-words ${color}`}>{summary}</h2>
-    {usedPct !== null && <div role="progressbar" aria-label="Chi phí AI tháng này" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${Math.round(usedPct)}% ngân sách`} className="h-2 rounded-full overflow-hidden bg-soft"><div className={`h-full ${critical ? 'bg-red-700' : warningLevel === 2 ? 'bg-orange-600' : warningLevel ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${progress}%` }} /></div>}
+    {usedPct !== null && <div role="progressbar" aria-label="Chi phí AI tháng này" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${Math.round(usedPct)}% ngân sách`} className="h-2 rounded-full overflow-hidden bg-soft"><div className={`h-full ${critical ? 'bg-danger' : warningLevel === 2 ? 'bg-orange-600' : warningLevel ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${progress}%` }} /></div>}
     <p className="text-xs text-ink-3">Tháng {spend.period} (UTC) · {spend.unknown} lượt chưa rõ giá · {spend.aiHardStop && monthlyAiBudgetUsd > 0 ? 'Bật chặn lượt mới' : 'Không chặn theo trần Studio'}. VND chỉ để tham khảo.</p>
     <details className="text-sm"><summary className="cursor-pointer min-h-11 content-center">Chi phí theo trợ lý và nguồn</summary>
       <div className="grid sm:grid-cols-2 gap-3">

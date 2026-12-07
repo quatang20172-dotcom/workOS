@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { StaffPermission } from '@/workos/lib/staffPermissions'
 import type { DB } from '../../store'
@@ -100,15 +100,18 @@ it('loads cost and billing reports without exposing any mutation to finance.read
 })
 it('requires confirmation before freezing a monthly agent closing', async () => {
   m.store.mockReturnValue({ db: fixture(['finance.read', 'finance.manage']), markPaid: m.markPaid })
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   render(<Finance view="costs" />)
   await screen.findByRole('button', { name: 'Lập hóa đơn' })
-  const close = screen.getByRole('button', { name: /Chốt tháng/ })
-  fireEvent.click(close)
-  await waitFor(() => expect(close).not.toBeDisabled())
-  expect(confirm).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: /Chốt tháng/ }))
+  let dialog = screen.getByRole('dialog')
+  const confirmButton = () => within(dialog).getByRole('button', { name: /^Chốt tháng/ })
+  expect(confirmButton()).toBeDisabled()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(m.close).not.toHaveBeenCalled()
-  confirm.mockReturnValue(true)
-  fireEvent.click(close)
+  fireEvent.click(screen.getByRole('button', { name: /Chốt tháng/ }))
+  dialog = screen.getByRole('dialog')
+  fireEvent.click(within(dialog).getByRole('checkbox'))
+  fireEvent.click(confirmButton())
   await waitFor(() => expect(m.close).toHaveBeenCalledOnce())
 })
