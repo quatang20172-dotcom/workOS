@@ -8,6 +8,10 @@ import { revisionAnnotations } from '@/workos/lib/proof-annotation'
 import { useStore, type Order } from '../store'
 import { ProofDiscussion } from './ProofDiscussion'
 import { OrderProofCanvas, ProofCanvas } from './ProofCanvas'
+import { VideoProof } from './VideoProof'
+import { PdfProof } from './PdfProof'
+import { listOrderAssets } from '@/workos/actions/delivery'
+import type { OrderAsset } from '@/workos/lib/order-delivery'
 
 export function ReviewThreads({ o, role, compact = false, readOnly = false }: { o: Order; role: 'client' | 'owner'; compact?: boolean; readOnly?: boolean }) {
   const { syncApp } = useStore()
@@ -20,6 +24,8 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
   const [aiReplies, setAiReplies] = useState<Awaited<ReturnType<typeof listReviewAgentReplies>>>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<OrderAsset[]>([])
+  const [seek, setSeek] = useState(0)
   useEffect(() => {
     if (role !== 'owner' || readOnly) return
     let alive = true
@@ -31,6 +37,8 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
   const assets = [...new Map(all.map(a => [assetKey(a), `v${a.version} · ${a.assetLabel ?? 'Bản nháp'}`])).entries()]
   const threads = all.filter(a => asset === 'all' || assetKey(a) === asset)
   const selected = threads.find(a => a.id === active)
+  const selectedFile = files.find(f => f.id === selected?.assetId)
+  useEffect(() => { if (!all.length) return; let alive = true; void listOrderAssets(o.code).then(list => { if (alive) setFiles(list) }).catch(() => {}); return () => { alive = false } }, [o.code, o.version, all.length > 0])
   useEffect(() => { let alive = true; void listReviewParticipants(o.code).then(people => { if (alive) setParticipants(people) }).catch(() => {}); return () => { alive = false } }, [o.code])
   const refresh = async (action: Promise<{ ok: true } | { ok: false; error: string }>) => { const result = await action; if (!result.ok) throw new Error(result.error); await syncApp() }
   if (!all.length) return null
@@ -42,10 +50,12 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
   }
   return <section className={`grid gap-3 min-w-0 ${compact ? '' : 'scroll-mt-20'}`}>
     <label className="grid gap-1 text-sm">Bản nháp cần trao đổi<select value={asset} className="min-h-11 border border-line rounded-r px-3" onChange={e => { setAsset(e.target.value); setActive(null) }}><option value="all">Tất cả bản nháp</option>{assets.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-    {selected?.assetId && selected.kind !== 'timecode' && <OrderProofCanvas key={selected.assetId} code={o.code} assetId={selected.assetId} label={selected.assetLabel ?? 'Bản nháp'} pins={threads.filter(a => a.assetId === selected.assetId)} active={active} onSelect={setActive} readOnly />}
-    {selected?.proof?.pageUrl && <ProofCanvas website label="Website đang trao đổi" pins={threads.filter(a => Boolean(a.proof?.pageUrl))} active={active} onSelect={setActive} readOnly />}
+    {selected?.assetId && selected.kind === 'timecode' && <VideoProof key={selected.assetId} code={o.code} asset={{ id: selected.assetId, label: selected.assetLabel ?? 'Video' }} comments={threads.filter(a => a.assetId === selected.assetId)} active={active} seekRequest={seek} onSelect={setActive} showPins readOnly />}
+    {selected?.assetId && selected.kind !== 'timecode' && selectedFile?.mimeType === 'application/pdf' && <PdfProof key={selected.assetId} code={o.code} pdf={selectedFile} pages={files.filter(f => f.pdfAsset === selectedFile.id).map(f => ({ id: f.id, page: f.page ?? 1 }))} marks={threads.filter(a => a.assetId === selected.assetId)} active={active} onSelect={setActive} readOnly />}
+    {selected?.assetId && selected.kind !== 'timecode' && selectedFile?.mimeType !== 'application/pdf' && <OrderProofCanvas key={selected.assetId} code={o.code} assetId={selected.assetId} capture={selectedFile?.capture} label={selected.assetLabel ?? 'Bản nháp'} pins={threads.filter(a => a.assetId === selected.assetId)} active={active} onSelect={setActive} readOnly />}
+    {selected?.proof?.pageUrl && !selected.assetId && <ProofCanvas website label="Website đang trao đổi" pins={threads.filter(a => Boolean(a.proof?.pageUrl))} active={active} onSelect={setActive} readOnly />}
     {!selected?.assetId && !selected?.proof?.pageUrl && selected?.capture && <ProofCanvas image={selected.capture} label="Ảnh chụp bản nháp" pins={threads.filter(a => a.capture === selected.capture)} active={active} onSelect={setActive} readOnly />}
-    <ProofDiscussion onUpload={readOnly ? undefined : file => uploadReviewFile(file, { code: o.code })} onAttachment={(thread, id) => getReviewReplyMediaUrl(o.code, thread, id)} onRead={async (id, count) => { await markReviewThreadRead(o.code, id, count); window.dispatchEvent(new Event('review-read')) }} threads={threads.map(t => ({ ...t, unread: unread.find(r => r.code === o.code && r.thread === t.id)?.unread, replies: [...(t.replies ?? []), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={setActive} participants={participants} busy={busy}
+    <ProofDiscussion onUpload={readOnly ? undefined : file => uploadReviewFile(file, { code: o.code })} onAttachment={(thread, id) => getReviewReplyMediaUrl(o.code, thread, id)} onRead={async (id, count) => { await markReviewThreadRead(o.code, id, count); window.dispatchEvent(new Event('review-read')) }} threads={threads.map(t => ({ ...t, unread: unread.find(r => r.code === o.code && r.thread === t.id)?.unread, replies: [...(t.replies ?? []), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={id => { setActive(id); setSeek(n => n + 1) }} participants={participants} busy={busy}
       onWorkflowStatus={readOnly || role !== 'owner' ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}
       onReply={readOnly ? undefined : (id, text, mentions, attachmentId) => refresh(replyManagedReview(o.code, id, text, mentions, attachmentId))}
       onStatus={readOnly ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}>

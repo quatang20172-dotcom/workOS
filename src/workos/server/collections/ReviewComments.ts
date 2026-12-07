@@ -50,6 +50,7 @@ export const ReviewComments: CollectionConfig = {
           data.y = originalDoc.y
           data.timeSec = originalDoc.timeSec
           data.endSec = originalDoc.endSec
+          data.page = originalDoc.page
           data.assetId = originalDoc.assetId
           data.region = originalDoc.region
           data.text = originalDoc.text
@@ -77,6 +78,7 @@ export const ReviewComments: CollectionConfig = {
     { name: 'assetId', type: 'text' },
     { name: 'timeSec', type: 'number', min: 0 },
     { name: 'endSec', type: 'number', min: 0 },
+    { name: 'page', type: 'number', min: 1, max: 10000 },
     { name: 'x', type: 'number', required: true, min: 0, max: 100 },
     { name: 'y', type: 'number', required: true, min: 0, max: 100 },
     {

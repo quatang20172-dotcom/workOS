@@ -32,9 +32,10 @@ it('opens the old revision URL in Duyet with the real VideoProof and persists a 
   vi.spyOn(video, 'pause').mockImplementation(() => {})
   fireEvent.loadedMetadata(video)
   video.currentTime = 3
-  const frame = screen.getByRole('group', { name: /Space phát/ })
+  const frame = screen.getByTestId('proof-surface')
   vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) })
-  fireEvent.click(frame, { clientX: 50, clientY: 50 })
+  // jsdom's PointerEvent drops clientX/Y; the shared annotation layer listens to pointer events.
+  for (const type of ['pointerdown', 'pointerup']) fireEvent(frame, new MouseEvent(type, { bubbles: true, clientX: 50, clientY: 50 }))
   fireEvent.change(screen.getByPlaceholderText('Vị trí này cần thay đổi gì?'), { target: { value: 'Đổi cảnh tại đây' } })
   m.persist.mockResolvedValue({ ok: true })
   fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu chỉnh sửa \(1 ghi chú\)/ }))

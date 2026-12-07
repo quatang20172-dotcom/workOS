@@ -6,6 +6,59 @@ import { listReviewAgents, sendReviewToAgent } from '@/workos/actions/review'
 import type { OrderAsset } from '@/workos/lib/order-delivery'
 import { canStaff, useStore, type Order } from '../store'
 import { Btn, Empty, FileInput, Icon } from '../ui'
+import { captureProofPage, renderPdfPageImages, uploadPdfPageImage, uploadProofPageCapture } from '@/workos/actions/proofCapture'
+import { proofPageUrl, proofWidths, type ProofPreset } from '@/workos/lib/proof-annotation'
+import { readDataUrl } from '../lib/read-data-url'
+
+const presetText: Record<ProofPreset, string> = { desktop: 'Desktop', tablet: 'Tablet', mobile: 'Mobile' }
+
+/** Staff add a website (full-page capture at a device width) as a proof of the next draft. */
+export function WebsiteProofForm({ o, disabled, onDone }: { o: Order; disabled: boolean; onDone: (message: string) => void }) {
+  const [url, setUrl] = useState('')
+  const [preset, setPreset] = useState<ProofPreset>('desktop')
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const safe = proofPageUrl(url)
+  const run = async (what: string, action: () => Promise<unknown>, message: string) => { setBusy(what); setError(''); try { await action(); onDone(message) } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được.') } finally { setBusy('') } }
+  return <fieldset className="grid gap-2 rounded-r2 border border-line p-3" disabled={disabled || Boolean(busy)}>
+    <legend className="px-1 text-[13px]">Website cần duyệt</legend>
+    <p className="text-xs text-ink-3">Chụp toàn trang ở độ rộng thiết bị để khách ghim/vẽ trực tiếp. Mỗi thiết bị là một ảnh riêng.</p>
+    <div className="flex flex-wrap gap-2 items-end">
+      <label className="grid gap-1 text-[13px] flex-1 min-w-[12rem]">URL trang<input type="url" className="h-10 border border-line rounded-r bg-background px-2" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" /></label>
+      <label className="grid gap-1 text-[13px]">Thiết bị<select className="h-10 border border-line rounded-r bg-background px-2" value={preset} onChange={e => setPreset(e.target.value as ProofPreset)}>{(Object.keys(proofWidths) as ProofPreset[]).map(p => <option key={p} value={p}>{presetText[p]} · {proofWidths[p]} px</option>)}</select></label>
+      <Btn size="s" kind="primary" disabled={!safe} onClick={() => void run('capture', () => captureProofPage({ scope: { code: o.code }, url: safe!, preset }), 'Đã chụp trang và thêm vào bản nháp.')}><Icon name="camera" />{busy === 'capture' ? 'Đang chụp…' : 'Chụp trang'}</Btn>
+    </div>
+    <label className="grid gap-1 text-xs">Hoặc tải ảnh chụp toàn trang cho URL này (PNG/JPEG/WebP, tối đa 10 MB)<FileInput aria-label="Tải ảnh chụp toàn trang" accept="image/png,image/jpeg,image/webp" disabled={!safe} onChange={event => {
+      const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''
+      if (!file || !safe) return
+      void run('upload', async () => uploadProofPageCapture({ scope: { code: o.code }, url: safe, preset, upload: { name: file.name, type: file.type, dataUrl: await readDataUrl(file) } }), 'Đã thêm ảnh chụp trang vào bản nháp.')
+    }} /></label>
+    {busy && <p role="status" className="text-xs">Đang xử lý…</p>}
+    {error && <p role="alert" className="text-xs text-warn">{error}</p>}
+  </fieldset>
+}
+
+/** Page images let reviewers pin/draw on a specific PDF page. */
+function PdfPagesControl({ o, pdf, pages, onChanged }: { o: Order; pdf: OrderAsset; pages: number; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const run = async (action: () => Promise<string>) => { setBusy(true); setError(''); setMessage(''); try { setMessage(await action()); onChanged() } catch (e) { setError(e instanceof Error ? e.message : 'Không thực hiện được.') } finally { setBusy(false) } }
+  return <div className="grid gap-1.5 pl-8 pb-2">
+    <p className="text-xs text-ink-3">{pages ? `${pages} trang có ảnh để ghim/vẽ.` : 'Chưa có ảnh trang: khách chỉ góp ý theo số trang.'}</p>
+    <div className="flex flex-wrap gap-1.5 items-center">
+      <Btn size="s" disabled={busy} onClick={() => void run(async () => `Đã tách ${(await renderPdfPageImages({ code: o.code, pdfAsset: pdf.id })).pages} trang.`)}>Tách trang tự động</Btn>
+      <label className="text-xs grid gap-1">Tải ảnh từng trang (chọn nhiều ảnh, theo thứ tự trang)<FileInput aria-label={`Ảnh trang PDF ${pdf.label}`} multiple accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event => {
+        const picked = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''
+        if (!picked.length) return
+        const sorted = picked.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+        void run(async () => { for (const [i, file] of sorted.entries()) await uploadPdfPageImage({ code: o.code, pdfAsset: pdf.id, page: i + 1, upload: { name: file.name, type: file.type, dataUrl: await readDataUrl(file) } }); return `Đã tải ${sorted.length} ảnh trang.` })
+      }} /></label>
+    </div>
+    {busy && <p role="status" className="text-xs">Đang xử lý trang PDF…</p>}
+    {message && <p role="status" className="text-xs text-ok">{message}</p>}{error && <p role="alert" className="text-xs text-warn">{error}</p>}
+  </div>
+}
 
 export function OrderFileList({ o, kind, version }: { o: Order; kind: 'preview' | 'original'; version?: number }) {
   const { db } = useStore()
@@ -22,9 +75,11 @@ export function OrderFileList({ o, kind, version }: { o: Order; kind: 'preview' 
   }, [o.code, o.version, o.job, o.status, attempt])
   if (filesError) return <div className="grid gap-2"><p role="alert">Không tải được danh sách tệp.</p><Btn onClick={() => retry(previous => previous + 1)}>Thử tải lại tệp</Btn></div>
   if (!files) return <p role="status">Đang tải danh sách tệp…</p>
-  const selected = files.filter(f => f.kind === kind && (version === undefined || f.version === version))
+  const selected = files.filter(f => f.kind === kind && !f.pdfAsset && (version === undefined || f.version === version))
+  const staffPdf = (f: OrderAsset) => kind === 'preview' && db.session.admin && canStaff(db, 'work.manage') && f.mimeType === 'application/pdf' && f.version >= o.version
   return <section className="grid gap-3">{error && <p role="alert" className="text-xs text-warn">{error} Bạn có thể chọn tệp để thử lại.</p>}
     {!selected.length ? <Empty text={kind === 'preview' ? 'Chưa có bản nháp được gửi duyệt.' : 'Studio chưa tải tệp bàn giao.'} cta={<a className="inline-flex items-center min-h-11 text-accent" href={db.session.admin ? "#/admin/viec" : "#/app/chat"}>{db.session.admin ? "Mở Sản xuất" : "Mở Trợ lý"}</a>} /> : <ul className="divide-y divide-line border-y border-line">{selected.map(f => <li key={f.id} className="flex items-center gap-3 py-3"><Icon name="file" /><span className="flex-1 min-w-0"><span className="block text-sm break-words">{f.label}</span><span className="text-xs text-ink-3">v{f.version} · {(f.filesize / 1024).toFixed(0)} KB · {f.filename}</span></span><Btn size="s" disabled={Boolean(busy)} onClick={async () => { setBusy(f.id); setError(''); try { const result = await getOrderAssetUrl({ code: o.code, asset: f.id }); if (kind === 'preview') window.open(result.url, '_blank', 'noopener,noreferrer'); else { const link = document.createElement('a'); link.href = result.url; link.download = f.filename; link.click() } } catch (e) { setError(e instanceof Error ? e.message : 'Không mở được tệp.') } finally { setBusy('') } }}><Icon name={kind === 'preview' ? 'eye' : 'down'} />{kind === 'preview' ? 'Xem bản nháp' : 'Tải về'}</Btn></li>)}</ul>}
+    {selected.filter(staffPdf).map(f => <div key={`pages-${f.id}`} className="grid gap-1"><p className="text-xs">PDF · {f.label}</p><PdfPagesControl o={o} pdf={f} pages={files.filter(p => p.pdfAsset === f.id).length} onChanged={() => retry(n => n + 1)} /></div>)}
   </section>
 }
 
@@ -138,6 +193,7 @@ export default function OrderDelivery({ o }: { o: Order }) {
       }, 'Đã tải tệp.')
     }} /></label>
     {!canUpload && <p className="text-xs text-ink-3">Không thể tải loại tệp này ở bước hiện tại.</p>}
+    {kind === 'preview' && (canSubmit || o.job === 'client_review') && <WebsiteProofForm o={o} disabled={busy} onDone={message => { setRefresh(n => n + 1); setNotice(message) }} />}
     {busy && <p role="status">Đang xử lý bản nháp và tệp…</p>}
     {syncFailed && <div role="alert">Đã lưu, nhưng chưa tải được trạng thái mới. <Btn disabled={busy} onClick={() => void refreshApp()}>Tải lại trạng thái</Btn></div>}
     {canSubmit && o.version > 0 && preferenceKey && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={autoSend} disabled={busy} onChange={event => setAutoSend(event.target.checked)} />Gửi AI kiểm tra ngay sau khi tạo bản sửa</label>}

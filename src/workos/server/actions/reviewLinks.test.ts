@@ -138,3 +138,22 @@ it('passes the exact round snapshot so a concurrent revoke fences a pending deci
   await expect(decidePublicReview({ ...input(), decision: 'approved' })).rejects.toThrow('vừa thay đổi')
   expect(order.jobState).toBe('client_review')
 })
+it('persists guest drawings on a paused video frame and marks on a PDF page', async () => {
+  const pdf = { id: 'pdf-a', order: 'order-a', version: 1, kind: 'preview', mimeType: 'application/pdf', label: 'PDF', storagePath: 'private/pdf' }
+  m.findByID.mockImplementation(async ({ collection, id }) => {
+    if (collection === 'review-rounds') return structuredClone(round)
+    if (collection === 'orders') return structuredClone(order)
+    if (id === asset.id) return { ...asset }
+    if (id === pdf.id) return { ...pdf }
+    throw new Error('Missing')
+  })
+  m.find.mockResolvedValue({ docs: [] })
+  const shape = { tool: 'arrow', color: '#2563eb', stroke: 2, points: [{ x: 10, y: 10 }, { x: 40, y: 50 }] }
+  await decidePublicReview({ token, name: 'Khách A', decision: 'changes_requested', annotations: [
+    { assetId: asset.id, x: 10, y: 10, timeSec: 2.5, text: 'Mũi tên', proof: { preset: 'desktop', viewportWidth: 1280, scrollY: 0, shape } },
+    { assetId: pdf.id, x: 20, y: 30, page: 2, kind: 'region', region: { width: 10, height: 10 }, text: 'Trang hai' },
+  ] })
+  const created = m.create.mock.calls.map(c => c[0].data).filter(d => d.text?.startsWith('Khách A:'))
+  expect(created[0]).toMatchObject({ kind: 'timecode', timeSec: 2.5, region: { proof: { shape } } })
+  expect(created[1]).toMatchObject({ kind: 'region', page: 2, assetId: 'pdf-a', region: { width: 10, height: 10 } })
+})

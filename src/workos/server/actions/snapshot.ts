@@ -63,7 +63,7 @@ export type CustomerSnapshot = {
       version: number
       annots: {
         proof?: import('@/workos/lib/proof-annotation').ProofContext
-        id: number; x: number; y: number; text: string; kind?: 'pin' | 'region' | 'timecode'; timeSec?: number; endSec?: number; assetId?: string
+        id: number; x: number; y: number; text: string; kind?: 'pin' | 'region' | 'timecode'; timeSec?: number; endSec?: number; page?: number; assetId?: string
         region?: { x: number; y: number; width: number; height: number }
         asset?: number; assetLabel?: string; viewport?: 'desktop' | 'tablet' | 'mobile'
         status?: 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'
@@ -142,6 +142,7 @@ function buildRevisionsByOrder(docs: any[]) {
       kind: comment.kind,
       timeSec: comment.timeSec,
       endSec: comment.endSec,
+      ...(typeof comment.page === 'number' ? { page: comment.page } : {}),
       assetId: comment.assetId,
       proof: comment.region?.proof,
       region: comment.region?.width != null && comment.region?.height != null

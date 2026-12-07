@@ -2,9 +2,10 @@ import { ReplyAttachment } from './ReplyAttachment'
 import type { ReviewAttachment } from '@/workos/lib/review-attachment'
 import { DiscussionSurface } from './DiscussionSurface'
 import { useEffect, useId, useRef, useState } from 'react'
+import { formatTimecode } from '@/workos/lib/review-timecode'
 import { matchesThreadFilter, type ProofContext } from '@/workos/lib/proof-annotation'
 export type DiscussionThread = {
-  id: number; unread?: number; text: string; status?: string; assetLabel?: string; proof?: ProofContext
+  id: number; unread?: number; text: string; status?: string; assetLabel?: string; proof?: ProofContext; timeSec?: number; page?: number
   replies?: { id: string; text: string; from: string; t: number; attachment?: ReviewAttachment }[]
 }
 const control = 'min-h-11 min-w-11 rounded-r border border-line px-3 hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent'
@@ -65,9 +66,9 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
       <div role="group" aria-label="Lọc trao đổi" className="flex flex-wrap gap-2">{(['all', 'open', 'resolved'] as const).map(f => <button type="button" key={f} className={control} aria-pressed={filter === f} onClick={() => setFilter(f)}>{{ all: 'Tất cả', open: 'Đang mở', resolved: 'Đã xử lý' }[f]}</button>)}</div>
       {!visible.length && <p className="text-sm text-ink-3">Chưa có ghi chú trong bộ lọc này.</p>}
       <ol className="grid gap-2">{visible.map(t => <li key={t.id} className={`border rounded-r p-3 grid gap-2 break-words ${t.id === active ? 'border-accent' : 'border-line'}`}>
-        <button type="button" className={`${control} text-left flex flex-wrap gap-2 items-center`} onClick={() => void selectThread(t)} aria-pressed={active === t.id}>#{threads.indexOf(t) + 1}{t.unread ? ` · ${t.unread} chưa đọc` : ''} · {t.assetLabel ?? 'Bản nháp'} <span className="ml-auto text-xs">{({ open: 'Mới', in_progress: 'Đang xử lý', fixed: 'Đã sửa', confirming: 'Chờ xác nhận', resolved: 'Đã xử lý' } as Record<string, string>)[t.status ?? 'open']}</span></button>
+        <button type="button" className={`${control} text-left flex flex-wrap gap-2 items-center`} onClick={() => void selectThread(t)} aria-pressed={active === t.id}>#{threads.indexOf(t) + 1}{t.unread ? ` · ${t.unread} chưa đọc` : ''} · {t.assetLabel ?? 'Bản nháp'}{t.timeSec !== undefined ? ` · ${formatTimecode(t.timeSec)}` : ''}{t.page && !t.assetLabel?.includes('trang') ? ` · trang ${t.page}` : ''}{t.proof?.shape ? ' · nét vẽ' : ''} <span className="ml-auto text-xs">{({ open: 'Mới', in_progress: 'Đang xử lý', fixed: 'Đã sửa', confirming: 'Chờ xác nhận', resolved: 'Đã xử lý' } as Record<string, string>)[t.status ?? 'open']}</span></button>
         <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{t.text}</p>
-        {t.proof?.pageUrl && <p className="text-xs break-all">{t.proof.pageUrl} · {t.proof.preset} · cuộn {t.proof.scrollY}px</p>}
+        {t.proof?.pageUrl && <p className="text-xs break-all">{t.proof.pageUrl} · {t.proof.preset} · {t.proof.fullPage ? `cách đầu trang ${t.proof.scrollY}px` : `cuộn ${t.proof.scrollY}px`}</p>}
         {t.proof?.attachment && <a href={t.proof.attachment} target="_blank" rel="noreferrer" className={control}>Xem ảnh đính kèm</a>}
         <ol aria-live="polite" aria-relevant="additions text" className="grid gap-2 pl-3 border-l border-line">{t.replies?.map(r => <li key={r.id} className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"><b>{r.from === 'ai' ? 'AI · Chỉ nhân sự xem' : r.from === 'owner' ? 'Studio' : 'Bạn / người duyệt'}</b><p>{r.text}</p>{r.attachment && onAttachment && <ReplyAttachment attachment={r.attachment} load={() => onAttachment(t.id, r.attachment!.id)} />}</li>)}</ol>
         {onWorkflowStatus && <label className="grid gap-1 text-sm">Trạng thái<select className={control} disabled={saving || busy} value={t.status ?? 'open'} onChange={e => { const status = e.target.value as 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'; void perform(() => onWorkflowStatus(t.id, status)) }}>{Object.entries({ open: 'Mới', in_progress: 'Đang xử lý', fixed: 'Đã sửa', confirming: 'Chờ xác nhận', resolved: 'Đã xử lý' }).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}

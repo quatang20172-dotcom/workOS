@@ -20,6 +20,7 @@ type ReviewAnnotationInput = {
   kind?: 'pin' | 'region' | 'timecode'
   timeSec?: number
   endSec?: number
+  page?: number
   assetId?: string
   region?: { width: number; height: number }
   asset?: number
@@ -135,7 +136,7 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
       user: current,
       overrideAccess: false,
     })
-    if (duplicate.docs.some(c => c.assetId === annotation.assetId && JSON.stringify(c.region?.proof ?? null) === JSON.stringify(annotation.proof ?? null) && (annotation.kind !== 'region' || (c.region?.width === annotation.region?.width && c.region?.height === annotation.region?.height)))) continue
+    if (duplicate.docs.some(c => c.assetId === annotation.assetId && (c.page ?? undefined) === (annotation.page ?? undefined) && JSON.stringify(c.region?.proof ?? null) === JSON.stringify(annotation.proof ?? null) && (annotation.kind !== 'region' || (c.region?.width === annotation.region?.width && c.region?.height === annotation.region?.height)))) continue
     await payload.create({
       collection: 'review-comments',
       data: {
@@ -150,6 +151,7 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
         assetId: annotation.assetId,
         timeSec: annotation.timeSec,
         endSec: annotation.endSec,
+        ...(annotation.page ? { page: annotation.page } : {}),
         x: annotation.x,
         y: annotation.y,
         region: annotation.proof ? { ...annotation.region, proof: annotation.proof } : annotation.region,

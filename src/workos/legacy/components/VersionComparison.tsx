@@ -18,7 +18,7 @@ export function VersionComparison({ code, version }: { code: string; version: nu
     setFiles([]); setError(''); setLoading(true)
     void listOrderAssets(code).then(result => {
       if (!alive) return
-      const previews = result.filter(f => f.kind === 'preview').sort((a, b) => a.version - b.version)
+      const previews = result.filter(f => f.kind === 'preview' && !f.pdfAsset).sort((a, b) => a.version - b.version)
       setFiles(previews)
       setLeft(previews.find(f => f.version === version - 1)?.id ?? previews[0]?.id ?? '')
       setRight(previews.find(f => f.version === version)?.id ?? previews.at(-1)?.id ?? '')

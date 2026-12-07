@@ -27,7 +27,7 @@ export interface ReviewReply { id: string; t: number; from: 'client' | 'owner'; 
 export interface Annot {
   proof?: import('@/workos/lib/proof-annotation').ProofContext
   id: number; x: number; y: number; text: string
-  kind?: 'pin' | 'region' | 'timecode'; timeSec?: number; endSec?: number; assetId?: string; region?: { x: number; y: number; width: number; height: number }
+  kind?: 'pin' | 'region' | 'timecode'; timeSec?: number; endSec?: number; page?: number; assetId?: string; region?: { x: number; y: number; width: number; height: number }
   asset?: number; assetLabel?: string; viewport?: ReviewViewport; status?: ReviewStatus; replies?: ReviewReply[]
 }
 export interface Revision {

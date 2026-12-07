@@ -46,3 +46,28 @@ it('accepts explicit end coordinates and intermediate pen points from the keyboa
   fireEvent.submit(screen.getByRole('button', { name: 'Thêm ghi chú' }).closest('form')!)
   expect(add).toHaveBeenCalledWith(expect.anything(), undefined, expect.objectContaining({ shape: expect.objectContaining({ points: [{ x: 50, y: 50 }, { x: 75, y: 60 }, { x: 75, y: 90 }] }) }))
 })
+it('stores full-page y on a captured screenshot instead of a typed scroll position', () => {
+  const add = vi.fn()
+  render(<ProofCanvas image="/capture.png" capture={{ pageUrl: 'https://example.com/', preset: 'mobile', viewportWidth: 360, width: 720, height: 8000 }} label="Ảnh trang" pins={[]} onSelect={vi.fn()} onAdd={add} />)
+  expect(screen.queryByLabelText(/Vị trí cuộn/)).toBeNull()
+  fireEvent.change(screen.getByLabelText('Y (%)'), { target: { value: '50' } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Thêm ghi chú' }).closest('form')!)
+  // 50% of an 8000 px image captured at 2x for a 360 px viewport = 2000 CSS px down the page.
+  expect(add).toHaveBeenCalledWith({ x: 50, y: 50 }, undefined, { pageUrl: 'https://example.com/', preset: 'mobile', viewportWidth: 360, scrollY: 2000, fullPage: true, imageHeight: 8000 })
+})
+it('offers a server capture of the typed URL at the chosen device and reports its error', async () => {
+  const capture = vi.fn().mockRejectedValue(new Error('Chưa cấu hình dịch vụ chụp trang'))
+  render(<ProofCanvas website label="Trang" pins={[]} onSelect={vi.fn()} onAdd={vi.fn()} onCapture={capture} />)
+  fireEvent.change(screen.getByLabelText('URL trang cần duyệt'), { target: { value: 'http://example.com/a' } })
+  fireEvent.change(screen.getByLabelText('Thiết bị'), { target: { value: 'tablet' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Chụp trang' }))
+  expect(capture).toHaveBeenCalledWith('http://example.com/a', 'tablet')
+  expect((await screen.findByRole('alert')).textContent).toContain('Chưa cấu hình')
+})
+it('draws a rectangle shape with the Khung vẽ tool', () => {
+  const add = vi.fn()
+  render(<ProofCanvas image="/preview.png" label="Ảnh" pins={[]} onSelect={vi.fn()} onAdd={add} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Khung vẽ' }))
+  fireEvent.submit(screen.getByRole('button', { name: 'Thêm ghi chú' }).closest('form')!)
+  expect(add).toHaveBeenCalledWith({ x: 50, y: 50 }, undefined, expect.objectContaining({ shape: expect.objectContaining({ tool: 'rect', points: [{ x: 50, y: 50 }, { x: 60, y: 60 }] }) }))
+})
