@@ -25,10 +25,11 @@ it('limits the overview to five direct actions with a link to the full hub', asy
 
 it('opens the selected server-provided action and preserves filtering', async () => {
   render(<PendingWork />)
-  const action = await screen.findByRole('link', { name: 'Mở xử lý' })
+  const action = await screen.findByRole('link', { name: 'Trả lời' })
   expect(action).toHaveAttribute('href', items[0].href)
   fireEvent.click(screen.getByRole('button', { name: /Việc số 1/ }))
-  expect(screen.getByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[1].href)
+  expect(screen.getByRole('link', { name: 'Duyệt' })).toHaveAttribute('href', items[1].href)
+  expect(screen.getByRole('button', { name: /Cần bạn\s*6/ })).toBeInTheDocument()
   fireEvent.change(screen.getByRole('combobox', { name: 'Loại' }), { target: { value: 'tool' } })
   expect(within(screen.getByRole('list', { name: 'Việc chờ' })).getAllByRole('button')).toHaveLength(1)
 })
@@ -36,13 +37,13 @@ it('opens the selected server-provided action and preserves filtering', async ()
 it('offers a next page for an empty queue and retry for a failed request', async () => {
   mocks.list.mockResolvedValueOnce({ userId: 'staff', items: [] })
   const { unmount } = render(<PendingWork />)
-  expect(await screen.findByRole('link', { name: 'Xem Sản xuất' })).toHaveAttribute('href', '#/admin/viec')
+  expect(await screen.findByRole('link', { name: 'Xem bảng việc' })).toHaveAttribute('href', '#/admin/viec/bang-viec')
   unmount()
   mocks.list.mockRejectedValueOnce(new Error('Không tải được việc chờ.'))
   render(<PendingWork />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được việc chờ.')
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
-  expect(await screen.findByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[0].href)
+  expect(await screen.findByRole('link', { name: 'Trả lời' })).toHaveAttribute('href', items[0].href)
 })
 
 it('recovers from a first request that never settles instead of staying on the loading skeleton', async () => {
@@ -52,6 +53,17 @@ it('recovers from a first request that never settles instead of staying on the l
     render(<PendingWork />)
     expect(screen.getByLabelText('Đang tải')).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(LOAD_TIMEOUT_MS + RETRY_MS + 50)
-    expect(await screen.findByRole('link', { name: 'Mở xử lý' })).toHaveAttribute('href', items[0].href)
+    expect(await screen.findByRole('link', { name: 'Trả lời' })).toHaveAttribute('href', items[0].href)
+  } finally { vi.useRealTimers() }
+})
+
+it('turns a load that never finishes into an error with retry after 15 seconds', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    mocks.list.mockReturnValue(new Promise(() => undefined))
+    render(<PendingWork />)
+    await vi.advanceTimersByTimeAsync(15_050)
+    expect(await screen.findByRole('alert')).toHaveTextContent('máy chủ phản hồi quá lâu')
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
   } finally { vi.useRealTimers() }
 })

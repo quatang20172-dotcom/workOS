@@ -14,7 +14,7 @@ import { navigate } from '../../router'
 import { canStaff, activeServices, creditOf, orderStatusAdmin, serviceOf, useStore, type Thread } from '../../store'
 import { price } from '../../lib/pricing'
 import { QuoteLines } from '../../components/QuoteLines'
-import { AIBadge, Avatar, Btn, Empty, Icon, Modal, vnd, when } from '../../ui'
+import { AIBadge, Avatar, Btn, Empty, ErrorState, FilterChips, Icon, Modal, buttonClass, useLoadTimeout, vnd, when } from '../../ui'
 import { getStaffInbox } from '@/workos/actions/conversation'
 import { updateManagedCustomer } from '@/workos/actions/staff'
 import { quoteStatusLabel } from '../../lib/quote-status'
@@ -44,10 +44,12 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   const [switching, setSwitching] = useState(false)
   const [switchError, setSwitchError] = useState('')
   const end = useRef<HTMLDivElement>(null)
+  const loadTimedOut = useLoadTimeout(loading, undefined, reload)
   const name = (t: Thread) => db.customers.find((c) => c.id === t.customer)?.name || 'Khách mới'
   const last = (t: Thread) => t.messages[t.messages.length - 1]
-  const threads = db.threads.slice().sort((a, b) => (last(b)?.t ?? 0) - (last(a)?.t ?? 0)).filter((t) =>
-    f === 'all' ? true : f === 'waiting' ? t.handoff || t.takeover : f === 'ai' ? !t.handoff && !t.takeover : t.unread > 0)
+  const matches = (t: Thread, filter: F) => filter === 'all' ? true : filter === 'waiting' ? t.handoff || t.takeover : filter === 'ai' ? !t.handoff && !t.takeover : t.unread > 0
+  const threads = db.threads.slice().sort((a, b) => (last(b)?.t ?? 0) - (last(a)?.t ?? 0)).filter((t) => matches(t, f))
+  const filterChips = ([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, label]) => ({ id, label, count: db.threads.filter(t => matches(t, id)).length }))
   const th = db.threads.find((t) => t.id === selected)
   const c = th && db.customers.find((x) => x.id === th.customer)
   const orders = th ? db.orders.filter((o) => o.customer === th.customer) : []
@@ -92,19 +94,16 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
   }
 
   return (
-    <div style={viewportStyle} className={`grid ${th ? 'grid-cols-[300px_minmax(0,1fr)_300px] max-xl:grid-cols-[280px_minmax(0,1fr)]' : 'grid-cols-1'} max-md:grid-cols-1 h-[calc(100dvh-53px)] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
+    <div style={viewportStyle} className={`grid ${th ? 'grid-cols-[320px_minmax(0,1fr)_300px] max-xl:grid-cols-[300px_minmax(0,1fr)]' : 'grid-cols-[320px_minmax(0,1fr)] max-xl:grid-cols-[300px_minmax(0,1fr)]'} max-md:grid-cols-1 h-[calc(100dvh-154px)] min-h-[480px] max-md:h-[calc(100dvh-116px-env(safe-area-inset-bottom))]`}>
       <aside className={`border-r border-line flex flex-col min-h-0 ${th ? 'max-md:hidden' : ''}`}>
         <div className="px-4 pt-4 pb-2 grid gap-2.5">
           <ReviewUnread /><h2 className="text-sm">Hội thoại{(() => { const unread = db.threads.reduce((n, t) => n + t.unread, 0); return unread ? <span className="text-xs text-ink-3 font-normal">{` · ${unread} chưa đọc`}</span> : null })()}</h2>
           {syncError && <div role="alert" className="text-xs text-warn">{syncError}<button type="button" className="min-h-11 px-3 underline" onClick={() => setReload(n => n + 1)}>Thử tải lại</button></div>}
-          <div className="flex gap-1 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto no-scrollbar min-w-0">
-            {([['all', 'Tất cả'], ['waiting', 'Chờ nhân viên trả lời'], ['ai', 'AI đang xử lý'], ['unread', 'Chưa đọc']] as [F, string][]).map(([id, l]) => (
-              <button key={id} type="button" aria-pressed={f === id} onClick={() => setF(id)} className={`shrink-0 whitespace-nowrap min-h-11 px-2.5 rounded-r text-xs ${f === id ? 'bg-hover font-medium' : 'text-ink-2 hover:bg-soft'}`}>{l}</button>
-            ))}
-          </div>
+          <FilterChips label="Lọc hội thoại" items={filterChips} value={f} onChange={setF} />
         </div>
         <ul className="overflow-auto flex-1 px-2 pb-2">
-          {loading && threads.length === 0 && <li role="status">Đang tải hội thoại…</li>}
+          {loading && threads.length === 0 && !loadTimedOut && <li role="status" className="p-2.5 text-ui text-ink-3">Đang tải hội thoại…</li>}
+          {loading && threads.length === 0 && loadTimedOut && !syncError && <li><ErrorState message="Không tải được hội thoại: máy chủ phản hồi quá lâu." onRetry={() => setReload(n => n + 1)} /></li>}
           {!loading && !syncError && threads.length === 0 && <Empty text="Không có cuộc trò chuyện nào." hint="Hội thoại xuất hiện khi khách gửi tin nhắn; thử đổi bộ lọc." />}
           {threads.map((t) => (
             <li key={t.id}><a href={`#/admin/hop-thu/${t.id}`} aria-current={t === th ? 'true' : undefined} className={`flex gap-2.5 p-2.5 rounded-r ${t === th ? 'bg-hover' : 'hover:bg-soft'}`}>
@@ -119,6 +118,9 @@ function ConversationInbox({ selected, selectedWork }: { selected?: string; sele
         </ul>
       </aside>
 
+      {!th && <section aria-label="Chưa chọn hội thoại" className="max-md:hidden grid place-items-center p-8 text-center">
+        <div className="grid gap-2 justify-items-center max-w-sm"><span className="size-10 rounded-full bg-soft grid place-items-center text-ink-3"><Icon name="chat" /></span><p className="text-sm font-medium">Chọn một hội thoại để xem và trả lời</p><p className="text-ui text-ink-3">{threads.length ? `${threads.length} hội thoại trong bộ lọc này${db.threads.some(t => t.unread) ? ' · ưu tiên các cuộc có chấm chưa đọc' : ''}.` : 'Hội thoại xuất hiện khi khách nhắn tin.'}</p>{threads[0] && <a className={buttonClass('primary')} href={`#/admin/hop-thu/${threads[0].id}`}>Mở hội thoại mới nhất</a>}</div>
+      </section>}
       {th && (
         <section className={`flex flex-col min-h-0 min-w-0 ${!selected ? 'max-md:hidden' : ''}`}>
           <header className="flex items-center gap-2.5 max-sm:gap-1.5 px-5 max-sm:px-3 py-3 max-sm:py-1.5 border-b border-line flex-wrap max-sm:flex-nowrap">

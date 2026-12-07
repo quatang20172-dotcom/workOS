@@ -23,3 +23,6 @@ export function useRoute() {
 }
 
 export const navigate = (path: string) => { location.hash = path.startsWith('#') ? path : '#' + path }
+
+/** Query value from the hash route ("#/admin/viec/bang-viec?loc=late" → hashParam('loc') = 'late'), used by dashboard links into filtered lists. */
+export const hashParam = (name: string) => typeof window === 'undefined' ? null : new URLSearchParams(window.location.hash.split('?')[1] || '').get(name)

@@ -17,7 +17,8 @@ type FinanceView = 'overview' | 'transactions' | 'costs'
 
 export default function Finance({ view = 'overview' }: { view?: FinanceView }) {
   const { db, markPaid } = useStore()
-  const [range, setRange] = useState<FinanceRange>(30)
+  // Dashboard KPI links here with ?ky=7|30|90.
+  const [range, setRange] = useState<FinanceRange>(() => { const ky = Number(new URLSearchParams(window.location.hash.split('?')[1] || '').get('ky')); return ky === 7 || ky === 90 ? ky : 30 })
   const [status, setStatus] = useState<Payment['status'] | ''>('')
   const [query, setQuery] = useState('')
   const [settling, startSettling] = useTransition()

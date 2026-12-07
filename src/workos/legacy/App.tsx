@@ -347,7 +347,7 @@ function Shell({ admin = false, active, flush = false, crumbs, children }: { adm
           {admin && <span className={`max-sm:hidden text-xs font-medium rounded px-2 py-1 whitespace-nowrap ${db.session.staff === 'admin' ? 'bg-ink text-white' : 'bg-accent/10 text-accent'}`}>{staffOf(db).role}{db.session.staff === 'admin' ? ' · toàn quyền' : ''}</span>}
           <div className="ml-auto flex items-center gap-1 shrink-0">
             <ProfileMenu />
-            <Bell admin={admin} />
+            <Bell admin={admin} attention={admin ? attention : undefined} />
           </div>
         </header>
         <main className={`flex-1 min-w-0 ${flush ? '' : 'max-md:pb-24'}`}>{crumbs && <Breadcrumbs items={crumbs} />}<Suspense fallback={<ScreenFallback />}>{children}</Suspense></main>
@@ -367,7 +367,7 @@ function Shell({ admin = false, active, flush = false, crumbs, children }: { adm
   )
 }
 
-function Bell({ admin }: { admin: boolean }) {
+function Bell({ admin, attention }: { admin: boolean; attention?: ReturnType<typeof attentionCounts> }) {
   const { db, readNotifs } = useStore()
   const [open, setOpen] = useState(false)
   const [seenAt, setSeenAt] = useState(() => admin ? adminSeenAt(db.session.member ?? '') : 0)
@@ -398,6 +398,10 @@ function Bell({ admin }: { admin: boolean }) {
       {open && (
         <div className="absolute right-0 top-11 w-80 max-w-[calc(100vw-24px)] bg-white border border-line rounded-r2 shadow-[0_12px_32px_-12px_rgb(0_0_0/.2)] z-50 enter">
           <div className="px-4 py-3 border-b border-line flex flex-wrap gap-2 items-center"><p className="text-sm font-medium flex-1">Thông báo hoạt động</p><Btn size="s" disabled={!unread} onClick={() => { if (admin) { const at = Date.now(); markAdminNotifsRead(db.session.member ?? '', at); setSeenAt(at) } readNotifs(admin) }}>Đánh dấu tất cả đã đọc</Btn></div>
+          {attention && <a href="#/admin/hop-thu" onClick={() => setOpen(false)} className="grid gap-0.5 px-4 py-2.5 border-b border-line hover:bg-side">
+            <span className="text-ui font-medium">Cần bạn xử lý: <span className="tabular-nums">{attention.total}</span></span>
+            <span className="text-xs text-ink-3">Việc chờ {attention.pending ?? '…'} · Chờ kiểm tra {attention.qc} · Tin chưa đọc {attention.unread}</span>
+          </a>}
           {admin && <p className="px-4 py-2 text-xs text-ink-3">{ADMIN_NOTIFICATION_HINT}</p>}
           {list.length === 0 ? <p className="p-4 text-[13px] text-ink-3">Chưa có thông báo.</p> : (
             <ul className="max-h-96 overflow-auto">

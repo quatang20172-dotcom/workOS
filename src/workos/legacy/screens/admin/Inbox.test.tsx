@@ -14,13 +14,16 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-it('keeps the conversation list full width until a conversation is selected', async () => {
+it('shows the list beside a reply pane prompt on desktop until a conversation is selected', async () => {
   const { container } = render(<Inbox />)
-  expect(container.querySelector('.grid')?.className).toContain('grid-cols-1')
-  expect(container.querySelector('.grid')?.className).not.toContain('grid-cols-[300px')
+  expect(container.querySelector('.grid')?.className).toContain('grid-cols-[320px_minmax(0,1fr)]')
+  expect(container.querySelector('.grid')?.className).toContain('max-md:grid-cols-1')
+  expect(screen.getByText('Chọn một hội thoại để xem và trả lời')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Mở hội thoại mới nhất' })).toHaveAttribute('href', '#/admin/hop-thu/thread')
   expect(screen.getByRole('link', { name: /Cần tư vấn/ })).toHaveAttribute('href', '#/admin/hop-thu/thread')
   expect(screen.getByRole('heading', { name: 'Hội thoại · 2 chưa đọc' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Chờ nhân viên trả lời' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Chờ nhân viên/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Chưa đọc\s*\d/ })).toBeInTheDocument()
   expect(screen.queryByText('Chọn một cuộc trò chuyện.')).not.toBeInTheDocument()
   expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được hội thoại.')
 })

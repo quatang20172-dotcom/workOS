@@ -3,7 +3,7 @@ import { assignProductionOrder, getProductionPlanning, saveProductionSettings } 
 import { SLA_LABELS, type ProductionPlanning, type ProductionOrder, type ProductionSettings, type WorkSize } from '@/workos/lib/production-planning'
 import { Btn, useLoadTimeout } from '../ui'
 
-export function useProductionPlanning(code?: string) {
+export function useProductionPlanning(code?: string, disabled = false) {
   const [data, setData] = useState<ProductionPlanning | null>(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -11,6 +11,7 @@ export function useProductionPlanning(code?: string) {
     let alive = true
     let pending = false
     setData(null)
+    if (disabled) return
     const load = async () => {
       if (pending) return
       pending = true
@@ -24,8 +25,8 @@ export function useProductionPlanning(code?: string) {
     const timer = window.setInterval(() => { void load() }, 30000)
     window.addEventListener('focus', load)
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', load) }
-  }, [code, revision])
-  const timedOut = useLoadTimeout(!data && !error, undefined, revision)
+  }, [code, revision, disabled])
+  const timedOut = useLoadTimeout(!disabled && !data && !error, undefined, revision)
   return { data, error: error || (timedOut ? 'Không tải được tải việc và SLA: máy chủ phản hồi quá lâu.' : ''), refresh: () => setRevision(v => v + 1) }
 }
 type PlanningState = ReturnType<typeof useProductionPlanning>

@@ -3,7 +3,7 @@ import type { ProductionOrder } from '@/workos/lib/production-planning'
 import { ReviewRoundSummary } from '../../components/ReviewRoundPanel'
 import { useEffect, useState } from 'react'
 import { findService, personas } from '../../lib/catalog'
-import { navigate } from '../../router'
+import { hashParam, navigate } from '../../router'
 import { adminLabel, customerName, useStore, type Order } from '../../store'
 import { Avatar, Btn, FilterChips, Icon, ListToolbar, Page, PageHead, day, left, vnd } from '../../ui'
 import { JOB_STAGE_LABELS } from '../../lib/job-machine'
@@ -28,7 +28,7 @@ export default function Jobs({ mine = false }: { mine?: boolean }) {
   const [stage, setStage] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('stage') || '')
   useEffect(() => { const update = () => setStage(new URLSearchParams(window.location.hash.split('?')[1] || '').get('stage') || ''); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update) }, [])
   const [view, setView] = useState<'board' | 'list'>('board')
-  const [filter, setFilter] = useState<Filter>(mine ? 'mine' : 'all')
+  const [filter, setFilter] = useState<Filter>(() => { const loc = hashParam('loc'); return loc === 'late' || loc === 'attention' || loc === 'mine' ? loc : mine ? 'mine' : 'all' })
   useEffect(()=>{if(window.matchMedia('(max-width: 767px)').matches)setView('list')},[])
   const [service, setService] = useState('all')
   // Real studio service list (Dịch vụ & gói), plus any service an existing order still uses; never the prototype seed catalog.
