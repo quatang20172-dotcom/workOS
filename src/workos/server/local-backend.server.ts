@@ -740,6 +740,17 @@ export function serveLocalMediaRequest(request: Request): Response | null {
   if (payload.download) {
     headers.set('content-disposition', `attachment; filename="${String(payload.download).replace(/"/g, '')}"`)
   }
+  headers.set('accept-ranges', 'bytes')
+  // Byte ranges let local video previews seek like the hosted storage does.
+  const range = request.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/)
+  if (range && (range[1] || range[2])) {
+    const size = data.byteLength
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+    const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } })
+    headers.set('content-range', `bytes ${start}-${end}/${size}`)
+    return new Response(data.subarray(start, end + 1), { status: 206, headers })
+  }
   return new Response(data, { status: 200, headers })
 }
 
