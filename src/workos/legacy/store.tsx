@@ -148,6 +148,15 @@ export function stepIndex(o: Order): number {
     default: return 0
   }
 }
+/**
+ * Staff stepper position, read from the same order status as the header badge (orderStatus): once the
+ * customer has approved and the order waits for its final payment ("Chờ thanh toán cuối"), the
+ * "Khách duyệt" step is done and the order sits on "Hoàn tất" until it is paid and completed.
+ */
+export function staffStepIndex(o: Pick<Order, 'job' | 'progress' | 'status'>): number {
+  if (o.status === 'awaiting_final' || o.status === 'completed') return STEPS.length - 1
+  return stepIndex(o as Order)
+}
 export type Tone = 'run' | 'done' | 'wait' | 'queue' | 'stop'
 export function orderLabel(o: Order): { label: string; tone: Tone } {
   if (o.status === 'canceled') return { label: 'Đã hủy', tone: 'stop' }
@@ -612,6 +621,9 @@ function useStoreImpl() {
   const [typing, setTyping] = useState(false)
   const [appLoading, setAppLoading] = useState(true)
   const [appLoadError, setAppLoadError] = useState('')
+  // False until the first app snapshot answers (signed in or not): routes must not show the sign-in
+  // form or "not found" for a session that simply has not been checked yet.
+  const [appChecked, setAppChecked] = useState(false)
   const chatSending = useRef(false)
   const staffSending = useRef(new Set<string>())
   const preparedChat = useRef<{ me: string; id: string; input: Parameters<typeof persistConversationTurn>[0]; reply?: Msg; intake?: Thread['intake']; quote?: Quote } | null>(null)
@@ -695,6 +707,7 @@ function useStoreImpl() {
     try {
       const snapshot = await getAppSnapshot()
       hydrateAppSnapshot(snapshot)
+      setAppChecked(true)
       return snapshot.authenticated
     } catch (error) {
       setAppLoadError('Không tải được dữ liệu. Vui lòng thử lại.')
@@ -706,7 +719,13 @@ function useStoreImpl() {
   }, [hydrateAppSnapshot])
 
   useEffect(() => { try { localStorage.removeItem(KEY) } catch { /* storage unavailable */ } }, [])
-  useEffect(() => { void syncApp().catch(() => undefined) }, [syncApp])
+  useEffect(() => {
+    // A cold or just-deployed server can fail the first snapshot; retry a few times before showing the error.
+    let alive = true
+    const attempt = (left: number) => { void syncApp().catch(() => { if (alive && left > 0) setTimeout(() => { if (alive) attempt(left - 1) }, 2000) }) }
+    attempt(2)
+    return () => { alive = false }
+  }, [syncApp])
   useEffect(() => {
     // Real workflows advance only through authenticated server actions, never the prototype timer.
     const t = setInterval(() => { if (ref.current.session.admin || ref.current.session.client.loggedIn || ref.current.session.provider || ref.current.session.agent) void syncApp().catch(() => undefined) }, 30000)
@@ -1170,7 +1189,7 @@ providerLogin(id: string) { commit((d) => { d.session.provider = id }) },
     readProviderNotifs() { commit((d) => d.notifs.forEach((n) => { if (n.provider === d.session.provider) n.read = true })) },
     reset(empty = false) { const d = seed(empty); if (!empty) { d.session.admin = ref.current.session.admin; d.session.staff = ref.current.session.staff; d.session.provider = ref.current.session.provider } ref.current = d; setDb(d) },
   }
-  return { db, typing, appLoading, appLoadError, ...actions }
+  return { db, typing, appLoading, appLoadError, appChecked, ...actions }
 }
 
 type Store = ReturnType<typeof useStoreImpl>

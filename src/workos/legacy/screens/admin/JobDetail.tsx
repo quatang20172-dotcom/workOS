@@ -23,7 +23,7 @@ import { canTransition } from '../../lib/job-machine'
 import { JOB_TABS, jobHref, primaryJobAction, resolveJobTab, type JobPrimaryAction } from '../../lib/job-detail'
 import { printOrderReceipt } from '../../lib/receipt'
 import { navigate } from '../../router'
-import { canStaff, customerName, stepIndex, STEPS, useStore, type Order } from '../../store'
+import { canStaff, customerName, staffStepIndex, STEPS, useStore, type Order } from '../../store'
 import { Btn, ConfirmDialog, Icon, Page, StatusBadge, Tabs, day, vnd, when } from '../../ui'
 import { orderStatus } from '../../lib/status'
 
@@ -110,7 +110,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
           </div>
         </div>
         {(primary.disabledReason || primary.hint) && <p id="job-primary-reason" className="text-xs text-warn-ink">{primary.disabledReason ?? primary.hint}</p>}
-        {o.status !== 'canceled' ? <JobStepper steps={STAFF_STEPS} current={stepIndex(o)} /> : <p className="text-ui text-danger-ink">Việc đã hủy.</p>}
+        {o.status !== 'canceled' ? <JobStepper steps={STAFF_STEPS} current={staffStepIndex(o)} /> : <p className="text-ui text-danger-ink">Việc đã hủy.</p>}
         {updateError && <p role="alert" className="text-xs text-danger-ink">{updateError}</p>}
       </header>
       {canReadWork || canStaff(db, 'orders.read') ? <OrderAcceptances key={o.code} code={o.code} staff /> : null}

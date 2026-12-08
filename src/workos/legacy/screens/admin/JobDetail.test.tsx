@@ -53,3 +53,18 @@ it('selects the displayed assigned Mai and renders deduplicated labels and the a
   expect(screen.getByRole('option', { name: 'Mai · Thiết kế' })).toBeTruthy()
   expect(screen.getByText(/≤ \$1/)).toBeTruthy()
 })
+
+it('moves the stepper past "Khách duyệt" once the badge says the order waits for its final payment', () => {
+  const db = { session: { staff: 'admin', member: 'staff' }, staff: [{ id: 'staff', role: 'admin' }], customers: [], payments: [], orders: [] } as unknown as DB
+  mocks.store.mockReturnValue({ db })
+  const base = { code: 'AIS-2', service: 'logo', brand: 'Studio', version: 2, revisions: [], events: [], price: { total: 100 }, paid: 50, dueAt: 0, includedRevisions: 1, revisionsUsed: 0, extraRevisions: 0, progress: 100 }
+  const current = (html: string) => html.match(/aria-current="step"[^>]*>.*?<span class="text-xs[^"]*">([^<]+)/)?.[1]
+  const reviewing = renderToStaticMarkup(<JobDetail o={{ ...base, status: 'active', job: 'client_review' } as unknown as Order} />)
+  expect(current(reviewing)).toBe('Khách duyệt')
+  for (const job of ['client_review', 'accepted']) {
+    const html = renderToStaticMarkup(<JobDetail o={{ ...base, status: 'awaiting_final', job } as unknown as Order} />)
+    expect(html).toContain('Chờ thanh toán cuối')
+    expect(current(html)).toBe('Hoàn tất')
+    expect(html).toContain('Khách duyệt<span class="sr-only"> (xong)</span>')
+  }
+})
