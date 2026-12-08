@@ -38,8 +38,11 @@ export async function seedAcceptance() {
     if (!auth.ok) throw new Error(auth.error)
     ids[key] = auth.user.id
   }
+  const { notificationEventsSettled } = await import('@/workos/server/notification-action-hooks.server')
+  // Outbox reconciliation runs after an action answers; wait for it so disk snapshots are stable.
   const as = <T>(key: keyof typeof accounts, work: () => Promise<T>) =>
     authStore.run({ authUserId: ids[key], email: accounts[key].email, metadata: {} }, work)
+      .finally(() => notificationEventsSettled())
   // Fixture setup only: all workflow transitions below go through registry actions.
   for (const [key, role, permissions] of [
     ['staff', 'manager', null],

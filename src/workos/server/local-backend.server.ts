@@ -332,7 +332,13 @@ class LocalQueryBuilder {
   }
 
   eq(col: string, val: unknown) {
-    this.filters.push((row) => String(row[col] ?? '') === String(val ?? ''))
+    // Mirrors PostgREST's `data->>field` text projection for JSON document filters.
+    const jsonKey = col.startsWith('data->>') ? col.slice(7) : null
+    this.filters.push((row) => {
+      if (!jsonKey) return String(row[col] ?? '') === String(val ?? '')
+      const value = (row.data as Record<string, unknown> | undefined)?.[jsonKey]
+      return value != null && (typeof value === 'object' ? JSON.stringify(value) : String(value)) === String(val ?? '')
+    })
     return this
   }
 

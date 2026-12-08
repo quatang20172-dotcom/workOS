@@ -49,6 +49,9 @@ export async function revokeReviewLink(input: unknown) {
 async function publicContext(token: string, allowApprovalReplay = false) {
   const claims = verifyReviewLink(token)
   const payload = await getPayloadClient()
+  // Both ids come from the signed link: read the round and the order together. The order is only
+  // used after the round checks below pass.
+  const orderLookup = payload.findByID({ collection: 'orders', id: claims.order, overrideAccess: true, depth: 0 }).then(order => ({ order }), (error: unknown) => ({ error }))
   let round
   try { round = await payload.findByID({ collection: 'review-rounds', id: claims.round, overrideAccess: true, depth: 0 }) }
   catch { throw new Error('Link duyệt không còn khả dụng.') }
@@ -56,7 +59,9 @@ async function publicContext(token: string, allowApprovalReplay = false) {
   if (String(round.order) !== claims.order || round.stage !== 'client') throw new Error('Link duyệt không hợp lệ.')
   const replay = allowApprovalReplay && isGuestApprovalReplay(round, claims.nonce)
   if (!replay && round.status !== 'pending') throw new Error(round.status === 'changes_requested' ? 'Vòng duyệt đã gửi yêu cầu sửa.' : 'Vòng duyệt đã được duyệt.')
-  const order = await payload.findByID({ collection: 'orders', id: claims.order, overrideAccess: true, depth: 0 })
+  const lookedUp = await orderLookup
+  if ('error' in lookedUp) throw lookedUp.error
+  const order = lookedUp.order
   const acceptsDecision = replay ? String(order.customer) === String(round.decidedBy) : acceptsCurrentRound(order, round)
   if (String(order.id) !== claims.order || !acceptsDecision) throw new Error('Vòng duyệt không còn nhận phản hồi.')
   return { payload, round, order, claims, replay }

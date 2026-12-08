@@ -92,6 +92,30 @@ export function matches(doc: any, where?: Where): boolean {
   return true
 }
 
+const PUSHDOWN_TYPES = new Set(['text', 'textarea', 'email', 'select', 'relationship', 'upload', 'date'])
+/**
+ * Column filters implied by `where`: top-level (or `and`-nested) `equals` on a non-empty string for a
+ * declared scalar field. Arrays, `or`, dotted paths, hasMany fields, undeclared keys and non-string
+ * values are left to the in-memory matcher, so the result is always a superset of the real matches.
+ */
+export function pushdownEqualities(c: CollectionConfig | undefined, where: Where): Array<[string, string]> {
+  const out: Array<[string, string]> = []
+  const visit = (w: Where) => {
+    for (const [key, cond] of Object.entries(w ?? {})) {
+      if (key === 'and') { if (Array.isArray(cond)) (cond as Where[]).forEach(visit); continue }
+      if (key === 'or' || !cond || typeof cond !== 'object' || key.includes('.')) continue
+      const expected = rel((cond as Record<string, unknown>).equals)
+      if (typeof expected !== 'string' || !expected) continue
+      if (key === 'id') { out.push(['id', expected]); continue }
+      const field = c?.fields.find((f) => f.name === key)
+      if (!field || field.hasMany || !PUSHDOWN_TYPES.has(field.type)) continue
+      out.push([`data->>${key}`, expected])
+    }
+  }
+  visit(where)
+  return out
+}
+
 function sortDocs(docs: any[], sort?: string) {
   if (!sort) return docs
   const keys = sort.split(',').map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith('-') ? { k: s.slice(1), d: -1 } : { k: s, d: 1 }))
@@ -125,11 +149,17 @@ export class Payload {
     return { user: o.user ?? o.req?.user ?? null, context: { ...(o.req?.context ?? {}), ...(o.context ?? {}) }, payload: this }
   }
 
-  private async loadAll(slug: string): Promise<any[]> {
+  private async loadAll(slug: string, where?: Where): Promise<any[]> {
     const db = await getBackendAdmin()
     const out: any[] = []
+    // String equality conditions every match must satisfy are filtered in the database, so a lookup
+    // by code/order/round no longer downloads and parses the whole collection. The full `where` is
+    // still applied in memory afterwards; the database filter only narrows the candidate rows.
+    const pushed = where ? pushdownEqualities(this.collections[slug], where) : []
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from('app_docs').select('id,data').eq('collection', slug).range(from, from + 999)
+      let query = db.from('app_docs').select('id,data').eq('collection', slug)
+      for (const [column, value] of pushed) query = query.eq(column, value)
+      const { data, error } = await query.range(from, from + 999)
       if (error) throw new APIError(error.message, 500)
       out.push(...(data ?? []).map((r: any) => ({ ...(r.data as object), id: r.id })))
       if (!data || data.length < 1000) break
@@ -184,7 +214,7 @@ export class Payload {
     const req = this.req(o)
     const access = await this.accessWhere(c, 'read', req, o)
     if (access === false) throw new APIError('Bạn không có quyền thực hiện thao tác này.', 403)
-    let docs = (await this.loadAll(o.collection)).filter((d) => matches(d, o.where) && (access === true || matches(d, access)))
+    let docs = (await this.loadAll(o.collection, o.where)).filter((d) => matches(d, o.where) && (access === true || matches(d, access)))
     docs = sortDocs(docs, o.sort ?? '-createdAt')
     const totalDocs = docs.length
     const limit = o.pagination === false || o.limit === 0 ? totalDocs : o.limit ?? 10

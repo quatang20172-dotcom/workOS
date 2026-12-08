@@ -58,7 +58,7 @@ export const workosRpc = createServerFn({ method: 'POST' })
         return { ok: false as const, error: RATE_MESSAGE }
       }
     }
-    const [{ registry }, { authStore }, { getBackendAdmin }] = await Promise.all([
+    const [{ registry }, { authStore, resolveBearer }, { getBackendAdmin }] = await Promise.all([
       import('./server/registry'),
       import('./lib/app-auth'),
       import('./server/local-backend.server'),
@@ -71,11 +71,10 @@ export const workosRpc = createServerFn({ method: 'POST' })
     const localToken = data.localToken || reqHeaders.get('x-workos-local-token') || ''
     const header = reqHeaders.get('authorization') ?? ''
     const token = localToken || (header.startsWith('Bearer ') ? header.slice(7) : '')
-    let ctx = { authUserId: null as string | null, email: null as string | null, metadata: {} as Record<string, unknown> }
-    if (token) {
-      const supabaseAdmin = await getBackendAdmin()
-      const { data: auth } = await supabaseAdmin.auth.getUser(token)
-      if (auth.user?.email) ctx = { authUserId: auth.user.id, email: auth.user.email.toLowerCase(), metadata: auth.user.user_metadata ?? {} }
+    let ctx: Awaited<ReturnType<typeof resolveBearer>>
+    try { ctx = await resolveBearer(await getBackendAdmin(), token) }
+    catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.' }
     }
     try {
       const result = await authStore.run(ctx, () => (fn as (...a: unknown[]) => Promise<unknown>)(...data.args))

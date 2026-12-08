@@ -9,11 +9,15 @@ export const authStore = new AsyncLocalStorage<{ authUserId: string | null; emai
 
 async function loadOrCreateProfile(authUserId: string, email: string, metadata: Record<string, unknown>): Promise<User | null> {
   const supabaseAdmin = await getBackendAdmin()
-  const { data } = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'users').eq('id', authUserId).maybeSingle()
+  // The profile and both membership rows are keyed by the auth id: read them together (one round trip
+  // instead of three on every authenticated request).
+  const [{ data }, agents, memberships] = await Promise.all([
+    supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'users').eq('id', authUserId).maybeSingle(),
+    supabaseAdmin.from('app_docs').select('data').eq('collection', 'agent-memberships').eq('id', authUserId).maybeSingle(),
+    supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'partner-memberships').eq('id', authUserId).maybeSingle(),
+  ])
   if (data) {
-    const agents = await supabaseAdmin.from('app_docs').select('data').eq('collection', 'agent-memberships').eq('id', authUserId).maybeSingle()
     const agentMember = agents.data?.data as { active?: boolean } | undefined
-    const memberships = await supabaseAdmin.from('app_docs').select('id,data').eq('collection', 'partner-memberships').eq('id', authUserId).maybeSingle()
     const member = memberships.data?.data as { active?: boolean } | undefined
     return { ...(data.data as object), ...(member?.active ? { role: 'partner' } : agentMember ? { role: 'agent', ...(agentMember.active ? {} : { active: false }) } : {}), id: data.id, collection: 'users' } as unknown as User
   }
@@ -41,6 +45,24 @@ async function loadOrCreateProfile(authUserId: string, email: string, metadata: 
   }
   await supabaseAdmin.from('app_docs').insert({ collection: 'users', id: authUserId, data: doc })
   return { ...doc, id: authUserId, collection: 'users' } as User
+}
+
+export type AuthContext = { authUserId: string | null; email: string | null; metadata: Record<string, unknown> }
+export const AUTH_UNAVAILABLE_MESSAGE = 'Chưa kiểm tra được phiên đăng nhập. Máy chủ có thể đang khởi động lại, bạn thử lại sau giây lát.'
+/**
+ * Resolves a bearer token. A rejected token is anonymous; an auth service that could not answer
+ * (network error, 5xx) throws instead, so a busy or restarting server never looks like a sign-out.
+ */
+export async function resolveBearer(db: { auth: { getUser: (token: string) => Promise<{ data: { user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null }; error: { status?: number; name?: string } | null }> } }, token: string): Promise<AuthContext> {
+  const anonymous: AuthContext = { authUserId: null, email: null, metadata: {} }
+  if (!token) return anonymous
+  let result
+  try { result = await db.auth.getUser(token) }
+  catch { throw new Error(AUTH_UNAVAILABLE_MESSAGE) }
+  const { data, error } = result
+  if (error && (error.name === 'AuthRetryableFetchError' || (typeof error.status === 'number' && (error.status === 0 || error.status >= 500)))) throw new Error(AUTH_UNAVAILABLE_MESSAGE)
+  const user = data?.user
+  return user?.email ? { authUserId: user.id, email: user.email.toLowerCase(), metadata: user.user_metadata ?? {} } : anonymous
 }
 
 export const appAuth = {
