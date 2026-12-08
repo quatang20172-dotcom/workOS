@@ -170,8 +170,9 @@ export async function persistReviewBatch(input: ReviewBatchInput): Promise<{ ok:
   return { ok: true }
 }
 
-const managedComment = async (code: string, commentKey: number, current: User) => {
-  const payload = await getPayloadClient()
+type PayloadClient = Awaited<ReturnType<typeof getPayloadClient>>
+const managedComment = async (code: string, commentKey: number, current: User, client?: PayloadClient) => {
+  const payload = client ?? await getPayloadClient()
   const orders = await payload.find({
     collection: 'orders',
     where: { code: { equals: code } },
@@ -181,7 +182,7 @@ const managedComment = async (code: string, commentKey: number, current: User) =
     overrideAccess: false,
   })
   const order = orders.docs[0]
-  if (!order) return { payload, comment: undefined }
+  if (!order) return { payload, order: undefined, comment: undefined }
   const comments = await payload.find({
     collection: 'review-comments',
     where: { order: { equals: order.id } },
@@ -190,8 +191,14 @@ const managedComment = async (code: string, commentKey: number, current: User) =
     user: current,
     overrideAccess: false,
   })
-  return { payload, comment: comments.docs.find((item) => String(item.order) === String(order.id) && numericID(item.id) === commentKey) }
+  return { payload, order, comment: comments.docs.find((item) => String(item.order) === String(order.id) && numericID(item.id) === commentKey) }
 }
+
+const participantsFor = async (payload: PayloadClient, customer: unknown) => {
+  const users = await payload.find({ collection: 'users', where: { active: { equals: true } }, limit: 200, depth: 0, overrideAccess: true })
+  return reviewParticipants(users.docs, String(customer))
+}
+const settled = <T,>(work: Promise<T>, fallback: string) => work.then(value => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : fallback }))
 
 export async function replyManagedReview(
   code: string,
@@ -200,18 +207,25 @@ export async function replyManagedReview(
   mentions?: string[],
   attachmentId?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const current = await appAuth.currentUser() as User | null
-  if (!current || current.collection !== 'users' || current.active === false) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
+  // Validate the text before any lookup, then load the session and the Payload client together.
   const normalized = text.trim()
   if (normalized.length < 1 || normalized.length > 1200) return { ok: false, error: 'Nội dung trả lời không hợp lệ.' }
+  const [current, client] = await Promise.all([appAuth.currentUser() as Promise<User | null>, getPayloadClient()])
+  if (!current || current.collection !== 'users' || current.active === false) return { ok: false, error: 'Phiên đăng nhập đã hết hạn.' }
   const customer = current.role === 'customer'
   if (!customer && !hasStaffPermission(current, 'work.manage')) return { ok: false, error: 'Bạn không có quyền trả lời review.' }
-  const { payload, comment } = await managedComment(code, commentKey, current)
-  if (!comment) return { ok: false, error: 'Không tìm thấy comment.' }
-  let attachment: Awaited<ReturnType<typeof checkedReviewAttachment>>
-  try { attachment = await checkedReviewAttachment(payload, String(comment.order), attachmentId) } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Tệp không hợp lệ.' } }
+  const { payload, order, comment } = await managedComment(code, commentKey, current, client)
+  if (!comment || !order) return { ok: false, error: 'Không tìm thấy comment.' }
+  // The attachment check and the participant list are independent; the participants are only read when someone is mentioned.
+  const [attached, people] = await Promise.all([
+    settled(checkedReviewAttachment(payload, String(comment.order), attachmentId), 'Tệp không hợp lệ.'),
+    mentions?.length ? settled(participantsFor(payload, order.customer), 'Người được nhắc không hợp lệ.') : Promise.resolve({ ok: true as const, value: [] as { id: string; name: string }[] }),
+  ])
+  if (!attached.ok) return { ok: false, error: attached.error }
+  if (!people.ok) return { ok: false, error: people.error }
+  const attachment = attached.value
   let checked: string[]
-  try { checked = checkedReviewMentions(mentions, await listReviewParticipants(code)) } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Người được nhắc không hợp lệ.' } }
+  try { checked = checkedReviewMentions(mentions, people.value) } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Người được nhắc không hợp lệ.' } }
   await payload.update({
     collection: 'review-comments',
     id: comment.id,
@@ -262,8 +276,7 @@ export async function listReviewParticipants(code: string): Promise<{ id: string
   const payload = await getPayloadClient()
   const orders = await payload.find({ collection: 'orders', where: { code: { equals: code } }, limit: 1, depth: 0, user: current, overrideAccess: false })
   if (!orders.docs[0]) return []
-  const users = await payload.find({ collection: 'users', where: { active: { equals: true } }, limit: 200, depth: 0, overrideAccess: true })
-  return reviewParticipants(users.docs, String(orders.docs[0].customer))
+  return participantsFor(payload, orders.docs[0].customer)
 }
 
 export { sendReviewToAgent, listReviewAgentReplies, approveReviewAgentReply, listReviewAgents } from './reviewAgent'

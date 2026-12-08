@@ -6,7 +6,7 @@ import { formatTimecode } from '@/workos/lib/review-timecode'
 import { matchesThreadFilter, type ProofContext } from '@/workos/lib/proof-annotation'
 export type DiscussionThread = {
   id: number; unread?: number; text: string; status?: string; assetLabel?: string; proof?: ProofContext; timeSec?: number; page?: number
-  replies?: { id: string; text: string; from: string; t: number; attachment?: ReviewAttachment }[]
+  replies?: { id: string; text: string; from: string; t: number; attachment?: ReviewAttachment; /** Optimistic reply still being saved. */ pending?: boolean }[]
 }
 const control = 'min-h-11 min-w-11 rounded-r border border-line px-3 hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent'
 export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, participants = [], busy = false, children, onWorkflowStatus, onRead, onUpload, onAttachment }: {
@@ -70,11 +70,20 @@ export function ProofDiscussion({ threads, active, onSelect, onReply, onStatus, 
         <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{t.text}</p>
         {t.proof?.pageUrl && <p className="text-xs break-all">{t.proof.pageUrl} · {t.proof.preset} · {t.proof.fullPage ? `cách đầu trang ${t.proof.scrollY}px` : `cuộn ${t.proof.scrollY}px`}</p>}
         {t.proof?.attachment && <a href={t.proof.attachment} target="_blank" rel="noreferrer" className={control}>Xem ảnh đính kèm</a>}
-        <ol aria-live="polite" aria-relevant="additions text" className="grid gap-2 pl-3 border-l border-line">{t.replies?.map(r => <li key={r.id} className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"><b>{r.from === 'ai' ? 'AI · Chỉ nhân sự xem' : r.from === 'owner' ? 'Studio' : 'Bạn / người duyệt'}</b><p>{r.text}</p>{r.attachment && onAttachment && <ReplyAttachment attachment={r.attachment} load={() => onAttachment(t.id, r.attachment!.id)} />}</li>)}</ol>
+        <ol aria-live="polite" aria-relevant="additions text" className="grid gap-2 pl-3 border-l border-line">{t.replies?.map(r => <li key={r.id} className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"><b>{r.from === 'ai' ? 'AI · Chỉ nhân sự xem' : r.from === 'owner' ? 'Studio' : 'Bạn / người duyệt'}</b>{r.pending && <span className="text-xs text-ink-3"> · Đang gửi…</span>}<p>{r.text}</p>{r.attachment && onAttachment && <ReplyAttachment attachment={r.attachment} load={() => onAttachment(t.id, r.attachment!.id)} />}</li>)}</ol>
         {onWorkflowStatus && <label className="grid gap-1 text-sm">Trạng thái<select className={control} disabled={saving || busy} value={t.status ?? 'open'} onChange={e => { const status = e.target.value as 'open' | 'in_progress' | 'fixed' | 'confirming' | 'resolved'; void perform(() => onWorkflowStatus(t.id, status)) }}>{Object.entries({ open: 'Mới', in_progress: 'Đang xử lý', fixed: 'Đã sửa', confirming: 'Chờ xác nhận', resolved: 'Đã xử lý' }).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
         {onStatus && <button type="button" className={control} disabled={saving || busy} onClick={() => void perform(() => onStatus(t.id, t.status === 'resolved' ? 'open' : 'resolved'))}>{t.status === 'resolved' ? 'Mở lại' : 'Đã xử lý'}</button>}
       </li>)}</ol>
-      {selected && onReply && <form className="sticky bottom-0 bg-white border-t border-line pt-3 pb-[max(12px,env(safe-area-inset-bottom))] grid gap-2" onSubmit={e => { e.preventDefault(); if (!reply.trim()) return; void perform(async () => { if (attachment) await onReply(selected.id, reply.trim(), mentioned, attachment.id); else if (mentioned.length) await onReply(selected.id, reply.trim(), mentioned); else await onReply(selected.id, reply.trim()); setAttachment(null); setReply(''); setMentioned([]) }) }}>
+      {selected && onReply && <form className="sticky bottom-0 bg-white border-t border-line pt-3 pb-[max(12px,env(safe-area-inset-bottom))] grid gap-2" onSubmit={e => {
+        e.preventDefault(); if (!reply.trim()) return
+        // Clear the composer at once (the reply shows optimistically in the thread); restore it if the send fails.
+        const draft = { reply, attachment, mentioned }
+        setReply(''); setAttachment(null); setMentioned([])
+        void perform(async () => {
+          try { if (draft.attachment) await onReply(selected.id, draft.reply.trim(), draft.mentioned, draft.attachment.id); else if (draft.mentioned.length) await onReply(selected.id, draft.reply.trim(), draft.mentioned); else await onReply(selected.id, draft.reply.trim()) }
+          catch (cause) { setReply(r => r || draft.reply); setAttachment(a => a ?? draft.attachment); setMentioned(m => m.length ? m : draft.mentioned); throw cause }
+        })
+      }}>
         <label className="grid gap-1 text-sm">Trả lời ghi chú #{threads.indexOf(selected) + 1}<textarea name="proof-reply" rows={3} maxLength={1200} value={reply} onChange={e => setReply(e.target.value)} className={`${control} py-2 resize-y`} /></label>
         {participants.length > 0 && <label className="grid gap-1 text-xs">Nhắc nhân sự<select className={control} value={mention} onChange={e => { const person = participants.find(p => p.id === e.target.value); if (person) { setReply(v => `${v}${v ? ' ' : ''}@${person.name} `); setMentioned(v => [...new Set([...v, person.id])]) }; setMention('') }}><option value="">Chọn người để @nhắc…</option>{participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
         {onUpload && <label className="grid gap-1 text-xs">Đính kèm ảnh hoặc PDF (tối đa 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={saving || busy} onChange={e => { const file = e.target.files?.[0]; if (file) void perform(async () => setAttachment(await onUpload(file))); e.target.value = '' }} /></label>}

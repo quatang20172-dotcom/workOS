@@ -6,12 +6,18 @@ import { useEffect, useState } from 'react'
 import { listReviewAgents, sendReviewToAgent, listReviewAgentReplies, approveReviewAgentReply, listReviewParticipants, persistReviewBatch, replyManagedReview, setManagedReviewStatus } from '@/workos/actions/review'
 import { revisionAnnotations } from '@/workos/lib/proof-annotation'
 import { useStore, type Order } from '../store'
-import { ProofDiscussion } from './ProofDiscussion'
+import { ProofDiscussion, type DiscussionThread } from './ProofDiscussion'
 import { OrderProofCanvas, ProofCanvas } from './ProofCanvas'
 import { VideoProof } from './VideoProof'
 import { PdfProof } from './PdfProof'
 import { listOrderAssets } from '@/workos/actions/delivery'
 import type { OrderAsset } from '@/workos/lib/order-delivery'
+
+type LocalReply = { id: string; thread: number; text: string; from: string; t: number; base: number; pending: boolean }
+/** A local reply is confirmed once the server thread has grown past its send-time length with the same author and text. */
+export function confirmedReply(server: { from: string; text: string }[], local: Pick<LocalReply, 'text' | 'from' | 'base'>) {
+  return server.length > local.base && server.slice(local.base).some(r => r.from === local.from && r.text === local.text)
+}
 
 export function ReviewThreads({ o, role, compact = false, readOnly = false }: { o: Order; role: 'client' | 'owner'; compact?: boolean; readOnly?: boolean }) {
   const { syncApp } = useStore()
@@ -26,6 +32,8 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
   const [busy, setBusy] = useState(false)
   const [files, setFiles] = useState<OrderAsset[]>([])
   const [seek, setSeek] = useState(0)
+  // Replies shown before the server confirms them; each drops out once the refreshed order carries it.
+  const [outbox, setOutbox] = useState<LocalReply[]>([])
   useEffect(() => {
     if (role !== 'owner' || readOnly) return
     let alive = true
@@ -41,6 +49,23 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
   useEffect(() => { if (!all.length) return; let alive = true; void listOrderAssets(o.code).then(list => { if (alive) setFiles(list) }).catch(() => {}); return () => { alive = false } }, [o.code, o.version, all.length > 0])
   useEffect(() => { let alive = true; void listReviewParticipants(o.code).then(people => { if (alive) setParticipants(people) }).catch(() => {}); return () => { alive = false } }, [o.code])
   const refresh = async (action: Promise<{ ok: true } | { ok: false; error: string }>) => { const result = await action; if (!result.ok) throw new Error(result.error); await syncApp() }
+  const sendReply = async (id: number, text: string, mentions?: string[], attachmentId?: string) => {
+    const thread = all.find(a => a.id === id)
+    const local: LocalReply = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, thread: id, text, from: role, t: Date.now(), base: thread?.replies?.length ?? 0, pending: true }
+    setOutbox(list => [...list, local])
+    try {
+      const result = await (attachmentId ? replyManagedReview(o.code, id, text, mentions, attachmentId) : mentions?.length ? replyManagedReview(o.code, id, text, mentions) : replyManagedReview(o.code, id, text))
+      if (!result.ok) throw new Error(result.error)
+    } catch (cause) { setOutbox(list => list.filter(r => r.id !== local.id)); throw cause }
+    setOutbox(list => list.map(r => r.id === local.id ? { ...r, pending: false } : r))
+    // The order snapshot refresh no longer blocks the composer.
+    void syncApp().catch(() => undefined)
+  }
+  const withOutbox = (t: { id: number; replies?: NonNullable<DiscussionThread['replies']> }): NonNullable<DiscussionThread['replies']> => {
+    const server = t.replies ?? []
+    const local = outbox.filter(r => r.thread === t.id && !confirmedReply(server, r))
+    return local.length ? [...server, ...local.map(({ id, text, from, t: at, pending }) => ({ id, text, from, t: at, pending }))] : server
+  }
   if (!all.length) return null
   const convert = async () => {
     setBusy(true); setError('')
@@ -55,9 +80,9 @@ export function ReviewThreads({ o, role, compact = false, readOnly = false }: { 
     {selected?.assetId && selected.kind !== 'timecode' && selectedFile?.mimeType !== 'application/pdf' && <OrderProofCanvas key={selected.assetId} code={o.code} assetId={selected.assetId} capture={selectedFile?.capture} label={selected.assetLabel ?? 'Bản nháp'} pins={threads.filter(a => a.assetId === selected.assetId)} active={active} onSelect={setActive} readOnly />}
     {selected?.proof?.pageUrl && !selected.assetId && <ProofCanvas website label="Website đang trao đổi" pins={threads.filter(a => Boolean(a.proof?.pageUrl))} active={active} onSelect={setActive} readOnly />}
     {!selected?.assetId && !selected?.proof?.pageUrl && selected?.capture && <ProofCanvas image={selected.capture} label="Ảnh chụp bản nháp" pins={threads.filter(a => a.capture === selected.capture)} active={active} onSelect={setActive} readOnly />}
-    <ProofDiscussion onUpload={readOnly ? undefined : file => uploadReviewFile(file, { code: o.code })} onAttachment={(thread, id) => getReviewReplyMediaUrl(o.code, thread, id)} onRead={async (id, count) => { await markReviewThreadRead(o.code, id, count); window.dispatchEvent(new Event('review-read')) }} threads={threads.map(t => ({ ...t, unread: unread.find(r => r.code === o.code && r.thread === t.id)?.unread, replies: [...(t.replies ?? []), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={id => { setActive(id); setSeek(n => n + 1) }} participants={participants} busy={busy}
+    <ProofDiscussion onUpload={readOnly ? undefined : file => uploadReviewFile(file, { code: o.code })} onAttachment={(thread, id) => getReviewReplyMediaUrl(o.code, thread, id)} onRead={async (id, count) => { await markReviewThreadRead(o.code, id, count); window.dispatchEvent(new Event('review-read')) }} threads={threads.map(t => ({ ...t, unread: unread.find(r => r.code === o.code && r.thread === t.id)?.unread, replies: [...withOutbox(t), ...(role === 'owner' ? aiReplies.filter(r => r.thread === t.id).map(r => ({ id: `ai-${r.run}-${r.thread}`, from: 'ai', text: r.text, t: Date.parse(r.at) })) : [])] }))} active={active} onSelect={id => { setActive(id); setSeek(n => n + 1) }} participants={participants} busy={busy}
       onWorkflowStatus={readOnly || role !== 'owner' ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}
-      onReply={readOnly ? undefined : (id, text, mentions, attachmentId) => refresh(replyManagedReview(o.code, id, text, mentions, attachmentId))}
+      onReply={readOnly ? undefined : sendReply}
       onStatus={readOnly ? undefined : (id, status) => refresh(setManagedReviewStatus(o.code, id, status))}>
       {!readOnly && role === 'owner' && agents.length > 0 && <div className="grid gap-2">
         <label className="grid text-sm gap-1">Trợ lý xử lý<select className="min-h-11 border border-line rounded-r px-3" value={agent} onChange={e => setAgent(e.target.value)}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>

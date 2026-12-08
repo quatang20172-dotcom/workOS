@@ -44,3 +44,17 @@ it('exposes the controlled panel and announces unread replies separately', () =>
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(panel).not.toBeVisible()
 })
+
+it('clears the composer at once and shows a pending reply label while the send is in flight', async () => {
+  let finish: () => void = () => {}
+  const reply = vi.fn().mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+  const view = render(<ProofDiscussion threads={[{ id: 1, text: 'Note' }]} active={1} onSelect={vi.fn()} onReply={reply} />)
+  fireEvent.change(screen.getByLabelText(/Trả lời ghi chú/), { target: { value: 'Đã nhận' } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Gửi trả lời' }).closest('form')!)
+  expect(screen.getByLabelText(/Trả lời ghi chú/)).toHaveValue('')
+  expect(reply).toHaveBeenCalledWith(1, 'Đã nhận')
+  view.rerender(<ProofDiscussion threads={[{ id: 1, text: 'Note', replies: [{ id: 'local', text: 'Đã nhận', from: 'owner', t: 1, pending: true }] }]} active={1} onSelect={vi.fn()} onReply={reply} />)
+  expect(screen.getByText('· Đang gửi…')).toBeInTheDocument()
+  finish()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi trả lời' })).toBeDisabled()) // empty composer
+})
