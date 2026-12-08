@@ -19,55 +19,58 @@ import { adminSeenAt, deriveAdminNotifs, markAdminNotifsRead, ADMIN_NOTIFICATION
 import { attentionCounts } from './lib/attention'
 import { quoteSearchText, quoteStatusLabel } from './lib/quote-status'
 import ResetPassword, { isPasswordRecoveryUrl } from './screens/ResetPassword'
+import { installChunkReloadHandler, loadChunk } from './lib/chunk-reload'
 
-const Legal = lazy(() => import('./screens/Legal'))
-const Login = lazy(() => import('./screens/Login'))
-const Pipeline = lazy(() => import('./screens/admin/Pipeline'))
-const Workflows = lazy(() => import('./screens/admin/Workflows'))
-const Profile = lazy(() => import('./screens/Profile'))
-const PublicReview = lazy(() => import('./screens/PublicReview'))
-const OrderAcceptancePrint = lazy(() => import('./screens/OrderAcceptancePrint'))
-const VerifyOrderAcceptance = lazy(() => import('./screens/VerifyOrderAcceptance'))
-const NewWork = lazy(() => import('./screens/client/NewWork'))
-const BrandKits = lazy(() => import('./screens/client/BrandKits'))
-const ModuleShopStaff = lazy(() => import('./screens/ModuleShopStaff'))
-const ModuleAgentConsole = lazy(() => import('./screens/ModuleAgentConsole'))
-const ShopInvoices = lazy(() => import('./screens/ShopInvoices'))
-const Dashboard = lazy(() => import('./screens/client/Dashboard'))
-const Chat = lazy(() => import('./screens/client/Chat'))
-const Quotes = lazy(() => import('./screens/client/Quotes'))
-const QuoteDetail = lazy(() => import('./screens/client/QuoteDetail'))
-const Payment = lazy(() => import('./screens/client/Payment'))
-const Orders = lazy(() => import('./screens/client/Orders'))
-const OrderDetail = lazy(() => import('./screens/client/OrderDetail'))
-const AdminDashboard = lazy(() => import('./screens/admin/AdminDashboard'))
-const Approvals = lazy(() => import('./screens/admin/Approvals'))
-const Jobs = lazy(() => import('./screens/admin/Jobs'))
-const JobDetail = lazy(() => import('./screens/admin/JobDetail'))
-const Inbox = lazy(() => import('./screens/admin/Inbox'))
-const AdminOrders = lazy(() => import('./screens/admin/AdminOrders'))
-const AdminQuotes = lazy(() => import('./screens/admin/AdminQuotes'))
-const Customers = lazy(() => import('./screens/admin/Customers'))
-const Finance = lazy(() => import('./screens/admin/Finance'))
-const Services = lazy(() => import('./screens/admin/Services'))
-const ResourceProducts = lazy(() => import('./screens/admin/ResourceProducts'))
-const Settings = lazy(() => import('./screens/admin/Settings'))
-const Onboarding = lazy(() => import('./screens/client/Onboarding'))
-const Plans = lazy(() => import('./screens/client/Plans'))
-const Account = lazy(() => import('./screens/client/Account'))
-const SpecialistHome = lazy(() => import('./screens/admin/SpecialistHome'))
-const Team = lazy(() => import('./screens/admin/Team'))
-const Reports = lazy(() => import('./screens/admin/Reports'))
-const QualityScorecard = lazy(() => import('./screens/admin/QualityScorecard'))
-const Growth = lazy(() => import('./screens/admin/Growth'))
-const Integrations = lazy(() => import('./screens/admin/Integrations'))
-const Resources = lazy(() => import('./screens/Resources'))
-const ModuleAgents = lazy(() => import('./screens/admin/ModuleAgents'))
-const ModuleSales = lazy(() => import('./screens/ModuleSales'))
-const ModulePartners = lazy(() => import('./screens/ModulePartners'))
-const ModuleWidget = lazy(() => import('./screens/ModuleWidget'))
-const KnowledgeLibrary = lazy(() => import('./components/KnowledgeLibrary').then(module => ({ default: module.KnowledgeLibrary })))
-const WorkRequests = lazy(() => import('./components/WorkRequests').then(module => ({ default: module.WorkRequests })))
+installChunkReloadHandler()
+
+const Legal = lazy(() => loadChunk(() => import('./screens/Legal')))
+const Login = lazy(() => loadChunk(() => import('./screens/Login')))
+const Pipeline = lazy(() => loadChunk(() => import('./screens/admin/Pipeline')))
+const Workflows = lazy(() => loadChunk(() => import('./screens/admin/Workflows')))
+const Profile = lazy(() => loadChunk(() => import('./screens/Profile')))
+const PublicReview = lazy(() => loadChunk(() => import('./screens/PublicReview')))
+const OrderAcceptancePrint = lazy(() => loadChunk(() => import('./screens/OrderAcceptancePrint')))
+const VerifyOrderAcceptance = lazy(() => loadChunk(() => import('./screens/VerifyOrderAcceptance')))
+const NewWork = lazy(() => loadChunk(() => import('./screens/client/NewWork')))
+const BrandKits = lazy(() => loadChunk(() => import('./screens/client/BrandKits')))
+const ModuleShopStaff = lazy(() => loadChunk(() => import('./screens/ModuleShopStaff')))
+const ModuleAgentConsole = lazy(() => loadChunk(() => import('./screens/ModuleAgentConsole')))
+const ShopInvoices = lazy(() => loadChunk(() => import('./screens/ShopInvoices')))
+const Dashboard = lazy(() => loadChunk(() => import('./screens/client/Dashboard')))
+const Chat = lazy(() => loadChunk(() => import('./screens/client/Chat')))
+const Quotes = lazy(() => loadChunk(() => import('./screens/client/Quotes')))
+const QuoteDetail = lazy(() => loadChunk(() => import('./screens/client/QuoteDetail')))
+const Payment = lazy(() => loadChunk(() => import('./screens/client/Payment')))
+const Orders = lazy(() => loadChunk(() => import('./screens/client/Orders')))
+const OrderDetail = lazy(() => loadChunk(() => import('./screens/client/OrderDetail')))
+const AdminDashboard = lazy(() => loadChunk(() => import('./screens/admin/AdminDashboard')))
+const Approvals = lazy(() => loadChunk(() => import('./screens/admin/Approvals')))
+const Jobs = lazy(() => loadChunk(() => import('./screens/admin/Jobs')))
+const JobDetail = lazy(() => loadChunk(() => import('./screens/admin/JobDetail')))
+const Inbox = lazy(() => loadChunk(() => import('./screens/admin/Inbox')))
+const AdminOrders = lazy(() => loadChunk(() => import('./screens/admin/AdminOrders')))
+const AdminQuotes = lazy(() => loadChunk(() => import('./screens/admin/AdminQuotes')))
+const Customers = lazy(() => loadChunk(() => import('./screens/admin/Customers')))
+const Finance = lazy(() => loadChunk(() => import('./screens/admin/Finance')))
+const Services = lazy(() => loadChunk(() => import('./screens/admin/Services')))
+const ResourceProducts = lazy(() => loadChunk(() => import('./screens/admin/ResourceProducts')))
+const Settings = lazy(() => loadChunk(() => import('./screens/admin/Settings')))
+const Onboarding = lazy(() => loadChunk(() => import('./screens/client/Onboarding')))
+const Plans = lazy(() => loadChunk(() => import('./screens/client/Plans')))
+const Account = lazy(() => loadChunk(() => import('./screens/client/Account')))
+const SpecialistHome = lazy(() => loadChunk(() => import('./screens/admin/SpecialistHome')))
+const Team = lazy(() => loadChunk(() => import('./screens/admin/Team')))
+const Reports = lazy(() => loadChunk(() => import('./screens/admin/Reports')))
+const QualityScorecard = lazy(() => loadChunk(() => import('./screens/admin/QualityScorecard')))
+const Growth = lazy(() => loadChunk(() => import('./screens/admin/Growth')))
+const Integrations = lazy(() => loadChunk(() => import('./screens/admin/Integrations')))
+const Resources = lazy(() => loadChunk(() => import('./screens/Resources')))
+const ModuleAgents = lazy(() => loadChunk(() => import('./screens/admin/ModuleAgents')))
+const ModuleSales = lazy(() => loadChunk(() => import('./screens/ModuleSales')))
+const ModulePartners = lazy(() => loadChunk(() => import('./screens/ModulePartners')))
+const ModuleWidget = lazy(() => loadChunk(() => import('./screens/ModuleWidget')))
+const KnowledgeLibrary = lazy(() => loadChunk(() => import('./components/KnowledgeLibrary')).then(module => ({ default: module.KnowledgeLibrary })))
+const WorkRequests = lazy(() => loadChunk(() => import('./components/WorkRequests')).then(module => ({ default: module.WorkRequests })))
 
 function ScreenFallback() {
   return <div role="status" className="grid gap-3 p-6 text-sm text-ink-3">
@@ -106,9 +109,18 @@ export function Router() {
   return <Suspense fallback={<ScreenFallback />}><RouteContent /></Suspense>
 }
 
+// Routes that answer "not signed in" with a sign-in form; they wait for the first session check.
+const SESSION_ROUTES = new Set(['admin', 'app', 'ho-so', 'nv', 'doi-tac', 'agent', 'cua-hang'])
+
+function SessionCheck({ error, retry, admin }: { error: string; retry: () => void; admin: boolean }) {
+  if (!error) return <p role="status" className="p-6 text-sm text-ink-3">Đang kiểm tra phiên đăng nhập…</p>
+  return <div className="p-6 grid gap-3 justify-items-start"><p role="alert">Chưa kiểm tra được phiên đăng nhập. Máy chủ có thể đang khởi động lại, bạn bấm Thử lại sau giây lát.</p>
+    <div className="flex flex-wrap gap-2"><Btn kind="primary" onClick={retry}>Thử lại</Btn><a href={admin ? '#/admin/dang-nhap' : '#/dang-nhap'} className="inline-flex min-h-10 items-center px-3 text-sm text-accent">Đăng nhập lại</a></div></div>
+}
+
 function RouteContent() {
   const r = useRoute()
-  const { db } = useStore()
+  const { db, appChecked, appLoading, appLoadError, syncApp } = useStore()
   useEffect(() => { document.documentElement.lang = 'vi' }, [])
   useEffect(() => {
     const section = menuFor(db).find(n => n.id === r[1])
@@ -120,6 +132,9 @@ function RouteContent() {
     if (r[0] === 'app' && db.session.admin) navigate('/admin')
     if (db.session.provider && ['app', 'admin'].includes(r[0])) navigate('/doi-tac')
   }, [r, db.session.admin])
+  if (appChecked === false && SESSION_ROUTES.has(r[0]) && r[1] !== 'dang-nhap') {
+    return <SessionCheck error={appLoading ? '' : appLoadError} retry={() => { void syncApp().catch(() => undefined) }} admin={r[0] === 'admin'} />
+  }
   if (r[0] === 'ho-so') {
     const targetId = r[1] === 'nhan-su' ? r[2] : undefined
     const content = <Profile key={targetId ?? 'self'} targetId={targetId} section={targetId ? r[3] : r[1]} />
@@ -158,7 +173,7 @@ function RouteContent() {
       const allowed = canStaff(db, 'work.read') || canStaff(db, 'work.manage') || canStaff(db, 'approvals.manage') || canStaff(db, 'orders.read')
       const order = db.orders.find(o => o.code === id)
       const crumbs = order ? [{ label: definition.label, href: '#/admin/viec' }, { label: 'Bảng việc', href: '#/admin/viec/bang-viec' }, { label: order.code }] : undefined
-      return <Shell admin active={a} crumbs={allowed ? crumbs : undefined}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={routeJobTab(r[3], location.hash)} /> : <NotFound key={r.join('/')} admin />}</Shell>
+      return <Shell admin active={a} crumbs={allowed ? crumbs : undefined}>{!allowed ? <NoAccess /> : order ? <JobDetail key={order.code} o={order} tab={routeJobTab(r[3], location.hash)} /> : appLoading ? <ScreenFallback /> : <NotFound key={r.join('/')} admin />}</Shell>
     }
     const explicit = definition.tabs.find(t => t.slug === id)
     // Non-tab identifiers retain the legacy detail route semantics.

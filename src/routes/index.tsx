@@ -3,8 +3,9 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { rpc } from "@/workos/rpc.functions";
 import type { ManagedService } from "@/workos/lib/services";
 import type { ManagedPlan } from "@/workos/lib/plans";
+import { loadChunk } from "@/workos/legacy/lib/chunk-reload";
 
-const WorkOSApp = lazy(() => import("@/workos/WorkOSApp"));
+const WorkOSApp = lazy(() => loadChunk(() => import("@/workos/WorkOSApp")));
 
 export const Route = createFileRoute("/")({
   head: () => ({

@@ -1,3 +1,4 @@
+import { loadChunk } from '../lib/chunk-reload'
 import { uploadReviewFile } from '@/workos/rpc.functions'
 import { markPublicReviewThreadRead, getPublicReviewReplyMediaUrl } from '@/workos/actions/reviewLinks'
 import { ProofDiscussion } from '../components/ProofDiscussion'
@@ -12,7 +13,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { decidePublicReview, getPublicReview } from '@/workos/actions/reviewLinks'
 import { formatTimecode } from '@/workos/lib/review-timecode'
 
-const ProofCanvas = lazy(() => import('../components/ProofCanvas').then(module => ({ default: module.ProofCanvas })))
+const ProofCanvas = lazy(() => loadChunk(() => import('../components/ProofCanvas')).then(module => ({ default: module.ProofCanvas })))
 
 type Review = Awaited<ReturnType<typeof getPublicReview>>
 type Annotation = { kind?: 'pin' | 'region'; region?: { x?: number; y?: number; width: number; height: number }; proof?: ProofContext; assetId: string; text: string; x: number; y: number; timeSec?: number; endSec?: number; page?: number }

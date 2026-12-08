@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { NavDB } from '@/workos/legacy/nav'
 
 const state = vi.hoisted(() => ({
+  session: { appChecked: true, appLoading: false, appLoadError: '', syncApp: () => Promise.resolve(true) } as { appChecked: boolean; appLoading: boolean; appLoadError: string; syncApp: () => Promise<boolean> },
   db: {
     me: 'customer', orders: [], quotes: [], customers: [], sales: [], notifs: [], threads: [], staff: [],
     session: { admin: true, staff: 'admin', member: 'staff', provider: '', client: { loggedIn: true, email: '', onboarded: true } },
@@ -11,7 +12,7 @@ const state = vi.hoisted(() => ({
 }))
 vi.mock('@/workos/legacy/store', () => ({
   StoreProvider: ({ children }: { children: ReactNode }) => children,
-  useStore: () => ({ db: state.db, logout: vi.fn(), readNotifs: vi.fn() }),
+  useStore: () => ({ db: state.db, ...state.session, logout: vi.fn(), readNotifs: vi.fn() }),
   useMine: () => ({ orders: [], quotes: [], customer: { name: 'Customer' }, credit: 0 }),
   canStaff: (db: NavDB, permission: string) => Boolean(db && permission),
 }))
@@ -68,6 +69,7 @@ vi.mock('@/workos/legacy/screens/ModuleWidget', () => ({ default: (props: { sele
 import App from '@/workos/legacy/App'
 
 beforeEach(() => {
+  state.session = { appChecked: true, appLoading: false, appLoadError: '', syncApp: () => Promise.resolve(true) }
   state.db.session.admin = true
   state.db.session.client.loggedIn = true
   state.db.session.client.onboarded = true
@@ -264,5 +266,41 @@ describe('B26 admin quotes, search and bell', () => {
     window.location.hash = '/admin/khach-hang/danh-sach'
     fireEvent(window, new HashChangeEvent('hashchange'))
     await waitFor(() => expect(screen.queryByText('Xem tất cả ở Tổng quan')).toBeNull())
+  })
+})
+
+describe('session check after a reload or deploy', () => {
+  it('waits for the first session check instead of showing the sign-in form, then keeps the deep link', async () => {
+    state.session = { ...state.session, appChecked: false, appLoading: true }
+    state.db.session.admin = false
+    window.history.replaceState(null, '', '/#/admin/viec/AIS-1?tab=duyet')
+    render(<App />)
+    expect(await screen.findByText('Đang kiểm tra phiên đăng nhập…')).toBeTruthy()
+    expect(screen.queryByTestId('Login')).toBeNull()
+    expect(location.hash).toBe('#/admin/viec/AIS-1?tab=duyet')
+  })
+  it('offers a retry rather than a sign-out when the check failed', async () => {
+    const syncApp = vi.fn(() => Promise.resolve(true))
+    state.session = { appChecked: false, appLoading: false, appLoadError: 'Không tải được dữ liệu. Vui lòng thử lại.', syncApp }
+    state.db.session.admin = false
+    window.history.replaceState(null, '', '/#/admin/viec/AIS-1')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }))
+    expect(syncApp).toHaveBeenCalled()
+    expect(screen.queryByTestId('Login')).toBeNull()
+  })
+  it('still opens the sign-in route directly and shows loading, not "not found", for an order still loading', async () => {
+    state.session = { ...state.session, appChecked: false, appLoading: true }
+    state.db.session.admin = false
+    window.history.replaceState(null, '', '/#/admin/dang-nhap')
+    render(<App />)
+    expect(await screen.findByTestId('Login')).toBeTruthy()
+    cleanup()
+    state.session = { ...state.session, appChecked: true, appLoading: true }
+    state.db.session.admin = true
+    window.history.replaceState(null, '', '/#/admin/viec/AIS-404')
+    render(<App />)
+    expect(await screen.findByText('Đang tải…')).toBeTruthy()
+    expect(screen.queryByText('Không tìm thấy trang')).toBeNull()
   })
 })

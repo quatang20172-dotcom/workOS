@@ -1,10 +1,11 @@
+import { loadChunk } from '../../lib/chunk-reload'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getWorkflowTemplates, saveWorkflowTemplate } from '@/workos/actions/workflow'
 import { defaultWorkflow, type WorkflowStep, type WorkflowTemplate, type WorkflowRule } from '@/workos/lib/workflow'
 import { workflowPresets, workflowFromPreset, workflowStepTemplates, reorderWorkflowSteps } from '@/workos/lib/workflow-presets'
 import { Btn, Page, PageHead } from '../../ui'
 
-const WorkflowDiagram = lazy(() => import('../../components/WorkflowDiagram').then(module => ({ default: module.WorkflowDiagram })))
+const WorkflowDiagram = lazy(() => loadChunk(() => import('../../components/WorkflowDiagram')).then(module => ({ default: module.WorkflowDiagram })))
 
 type Catalog = Awaited<ReturnType<typeof getWorkflowTemplates>>
 const inputClass = 'w-full min-w-0 min-h-11 border border-line rounded-r p-2 bg-white focus-visible:ring-2 focus-visible:ring-accent'
