@@ -243,7 +243,8 @@ export async function runAgent(input: unknown) {
   const customer = work?.customer ?? order?.customer
   const agent = (await records<AgentConfig>('agent-configs')).find(a => a.id === data.agent)
   const runtime = agent && (await records<RuntimeConfig>('runtime-configs')).find(r => r.id === agent.runtime)
-  if (!agent?.enabled || !runtime || runtime.status !== 'connected') throw new APIError('Agent hoặc runtime đang dừng hoặc chưa kết nối.', 409)
+  const blockReason = (await import('@/workos/lib/agent-availability')).agentBlockReason(agent, runtime)
+  if (blockReason || !agent || !runtime) throw new APIError(blockReason ?? 'Agent hoặc runtime đang dừng hoặc chưa kết nối.', 409)
   const allRuns = await records<AgentRun>('agent-runs')
   if (allRuns.some(r => r.status === 'running' && ((runtime.kind === 'lovable' && r.agent === agent.id) || (runtime.kind !== 'lovable' && r.remoteKey === `${runtime.id}:${remoteIdOf(agent, runtime)}`)))) throw new APIError('Agent này đang có lượt chạy; đợi hoàn tất hoặc dừng trước.', 409)
   const admittedAt = new Date()

@@ -26,9 +26,9 @@ it('defaults a landing draft to planning instead of QA and displays the selected
   const db = { session: { staff: 'manager', member: 'staff' }, staff: [{ id: 'staff', role: 'manager', permissions: ['work.read', 'work.manage'] }], customers: [], payments: [] } as unknown as DB
   mocks.store.mockReturnValue({ db })
   vi.mocked(getModules).mockResolvedValue({ agents: [
-    { id: 'qa', name: 'Lan', role: 'QA', enabled: true, purpose: 'quality' },
-    { id: 'web', name: 'Minh', role: 'Landing page', enabled: true, purpose: 'planning' },
-  ], runs: [{ agent: 'web', status: 'completed', cost: { credits: 2 } }] } as unknown as Awaited<ReturnType<typeof getModules>>)
+    { id: 'qa', name: 'Lan', role: 'QA', enabled: true, purpose: 'quality', runtime: 'ar' },
+    { id: 'web', name: 'Minh', role: 'Landing page', enabled: true, purpose: 'planning', runtime: 'ar' },
+  ], runtimes: [{ id: 'ar', status: 'connected' }], runs: [{ agent: 'web', status: 'completed', cost: { credits: 2 } }] } as unknown as Awaited<ReturnType<typeof getModules>>)
   const o = { code: 'AIS-1', service: 'landing', brand: 'Studio', status: 'active', job: 'queued', style: 'Brief', version: 0, events: [], price: { total: 100 }, paid: 0, dueAt: 0, includedRevisions: 1, revisionsUsed: 0, extraRevisions: 0 } as unknown as Order
   render(<JobDetail o={o} />)
   const select = await screen.findByLabelText('Giao trợ lý AI xử lý đơn')
@@ -43,9 +43,9 @@ it('defaults a landing draft to planning instead of QA and displays the selected
 it('selects the displayed assigned Mai and renders deduplicated labels and the actual cap', async () => {
   mocks.store.mockReturnValue({ db: { session: { staff: 'manager', member: 'staff' }, staff: [{ id: 'staff', role: 'manager', permissions: ['work.read', 'work.manage'] }], customers: [], payments: [] } as unknown as DB })
   vi.mocked(getModules).mockResolvedValue({ agents: [
-    { id: 'writer', name: 'Viết nội dung', role: 'Copywriter', enabled: true, purpose: 'writing' },
-    { id: 'mai-real', name: 'Mai', role: 'Thiết kế', enabled: true, purpose: 'planning' },
-  ], runs: [], runCostCapsUsd: { 'mai-real': 1 } } as unknown as Awaited<ReturnType<typeof getModules>>)
+    { id: 'writer', name: 'Viết nội dung', role: 'Copywriter', enabled: true, purpose: 'writing', runtime: 'ar' },
+    { id: 'mai-real', name: 'Mai', role: 'Thiết kế', enabled: true, purpose: 'planning', runtime: 'ar' },
+  ], runtimes: [{ id: 'ar', status: 'connected' }], runs: [], runCostCapsUsd: { 'mai-real': 1 } } as unknown as Awaited<ReturnType<typeof getModules>>)
   const o = { code: 'AIS-2', service: 'logo', brand: 'Studio', status: 'active', job: 'queued', style: 'Brief', version: 0, events: [], price: { total: 100 }, paid: 0, dueAt: 0, includedRevisions: 1, revisionsUsed: 0, extraRevisions: 0 } as unknown as Order
   render(<JobDetail o={o} />)
   await waitFor(() => expect(screen.getByLabelText('Giao trợ lý AI xử lý đơn')).toHaveValue('mai-real'))
@@ -67,4 +67,17 @@ it('moves the stepper past "Khách duyệt" once the badge says the order waits 
     expect(current(html)).toBe('Hoàn tất')
     expect(html).toContain('Khách duyệt<span class="sr-only"> (xong)</span>')
   }
+})
+
+it('never defaults to or offers an agent whose runtime is paused', async () => {
+  mocks.store.mockReturnValue({ db: { session: { staff: 'manager', member: 'staff' }, staff: [{ id: 'staff', role: 'manager', permissions: ['work.read', 'work.manage'] }], customers: [], payments: [] } as unknown as DB })
+  vi.mocked(getModules).mockResolvedValue({ agents: [
+    { id: 'minh', name: 'Minh', role: 'Kiến trúc sư Landing Page', enabled: true, purpose: 'planning', runtime: 'gw' },
+    { id: 'plan', name: 'Lập kế hoạch', role: 'Lập kế hoạch sản xuất', enabled: true, purpose: 'planning', runtime: 'ar' },
+  ], runtimes: [{ id: 'gw', status: 'paused' }, { id: 'ar', status: 'connected' }], runs: [] } as unknown as Awaited<ReturnType<typeof getModules>>)
+  const o = { code: 'AIS-3', service: 'landing', brand: 'Studio', status: 'active', job: 'queued', style: 'Brief', version: 0, events: [], price: { total: 100 }, paid: 0, dueAt: 0, includedRevisions: 1, revisionsUsed: 0, extraRevisions: 0 } as unknown as Order
+  render(<JobDetail o={o} />)
+  const select = await screen.findByLabelText('Giao trợ lý AI xử lý đơn')
+  await waitFor(() => expect(select).toHaveValue('plan'))
+  expect(screen.queryByRole('option', { name: /Minh/ })).toBeNull()
 })

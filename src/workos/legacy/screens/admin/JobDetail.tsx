@@ -13,6 +13,7 @@ import { VersionComparison } from '../../components/VersionComparison'
 import { SavedVideoProof } from '../../components/VideoProof'
 import { cancelManagedOrder, askManagedOrderInput, answerManagedOrderInput } from '@/workos/actions/commerce'
 import { getModules, runAgent, postPartnerOffer, type AgentConfig } from '@/workos/actions/modules'
+import { runnableAgents } from '@/workos/lib/agent-availability'
 import { updateManagedOrder } from '@/workos/actions/staff'
 import { ManualDepositDialog } from '../../components/ManualDepositDialog'
 import { JobStepper } from '../../components/JobStepper'
@@ -228,7 +229,7 @@ function OrderExecutionPanel({ o }: { o: Order }) {
     let alive = true
     getModules().then((res) => {
       if (!alive || !res?.agents) return
-      const active = res.agents.filter((a) => a.enabled)
+      const active = runnableAgents(res.agents, res.runtimes ?? [])
       setAgents(active)
       setSelectedAgent(defaultJobAgent(active, o.job, o.service, { id: svc.agent, name: personas[svc.agent].name }, res.agentDefaults))
       setRuns(res.runs ?? [])

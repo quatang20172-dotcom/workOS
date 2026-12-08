@@ -179,6 +179,14 @@ async function executeWorkflow(input: unknown, automationDepth = 0): Promise<Ord
     if (executionKey) {
       if (!hasStaffPermission(user, 'agents.read')) throw new APIError('Bạn chưa có quyền chạy agent.', 403)
       const prior = await rows('agent-runs', { order: { equals: order.id } })
+      // An unassigned agent step (built-in Studio workflow) is bound to a runnable agent once, on start,
+      // so the run record and later runtime evidence agree on which agent owns the step.
+      let assignedAgent = step.agentId
+      if (!assignedAgent) {
+        const [agents, runtimes] = await Promise.all([rows('agent-configs'), rows('runtime-configs')])
+        assignedAgent = (await import('@/workos/lib/agent-availability')).workflowStepAgent(step, agents as never, runtimes as never)?.id
+        if (assignedAgent) run.template.steps = run.template.steps.map(s => s.id === step.id ? { ...s, agentId: assignedAgent } : s)
+      }
       const sources = step.inputs.map(id => {
         const item = latestStep(run, id)
         if (item?.status !== 'done') throw new APIError('Đầu vào chưa hoàn tất.', 409)
@@ -188,7 +196,7 @@ async function executeWorkflow(input: unknown, automationDepth = 0): Promise<Ord
       latestStep(tagged)!.executionKey = executionKey
       const prompt = [marker(String(order.id), tagged), step.instructions, ...sources].join('\n')
       if (prompt.length > 8000) throw new APIError('Đầu vào vượt 8.000 ký tự của AgentRun; rút gọn hướng dẫn hoặc đầu ra trước.', 400)
-      execution = { run: tagged, agentId: step.agentId ?? '', prompt }
+      execution = { run: tagged, agentId: assignedAgent ?? '', prompt }
     }
     const next = transitionWorkflow(run, command, actor, new Date().toISOString(), { executionKey, rejectionReason: command === 'reject' ? data.reason : undefined })
     await writeWorkflowDocument('order:' + order.id, doc, { order: order.id, run: next })
