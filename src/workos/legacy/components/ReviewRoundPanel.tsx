@@ -1,5 +1,7 @@
 import { createReviewLink, revokeReviewLink } from '@/workos/actions/reviewLinks'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { jobHref, revisionNeededReason } from '../lib/job-detail'
 import { acceptReviewMinorChanges, decideReviewRound, listReviewRounds, openReviewRound, setReviewDue } from '@/workos/actions/reviewRounds'
 import type { ReviewRound, ReviewStatus } from '@/workos/server/collections/review-round-policy'
 import { canStaff, useStore, type Order } from '../store'
@@ -66,12 +68,12 @@ export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Or
       if (updated) setRounds(updated); else setRevision(n => n + 1)
       void syncApp().catch(() => undefined)
     }
-    catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được vòng duyệt.') }
+    catch (e) { const message = e instanceof Error ? e.message : 'Không lưu được vòng duyệt.'; setError(message); toast.error(message) }
     finally { setBusy(false); setPending('') }
   }
   const decide = (decision: Exclude<ReviewStatus, 'pending'>) => round && perform(() => decideReviewRound({ code: o.code, roundId: round.id, decision, note }), decision === 'changes_requested' ? 'Đang gửi yêu cầu sửa…' : 'Đang duyệt…')
   const active = !readOnly && !['completed', 'canceled', 'awaiting_deposit'].includes(o.status)
-  return <section className="border border-line rounded-r2 p-4 grid gap-3" aria-label="Vòng duyệt">
+  return <section id="job-review" className="scroll-mt-48 border border-line rounded-r2 p-4 grid gap-3" aria-label="Vòng duyệt">
     <h3 className="text-sm">Vòng duyệt · {o.version > 0 ? `Bản ${o.version}` : 'Chưa có bản nháp'}</h3>
     {loading ? <p role="status">Đang tải vòng duyệt…</p> : <>
       {!round && <p className="text-xs text-ink-3">{staff ? 'Chưa mở vòng duyệt cho phiên bản này.' : 'Chờ Studio hoàn tất kiểm tra chất lượng và mở vòng khách.'}</p>}
@@ -90,7 +92,8 @@ export function ReviewRoundPanel({ o, staff = false, readOnly = false }: { o: Or
         <p className="text-xs">Ai có link đều xem và duyệt được. Link hết hạn sau 7 ngày. Tạo mới sẽ thay thế link cũ.</p>
         {shareLink && <><label className="grid gap-1 text-sm">Link duyệt<input className="min-h-11 border border-line rounded-r p-2 w-full" readOnly value={shareLink} onFocus={e => e.currentTarget.select()} /></label><p className="text-xs">Hết hạn: {new Date(shareExpiry).toLocaleString('vi-VN')}</p></>}
       </div>}
-      {canManage && active && o.version > 0 && !qc && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'internal_qc' }), 'Đang mở vòng kiểm tra…')}>Mở vòng Kiểm tra nội bộ</Btn>}
+      {staff && active && o.job === 'revision_requested' && <p className="text-xs text-warn-ink">{revisionNeededReason(o.version)}{canStaff(db, 'work.manage') && <> <a className="text-accent underline" href={jobHref(o.code, 'tep')}>Nộp bản sửa</a></>}</p>}
+      {canManage && active && o.version > 0 && !qc && o.job !== 'revision_requested' && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'internal_qc' }), 'Đang mở vòng kiểm tra…')}>Mở vòng Kiểm tra nội bộ</Btn>}
       {canManage && active && qc?.status === 'approved' && !client && <Btn disabled={busy} onClick={() => void perform(() => openReviewRound({ code: o.code, version: o.version, stage: 'client' }), 'Đang mở vòng khách duyệt…')}>Mở vòng khách duyệt</Btn>}
       {round?.status === 'pending' && active && ((canQC && round.stage === 'internal_qc') || (!staff && round.stage === 'client')) && <>
         <label className="grid gap-1 text-sm">Ghi chú quyết định<textarea maxLength={3000} value={note} onChange={e => setNote(e.target.value)} className="border border-line rounded-r p-2" rows={3} /></label>

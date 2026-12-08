@@ -64,6 +64,7 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
   const depositDue = Math.max(0, o.price.depositAmount - o.paid)
   const primary = primaryJobAction(o, can)
   const runPrimary = () => {
+    if (primary.disabledReason) return
     if (primary.id === 'deposit') { setDeposit(true); return }
     const go = () => primary.anchor && document.getElementById(primary.anchor)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
     if (current !== primary.tab) { navigate(jobHref(o.code, primary.tab)); if (primary.anchor) setTimeout(go, 300) } else go()
@@ -104,10 +105,11 @@ export default function JobDetail({ o, tab }: { o: Order; tab?: string }) {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 max-md:hidden">
-            <Btn kind="primary" onClick={runPrimary}>{primary.id === 'ai' && <Icon name="spark" size={14} />}{primary.label}</Btn>
+            <Btn kind="primary" disabled={!!primary.disabledReason} title={primary.disabledReason ?? primary.hint} aria-describedby={primary.disabledReason || primary.hint ? 'job-primary-reason' : undefined} onClick={runPrimary}>{primary.id === 'ai' && <Icon name="spark" size={14} />}{primary.label}</Btn>
             <ActionMenu label="Thao tác khác" items={menu} />
           </div>
         </div>
+        {(primary.disabledReason || primary.hint) && <p id="job-primary-reason" className="text-xs text-warn-ink">{primary.disabledReason ?? primary.hint}</p>}
         {o.status !== 'canceled' ? <JobStepper steps={STAFF_STEPS} current={stepIndex(o)} /> : <p className="text-ui text-danger-ink">Việc đã hủy.</p>}
         {updateError && <p role="alert" className="text-xs text-danger-ink">{updateError}</p>}
       </header>

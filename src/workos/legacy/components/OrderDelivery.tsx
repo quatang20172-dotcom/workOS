@@ -1,6 +1,7 @@
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
 import { readVideoDuration } from '../lib/video-metadata'
 import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { assignOrderReviewer, discardAgentDraftAsset, getOrderAssetUrl, listOrderAssets, submitOrderDraft, uploadOrderAsset, promoteAgentDraftAsset } from '@/workos/actions/delivery'
 import { listReviewAgents, sendReviewToAgent } from '@/workos/actions/review'
 import type { OrderAsset } from '@/workos/lib/order-delivery'
@@ -190,7 +191,7 @@ export default function OrderDelivery({ o }: { o: Order }) {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
     try { await action(); setRefresh(n => n + 1); setNotice(message); await refreshApp() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Không lưu được.') }
+    catch (cause) { const message = cause instanceof Error ? cause.message : 'Không lưu được.'; setError(message); toast.error(message) }
     finally { setBusy(false) }
   }
   // A state change (draft submitted, round opened, revision requested) makes earlier errors stale.
@@ -218,7 +219,8 @@ export default function OrderDelivery({ o }: { o: Order }) {
       }, 'Đã gửi bản nháp chờ chuyên viên duyệt.')
     } finally { submitting.current = false }
   }
-  return <section className="grid gap-3 border-y border-line py-4"><h3 className="text-sm">Bản nháp & bàn giao</h3>
+  return <section id="job-delivery" className="scroll-mt-48 grid gap-3 border-y border-line py-4"><h3 className="text-sm">Bản nháp & bàn giao</h3>
+    {o.job === 'revision_requested' && o.status === 'active' && <p className="text-xs text-warn-ink">Khách đã yêu cầu sửa. Tải bản sửa v{o.version + 1} rồi bấm “Gửi bản nháp chờ duyệt” để mở vòng kiểm tra mới.</p>}
     <label className="grid gap-1 text-[13px]">Người duyệt<select className="h-10 border border-line rounded-r bg-background px-2" value={o.reviewer ?? ''} disabled={busy} onChange={e => { if (e.target.value) void perform(() => assignOrderReviewer({ code: o.code, reviewer: e.target.value }), 'Đã phân công người duyệt.') }}><option value="" disabled>Chưa phân công</option>{o.reviewer && !reviewers.some(member => member.id === o.reviewer) && <option value={o.reviewer} disabled>Người duyệt không còn khả dụng</option>}{reviewers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     {!reviewers.length && <p className="text-xs text-ink-3">Chưa có nhân sự khả dụng. Bạn có thể nhờ quản trị viên cấp quyền duyệt.</p>}
     <div className="flex gap-2" role="group" aria-label="Loại tệp">{(['preview', 'original'] as const).map(k => <Btn key={k} size="s" kind={kind === k ? 'primary' : 'plain'} disabled={busy} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'preview' ? 'Bản nháp' : 'Tệp gốc'}</Btn>)}</div>

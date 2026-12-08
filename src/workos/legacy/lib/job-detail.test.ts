@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { JOB_TABS, jobHref, primaryJobAction, resolveJobTab, routeJobTab, withParam } from './job-detail'
+import { JOB_TABS, jobHref, primaryJobAction, resolveJobTab, revisionNeededReason, routeJobTab, withParam } from './job-detail'
 import { MANUAL_DEPOSIT_DONE, MANUAL_DEPOSIT_HINT } from './admin-presentation'
 import { orderStatus } from './status'
 
@@ -39,4 +39,14 @@ it('manual-deposit copy names the status the job really shows after the deposit'
   expect(MANUAL_DEPOSIT_HINT).toContain(`“${after}”`)
   expect(MANUAL_DEPOSIT_DONE).toContain(`“${after}”`)
   expect(MANUAL_DEPOSIT_HINT).not.toMatch(/Đang làm/)
+})
+
+it('after a revision request the header leads to the revised version instead of a review tab that has nothing to open', () => {
+  const revision = { ...base, job: 'revision_requested' as const, version: 1 }
+  expect(revisionNeededReason(1)).toBe('Cần nộp bản sửa v2 trước khi mở vòng duyệt mới.')
+  expect(primaryJobAction(revision, all)).toEqual({ id: 'revise', label: 'Nộp bản sửa v2', tab: 'tep', anchor: 'job-delivery', hint: 'Cần nộp bản sửa v2 trước khi mở vòng duyệt mới.' })
+  // A reader who cannot upload sees the button disabled with the reason, never a silent no-op.
+  expect(primaryJobAction(revision, { ...all, manageWork: false })).toMatchObject({ id: 'review', label: 'Mở vòng duyệt', disabledReason: 'Cần nộp bản sửa v2 trước khi mở vòng duyệt mới.' })
+  // Other review states scroll to the review panel when the Duyệt tab is already open.
+  expect(primaryJobAction({ ...base, job: 'client_review' }, all)).toMatchObject({ id: 'review', tab: 'duyet', anchor: 'job-review' })
 })
