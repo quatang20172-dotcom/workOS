@@ -28,6 +28,10 @@ function costUsd(cost: unknown) {
   const value = typeof cost === 'object' && cost !== null ? (cost as Record<string, unknown>).total_cost_usd ?? (cost as Record<string, unknown>).cost_usd ?? (cost as Record<string, unknown>).total_usd ?? (cost as Record<string, unknown>).usd : cost
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 }
+/** Marks a failure a create may retry under the same Idempotency-Key (no answer, 5xx, 429, 409 in-progress). */
+const RETRYABLE = Symbol('agentrun-retryable')
+function retryable(error: Error) { (error as Error & { [RETRYABLE]?: true })[RETRYABLE] = true; return error }
+const isRetryable = (error: unknown) => error instanceof Error && (error as Error & { [RETRYABLE]?: true })[RETRYABLE] === true
 // Never expose transport errors or provider bodies: either may contain credentials.
 export async function agentRunConnection(baseUrl?: string, token?: string) {
   let base: string
@@ -38,11 +42,13 @@ export async function agentRunConnection(baseUrl?: string, token?: string) {
   return async (path: string, init: RequestInit = {}): Promise<unknown> => {
     let response: Response
     try {
-      response = await fetch(`${base}/v2${path}`, { ...init, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' }, redirect: 'manual', signal: init.signal ?? AbortSignal.timeout(15000) })
-    } catch { throw new Error('Không nhận được phản hồi AgentRun; kiểm tra lượt chạy trên AgentRun trước khi thử lại.') }
+      response = await fetch(`${base}/v2${path}`, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' }, redirect: 'manual', signal: init.signal ?? AbortSignal.timeout(15000) })
+    } catch { throw retryable(new Error('Không nhận được phản hồi AgentRun; kiểm tra lượt chạy trên AgentRun trước khi thử lại.')) }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {})
-      throw new Error(response.status === 402 ? 'AgentRun không đủ credit để giữ chỗ chi phí. Nạp thêm credit AgentRun trước khi chạy lại.' : response.status === 401 || response.status === 403 ? 'AgentRun từ chối kết nối; kiểm tra API key và quyền agent.' : `AgentRun trả lỗi HTTP ${response.status}; kiểm tra lượt chạy trước khi thử lại.`)
+      // 409 is transient only while an earlier create under the same Idempotency-Key is still being answered.
+      const inProgress = response.status === 409 ? (await response.text().catch(() => '')).slice(0, 4000).includes('idempotency_in_progress') : (await response.body?.cancel().catch(() => {}), false)
+      const transient = response.status >= 500 || response.status === 429 || inProgress
+      throw (transient ? retryable : (e: Error) => e)(new Error(response.status === 402 ? 'AgentRun không đủ credit để giữ chỗ chi phí. Nạp thêm credit AgentRun trước khi chạy lại.' : response.status === 401 || response.status === 403 ? 'AgentRun từ chối kết nối; kiểm tra API key và quyền agent.' : `AgentRun trả lỗi HTTP ${response.status}; kiểm tra lượt chạy trước khi thử lại.`))
     }
     // Cancel may acknowledge with an empty response.
     if (path.endsWith('/cancel')) { await response.body?.cancel().catch(() => {}); return null }
@@ -108,6 +114,8 @@ export async function executeAgentRun(input: {
   base?: string; token?: string; maxCostUsd?: number; agentId: string; instructions: string; prompt: string
   /** Ready AgentRun file ids (brief, brand, context pack) attached to this run. */
   fileIds?: string[]
+  /** Studio run id; sent as Idempotency-Key so a create retried after a lost answer never starts a second paid run. */
+  idempotencyKey?: string
   active?: () => Promise<boolean>
   onRun?: (id: string, cost?: number) => Promise<void>
 }) {
@@ -116,9 +124,23 @@ export async function executeAgentRun(input: {
   if (!await active()) throw new Error('Lượt chạy đã bị dừng.')
   const send = await agentRunConnection(input.base, input.token)
   const deadline = Date.now() + 110000
-  const created = z.object({ run_id: remoteId }).safeParse(await send(`/agents/${encodeURIComponent(input.agentId)}/runs`, {
-    method: 'POST', body: JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, ...(input.fileIds?.length ? { file_ids: [...new Set(input.fileIds)].slice(0, 100) } : {}), effort: 'low', max_cost_usd: Math.min(agentRunMaxCost(), input.maxCostUsd ?? Infinity) }),
-  }))
+  const createBody = JSON.stringify({ input: { content: `SYSTEM:\n${input.instructions}\n\nUSER:\n${input.prompt}` }, ...(input.fileIds?.length ? { file_ids: [...new Set(input.fileIds)].slice(0, 100) } : {}), effort: 'low', max_cost_usd: Math.min(agentRunMaxCost(), input.maxCostUsd ?? Infinity) })
+  // AgentRun Cloud answers 503/slowly at times; with an Idempotency-Key a retry replays the run it already started.
+  let createdBody: unknown
+  for (let attempt = 1; ; attempt++) {
+    try {
+      createdBody = await send(`/agents/${encodeURIComponent(input.agentId)}/runs`, {
+        method: 'POST', body: createBody, signal: AbortSignal.timeout(30000),
+        ...(input.idempotencyKey ? { headers: { 'Idempotency-Key': `workos-run-${input.idempotencyKey}` } } : {}),
+      })
+      break
+    } catch (error) {
+      if (!input.idempotencyKey || !isRetryable(error) || attempt >= 4 || Date.now() + 2000 * attempt >= deadline - 30000) throw error
+      await new Promise(resolve => setTimeout(resolve, 2000 * attempt))
+      if (!await active()) throw new Error('Lượt chạy đã bị dừng.')
+    }
+  }
+  const created = z.object({ run_id: remoteId }).safeParse(createdBody)
   if (!created.success) throw new Error('AgentRun chưa trả run_id hợp lệ; kiểm tra bảng điều khiển trước khi thử lại.')
   const runId = created.data.run_id
   let terminal = false

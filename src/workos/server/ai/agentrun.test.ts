@@ -69,6 +69,35 @@ describe('AgentRun Cloud', () => {
     expect(onRemoteRun).toHaveBeenCalledWith('remote-1', 0.12)
     expect(send.mock.calls.filter(c => c[1].method === 'POST')).toHaveLength(1)
   })
+  it('retries a create that got no answer or a 503 under one Idempotency-Key, then polls the replayed run', async () => {
+    vi.useFakeTimers()
+    send.mockRejectedValueOnce(new Error('socket hang up')).mockResolvedValueOnce(json({ error: { code: 'unavailable' } }, 503))
+      .mockResolvedValueOnce(json({ run_id: 'remote-1' })).mockResolvedValueOnce(json({ status: 'completed', result: { final_answer: 'Kế hoạch' }, cost: 0.02 }))
+    const promise = executeExternalRuntime(runtime, input, async () => true)
+    await vi.advanceTimersByTimeAsync(10000)
+    const result = await promise
+    expect(result).toMatchObject({ text: 'Kế hoạch', runId: 'remote-1' })
+    const creates = send.mock.calls.filter(c => c[1].method === 'POST')
+    expect(creates).toHaveLength(3)
+    expect(new Set(creates.map(c => c[1].headers['Idempotency-Key']))).toEqual(new Set(['workos-run-local-run']))
+    expect(new Set(creates.map(c => c[1].body)).size).toBe(1)
+    expect(creates[0][1].headers.Authorization).toBe('Bearer fixture-secret')
+  })
+  it('never retries a create AgentRun refused for a non-transient reason', async () => {
+    send.mockResolvedValue(json({ error: { code: 'agent_not_runnable' } }, 409))
+    await expect(executeExternalRuntime(runtime, input, async () => true)).rejects.toThrow('HTTP 409')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+  it('gives up after four unanswered creates without leaking transport errors', async () => {
+    vi.useFakeTimers()
+    send.mockRejectedValue(new Error('fixture-secret'))
+    const result = executeExternalRuntime(runtime, input, async () => true).catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(20000)
+    const error = await result
+    expect((error as Error).message).toContain('Không nhận được phản hồi AgentRun')
+    expect((error as Error).message.includes('fixture-secret')).toBe(false)
+    expect(send).toHaveBeenCalledTimes(4)
+  })
   it.each(['failed', 'cancelled'])('rejects terminal %s without replay or redundant cancellation', async status => {
     send.mockResolvedValueOnce(json({ run_id: 'remote-1' })).mockResolvedValueOnce(json({ status, result: 'fixture-secret' }))
     await expect(executeExternalRuntime(runtime, input, async () => true)).rejects.toThrow('Remote run ID: remote-1')
