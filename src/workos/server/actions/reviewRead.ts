@@ -13,8 +13,9 @@ async function scope() {
   const orders = (await payload.find({ collection: 'orders', user, overrideAccess: false, depth: 0, limit: 0 })).docs
   const allowed = new Map(orders.filter(o => user.role !== 'customer' || String(o.customer) === String(user.id)).map(o => [String(o.id), o]))
   const comments = (await payload.find({ collection: 'review-comments', where: { order: { in: [...allowed.keys()] } }, overrideAccess: true, depth: 0, limit: 0 })).docs.filter(c => allowed.has(String(c.order)))
-  // A customer must never get an internal-QC unread signal.
-  const rounds = user.role === 'customer' ? (await payload.find({ collection: 'review-rounds', user, overrideAccess: false, depth: 0, limit: 0 })).docs : []
+  // A customer must never get an internal-QC unread signal. Review rounds deny all collection-level
+  // reads (dedicated actions authorize them), so read them trusted but only for this customer's own orders.
+  const rounds = user.role === 'customer' && allowed.size ? (await payload.find({ collection: 'review-rounds', where: { order: { in: [...allowed.keys()] }, stage: { equals: 'client' } }, overrideAccess: true, depth: 0, limit: 0 })).docs.filter(r => allowed.has(String(r.order))) : []
   return { user, allowed, comments: comments.filter(c => user.role !== 'customer' || rounds.some(r => String(r.id) === String(c.round) && String(r.order) === String(c.order) && r.stage === 'client')) }
 }
 export async function listReviewUnread() {

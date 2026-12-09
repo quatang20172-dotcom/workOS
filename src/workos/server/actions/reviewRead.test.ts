@@ -66,3 +66,17 @@ it('retries a changed local snapshot before merging its read metadata', async ()
   await markReviewThreadRead('AIS-1', key('thread'), 2)
   expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ data: { region: expect.objectContaining({ metadata: { reads: { another: 1, local: 1, c: 2 } } }) } }))
 })
+
+it('lets a customer mark a client-round thread read although review rounds deny collection reads', async () => {
+  // Mirror the ReviewRounds access rule (read: () => false): an untrusted lookup is refused.
+  const base = m.find.getMockImplementation()!
+  m.find.mockImplementation(async (args: { collection: string; overrideAccess?: boolean; where?: unknown }) => {
+    if (args.collection === 'review-rounds' && !args.overrideAccess) throw new Error('Bạn không có quyền thực hiện thao tác này.')
+    return base(args)
+  })
+  await expect(markReviewThreadRead('AIS-1', key('thread'), 2)).resolves.toEqual({ ok: true })
+  expect(m.find).toHaveBeenCalledWith(expect.objectContaining({ collection: 'review-rounds', overrideAccess: true, where: expect.objectContaining({ order: { in: ['o'] } }) }))
+  // an internal QC thread stays invisible to the customer
+  round.stage = 'internal_qc'
+  await expect(markReviewThreadRead('AIS-1', key('thread'), 2)).rejects.toThrow('Không tìm thấy')
+})
