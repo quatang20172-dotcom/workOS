@@ -7,6 +7,7 @@ import { getBackendAdmin, isLocalBackendMode } from '../local-backend.server'
 import { acceptanceDocument, canReadOrderAcceptance, finalizedAcceptance, isAcceptanceDecision, isAcceptanceHash } from '../collections/review-acceptance-policy'
 import { commitReviewDecision } from '../collections/review-acceptance.server'
 import { planReviewDecision } from '../collections/review-round-policy'
+import { syncWorkflowAfterDecision } from '../collections/workflow-review-sync.server'
 import { isReviewOverdue, type ReviewRound } from '../collections/review-round-policy'
 
 async function reviewContext(code: string, acceptance = false) {
@@ -90,7 +91,9 @@ export async function decideReviewRound(input: unknown) {
   const approval = !planned.replay && round.stage === 'client' && isAcceptanceDecision(data.decision)
     ? { customerName: user.name?.trim() || '', approver: { source: 'account' as const }, decision: data.decision, note: planned.note }
     : undefined
-  return projectRound(await commitReviewDecision(payload, order, round, { actor: user.id, decision: data.decision, note: data.note ?? '', approval }))
+  const decided = await commitReviewDecision(payload, order, round, { actor: user.id, decision: data.decision, note: data.note ?? '', approval })
+  if (round.stage === 'client' && isAcceptanceDecision(data.decision)) syncWorkflowAfterDecision(String(order.id))
+  return projectRound(decided)
 }
 
 export async function setReviewDue(input: unknown) {
@@ -104,7 +107,9 @@ export async function acceptReviewMinorChanges(input: unknown) {
   const data = roundInput.parse(input)
   const { user, round } = await roundContext(data)
   if (!canManage(user)) throw new APIError('Bạn không có quyền chấp thuận sửa nhỏ.', 403)
-  return transaction('workos_accept_review_changes', { p_round: round.id, p_actor: user.id })
+  const accepted = await transaction('workos_accept_review_changes', { p_round: round.id, p_actor: user.id })
+  if (round.stage === 'client') syncWorkflowAfterDecision(String(round.order))
+  return accepted
 }
 
 export async function listOrderAcceptances(code: string) {

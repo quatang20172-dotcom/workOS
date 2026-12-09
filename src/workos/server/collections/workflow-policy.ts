@@ -110,3 +110,57 @@ export function transitionWorkflow(source: WorkflowRun, command: WorkflowCommand
   run.revision++
   return run
 }
+
+/** The client round approval (Duyệt tab or review link) that the workflow's "Khách duyệt" step mirrors. */
+export type ClientApproval = { version: number; actor: string }
+/**
+ * True when the run still has its customer-review step ahead of or at the current step, i.e. a client
+ * approval recorded in the review rounds may need to be reflected on the workflow.
+ */
+export function awaitsClientApproval(run: WorkflowRun): boolean {
+  const reviewIndex = run.template.steps.findIndex(step => step.kind === 'customer_review')
+  const currentIndex = run.template.steps.findIndex(step => step.id === run.currentStep)
+  return reviewIndex >= 0 && currentIndex >= 0 && currentIndex <= reviewIndex
+}
+/**
+ * A customer approval of the current version is the decision the "Khách duyệt" step waits for, so the
+ * workflow follows it: every open step up to and including the customer-review step is closed, and the
+ * next step (normally "Giao") is entered; a deliver step starts and waits for final payment and handover.
+ * Returns null when nothing should change: no customer-review step ahead, or an AI run still in flight
+ * (its runtime result is synced first so the run is never orphaned).
+ */
+export function applyClientApproval(source: WorkflowRun, approval: ClientApproval, now: string): WorkflowRun | null {
+  if (!awaitsClientApproval(source)) return null
+  const run = structuredClone(source)
+  const steps = run.template.steps
+  const reviewIndex = steps.findIndex(step => step.kind === 'customer_review')
+  const currentIndex = steps.findIndex(step => step.id === run.currentStep)
+  const closing = steps.slice(currentIndex, reviewIndex + 1)
+  if (closing.some(step => latestStep(run, step.id)?.status === 'running')) return null
+  const skipped: string[] = []
+  for (const step of closing) {
+    const item = latestStep(run, step.id)
+    if (!item || item.status === 'done') continue
+    if (step.kind !== 'customer_review' && !item.startedAt) skipped.push(step.name)
+    item.enteredAt = item.enteredAt && item.enteredAt <= now ? item.enteredAt : now
+    if (step.kind === 'customer_review') { item.startedAt ??= now; item.actor = approval.actor }
+    item.status = 'done'; item.finishedAt = now
+    delete item.error
+  }
+  const review = steps[reviewIndex]
+  const next = steps[reviewIndex + 1]
+  run.currentStep = next?.id ?? null
+  const entered = next && latestStep(run, next.id)
+  if (next && entered && entered.status === 'pending') {
+    entered.enteredAt = now
+    if (next.kind === 'deliver') { entered.status = 'running'; entered.startedAt = now }
+  }
+  const attempt = latestStep(run, review.id)?.attempt ?? 1
+  run.activity = [...run.activity ?? [], {
+    id: `client-approval:${review.id}:${attempt}:v${approval.version}`, at: now, stepId: review.id, attempt,
+    text: `Khách đã duyệt bản ${approval.version} trong mục Duyệt; bước “${review.name}” hoàn tất${next ? `, chuyển sang “${next.name}”` : ''}.` +
+      (skipped.length ? ` Các bước chưa chạy được đóng theo quyết định của khách: ${skipped.join(', ')}.` : ''),
+  }]
+  run.revision++
+  return run
+}

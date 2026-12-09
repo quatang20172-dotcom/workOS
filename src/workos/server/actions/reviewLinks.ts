@@ -14,6 +14,7 @@ import { validateProofAnnotation } from '../collections/proof-annotation-policy'
 import { canChangeClientThread, type ProofContext } from '@/workos/lib/proof-annotation'
 import { validateReviewTimecode } from '../collections/review-timecode'
 import { commitReviewDecision } from '../collections/review-acceptance.server'
+import { syncWorkflowAfterDecision } from '../collections/workflow-review-sync.server'
 import { acceptsCurrentRound, isGuestApprovalReplay } from '../collections/review-acceptance-policy'
 
 const roundInput = z.object({ code: z.string().trim().min(1).max(100), roundId: z.string().min(1).max(300) })
@@ -110,6 +111,7 @@ export async function decidePublicReview(input: unknown) {
     : undefined
   const decided = await commitReviewDecision(payload, order, round, { actor: order.customer, decision: data.decision, note, approval, recheck: () => verifyReviewLink(data.token) })
   if (approval && !isGuestApprovalReplay(decided, claims.nonce)) throw new Error('Vòng duyệt đã được duyệt.')
+  if (approval) syncWorkflowAfterDecision(String(order.id))
   return { ok: true }
 }
 

@@ -4,9 +4,10 @@ import { appAuth } from '@/workos/lib/app-auth'
 import { getPayloadClient } from '@/workos/lib/payload'
 import { hasStaffPermission } from '@/workos/lib/staffPermissions'
 import { defaultWorkflow, workflowRunSchema, workflowTemplateSchema, type WorkflowRun } from '@/workos/lib/workflow'
-import { createWorkflowRun, latestStep, latestTemplates, nextTemplate, templateForService, transitionWorkflow, workflowDue, workflowOverdue, type WorkflowActor } from '../collections/workflow-policy'
+import { awaitsClientApproval, createWorkflowRun, latestStep, latestTemplates, nextTemplate, templateForService, transitionWorkflow, workflowDue, workflowOverdue, type WorkflowActor } from '../collections/workflow-policy'
 import { readWorkflowDocument, serializeWorkflow, writeWorkflowDocument } from '../collections/workflow-storage.server'
 import { APIError } from '../payload-lite'
+import { syncWorkflowWithClientApproval } from '../collections/workflow-review-sync.server'
 
 type Row = Record<string, unknown>
 const ref = (value: unknown): string => typeof value === 'string' ? value : value && typeof value === 'object' && 'id' in value ? String(value.id) : ''
@@ -74,7 +75,9 @@ async function storedRun(orderId: string) {
 }
 export async function getOrderWorkflow(code: string) {
   const { order, staff, actor } = await orderContext(code)
-  const { run } = await storedRun(String(order.id))
+  let { run } = await storedRun(String(order.id))
+  // A customer approval recorded in the review rounds closes "Khách duyệt" here too (heals runs decided before this sync existed).
+  if (run && awaitsClientApproval(run) && await syncWorkflowWithClientApproval(String(order.id), order, run).catch(() => false)) run = (await storedRun(String(order.id))).run
   if (!run) return { run: null, canStart: actor.manage, staff, canManage: actor.manage, canApprove: actor.approve }
   const agents = staff ? await rows('agent-configs') : []
   const runs = staff ? await rows('agent-runs', { order: { equals: order.id } }) : []
