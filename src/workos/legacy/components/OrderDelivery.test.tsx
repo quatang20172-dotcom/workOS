@@ -68,3 +68,12 @@ it('does not send when revision creation fails, and reports an AI failure separa
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Đã tạo bản sửa nhưng chưa xác nhận AI kiểm tra: Runtime đang dừng'))
   expect(mocks.send).toHaveBeenCalledTimes(1)
 })
+
+it('explains why the upload control is disabled until the file has a name', () => {
+  render(<OrderDelivery o={{ ...order, job: 'queued' } as Order} />)
+  expect(screen.getByLabelText('Tải tệp đơn hàng')).toBeDisabled()
+  expect(screen.getByText('Nhập tên tệp bàn giao (ít nhất 2 ký tự) để bật nút tải tệp.')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Tên tệp bàn giao'), { target: { value: 'Bản nháp v1' } })
+  expect(screen.getByLabelText('Tải tệp đơn hàng')).not.toBeDisabled()
+  expect(screen.queryByText(/ít nhất 2 ký tự/)).not.toBeInTheDocument()
+})

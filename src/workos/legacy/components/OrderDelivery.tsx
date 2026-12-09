@@ -245,6 +245,7 @@ export default function OrderDelivery({ o }: { o: Order }) {
       }, `Đã tải tệp “${uploadLabel}”.`)
     }} /></label>
     {!canUpload && <p className="text-xs text-ink-3">{uploadBlockedText(o, kind)}</p>}
+    {canUpload && label.trim().length < 2 && <p className="text-xs text-ink-3">Nhập tên tệp bàn giao (ít nhất 2 ký tự) để bật nút tải tệp.</p>}
     {kind === 'preview' && (canSubmit || o.job === 'client_review') && <WebsiteProofForm o={o} disabled={busy} onDone={message => { setRefresh(n => n + 1); setNotice(message) }} />}
     {busy && <p role="status">Đang xử lý bản nháp và tệp…</p>}
     {syncFailed && <div role="alert">Đã lưu, nhưng chưa tải được trạng thái mới. <Btn disabled={busy} onClick={() => void refreshApp()}>Tải lại trạng thái</Btn></div>}
